@@ -61,7 +61,10 @@ test('前端 API 使用既有 CR-021 端点，不新增后端路由', () => {
 
 test('车辆信息页面提供绑定激活入口、状态区域和权限控制的解绑按钮', () => {
   assert.match(view, /v-hasPermi="\['tsp:user-vehicle:query'\]"/)
-  assert.match(view, /@click="handleUserVehicle\(scope\.row\)"/)
+  // 操作列已改为“更多”下拉菜单（5872ce8）：入口以 command 标识，行上下文由 @command 传入并分发
+  assert.match(view, /@command="\(command\) => handleCommand\(command, scope\.row\)"/)
+  assert.match(view, /command="handleUserVehicle"/)
+  assert.match(view, /this\.handleUserVehicle\(row\)/)
   assert.match(view, />绑定\/激活/)
   assert.match(view, /v-hasPermi="\['tsp:user-vehicle:unbind'\]"/)
   assert.match(view, /handleOpenUnbind/)
