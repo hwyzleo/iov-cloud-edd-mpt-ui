@@ -149,6 +149,12 @@
           <span>{{ parseTime(scope.row.lastLoginTime) }}</span>
         </template>
       </el-table-column>
+      <!-- 最近活跃（SEC-CIAM-DSN-CR-009 D009-04）：与最后登录独立，历史 NULL 显示占位符 -->
+      <el-table-column label="最近活跃时间" align="center" prop="lastSeenTime" width="160">
+        <template slot-scope="scope">
+          <span>{{ lastSeenText(scope.row.lastSeenTime, parseTime) }}</span>
+        </template>
+      </el-table-column>
       <el-table-column label="操作" align="center" width="120" fixed="right">
         <template slot-scope="scope">
           <el-button
@@ -233,6 +239,7 @@ import {
   configuredCount,
   pushConfiguredTagType
 } from "@/utils/customer/pushStatus";
+import { lastSeenText } from "@/utils/customer/deviceActivity";
 
 export default {
   name: "Device",
@@ -280,6 +287,7 @@ export default {
   },
   methods: {
     pushConfiguredTagType,
+    lastSeenText,
     getList() {
       this.loading = true;
       const params = this.addDateRange(this.queryParams, this.dateRange);
