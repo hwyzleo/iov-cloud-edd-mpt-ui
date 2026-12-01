@@ -149,6 +149,17 @@
           <span>{{ parseTime(scope.row.lastLoginTime) }}</span>
         </template>
       </el-table-column>
+      <el-table-column label="操作" align="center" width="120" fixed="right">
+        <template slot-scope="scope">
+          <el-button
+            v-hasPermi="['user:account:device:push:view']"
+            type="text"
+            size="mini"
+            icon="el-icon-bell"
+            @click="openPushStatus(scope.row)"
+          >推送状态</el-button>
+        </template>
+      </el-table-column>
     </el-table>
 
     <pagination
@@ -158,11 +169,70 @@
       :limit.sync="queryParams.pageSize"
       @pagination="getList"
     />
+
+    <!-- 推送状态只读抽屉（SEC-CIAM-DSN-CR-008 D008-09） -->
+    <el-drawer
+      title="设备推送状态（只读）"
+      :visible.sync="pushDrawer.visible"
+      size="760px"
+      append-to-body
+      @closed="resetPushDrawer"
+    >
+      <div class="push-status-body">
+        <div class="push-status-summary">
+          <span>账号ID：{{ pushDrawer.userId || '-' }}</span>
+          <span>设备数：{{ pushDrawer.rows.length }}</span>
+          <span>已配置推送：{{ pushDrawer.configured }}</span>
+        </div>
+        <div class="push-status-tip">仅展示脱敏后缀，不提供复制完整 token、编辑、清除或测试推送能力。</div>
+        <el-alert
+          v-if="pushDrawer.error"
+          :title="pushDrawer.error"
+          type="error"
+          :closable="false"
+          show-icon
+        ></el-alert>
+        <div v-else-if="pushPlaceholder" class="push-status-empty">{{ pushPlaceholder }}</div>
+        <el-table v-else v-loading="pushDrawer.loading" :data="pushDrawer.rows" size="small">
+          <el-table-column label="设备ID" prop="deviceId" width="170" show-overflow-tooltip/>
+          <el-table-column label="客户端ID" prop="clientId" width="120" show-overflow-tooltip/>
+          <el-table-column label="类型" prop="clientType" width="80" align="center"/>
+          <el-table-column label="设备系统" prop="deviceOs" width="100" align="center"/>
+          <el-table-column label="设备状态" prop="deviceStatusText" width="90" align="center"/>
+          <el-table-column label="推送状态" prop="pushConfiguredText" width="100" align="center">
+            <template slot-scope="scope">
+              <el-tag :type="pushConfiguredTagType(scope.row.pushConfigured)" size="mini">
+                {{ scope.row.pushConfiguredText }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="Token 后缀" prop="pushTokenSuffixText" width="110" align="center"/>
+          <el-table-column label="通道" prop="channelText" width="100" align="center"/>
+          <el-table-column label="appId" prop="appIdText" width="130" show-overflow-tooltip/>
+          <el-table-column label="最后上报" width="160" align="center">
+            <template slot-scope="scope">
+              {{ scope.row.pushUpdatedTime ? parseTime(scope.row.pushUpdatedTime) : '-' }}
+            </template>
+          </el-table-column>
+          <el-table-column label="最后登录" width="160" align="center">
+            <template slot-scope="scope">
+              {{ scope.row.lastLoginTime ? parseTime(scope.row.lastLoginTime) : '-' }}
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+    </el-drawer>
   </div>
 </template>
 
 <script>
-import { listDevice, getDevice, getUserDevices } from "@/api/customer/account/device";
+import { listDevice, getDevice, getUserDevices, getDevicePushTargets } from "@/api/customer/account/device";
+import {
+  normalizePushStatusRows,
+  pushStatusPlaceholder,
+  configuredCount,
+  pushConfiguredTagType
+} from "@/utils/customer/pushStatus";
 
 export default {
   name: "Device",
@@ -174,6 +244,14 @@ export default {
       total: 0,
       deviceList: [],
       dateRange: [],
+      pushDrawer: {
+        visible: false,
+        loading: false,
+        error: null,
+        userId: "",
+        rows: [],
+        configured: 0
+      },
       queryParams: {
         pageNum: 1,
         pageSize: 10,
@@ -191,7 +269,17 @@ export default {
   created() {
     this.getList();
   },
+  computed: {
+    pushPlaceholder() {
+      return pushStatusPlaceholder(
+        this.pushDrawer.loading,
+        this.pushDrawer.error,
+        this.pushDrawer.rows.length
+      );
+    }
+  },
   methods: {
+    pushConfiguredTagType,
     getList() {
       this.loading = true;
       const params = this.addDateRange(this.queryParams, this.dateRange);
@@ -242,7 +330,64 @@ export default {
       this.dateRange = [];
       this.resetForm("queryForm");
       this.handleQuery();
+    },
+    // ---- 推送状态（SEC-CIAM-DSN-CR-008 D008-09）----
+    openPushStatus(row) {
+      this.pushDrawer.visible = true;
+      this.pushDrawer.userId = row.userId;
+      this.loadPushStatus(row.userId);
+    },
+    loadPushStatus(userId) {
+      this.pushDrawer.loading = true;
+      this.pushDrawer.error = null;
+      getDevicePushTargets(userId).then(response => {
+        this.pushDrawer.rows = normalizePushStatusRows(response && response.data);
+        this.pushDrawer.configured = configuredCount(this.pushDrawer.rows);
+      }).catch(error => {
+        this.pushDrawer.rows = [];
+        this.pushDrawer.configured = 0;
+        this.pushDrawer.error = (error && (error.msg || error.message)) || "推送状态接口异常，请稍后重试";
+      }).finally(() => {
+        this.pushDrawer.loading = false;
+      });
+    },
+    resetPushDrawer() {
+      this.pushDrawer = {
+        visible: false,
+        loading: false,
+        error: null,
+        userId: "",
+        rows: [],
+        configured: 0
+      };
     }
   }
 };
 </script>
+
+<style scoped>
+.push-status-body {
+  padding: 16px 20px 24px;
+}
+
+.push-status-summary {
+  display: flex;
+  gap: 24px;
+  font-size: 13px;
+  color: #606266;
+  margin-bottom: 12px;
+}
+
+.push-status-tip {
+  font-size: 12px;
+  color: #909399;
+  margin-bottom: 16px;
+}
+
+.push-status-empty {
+  padding: 32px 0;
+  text-align: center;
+  color: #909399;
+  font-size: 13px;
+}
+</style>

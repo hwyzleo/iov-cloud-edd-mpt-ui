@@ -30,3 +30,13 @@ export function getUserDevices(userId) {
     params: { userId }
   })
 }
+
+// 查询用户的设备推送状态（只读，SEC-CIAM-DSN-CR-008 D008-09）
+// 权限点：user:account:device:push:view；后端只返回脱敏后缀，不返回完整 token
+export function getDevicePushTargets(userId) {
+  return request({
+    url: '/sec-ciam/api/mpt/device/v1/devices/push-targets',
+    method: 'get',
+    params: { userId }
+  })
+}
