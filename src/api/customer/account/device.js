@@ -40,3 +40,13 @@ export function getDevicePushTargets(userId) {
     params: { userId }
   })
 }
+
+// 按设备查询当前归属账号与推送状态（只读，SEC-CIAM-DSN-CR-009 设备维度）
+// 权限点同上；设备表一行仅一个当前归属账号，当前最多返回一条
+export function getDevicePushStatus(deviceId) {
+  return request({
+    url: '/sec-ciam/api/mpt/device/v1/devices/push-status',
+    method: 'get',
+    params: { deviceId }
+  })
+}

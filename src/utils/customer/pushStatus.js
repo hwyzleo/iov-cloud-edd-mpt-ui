@@ -99,6 +99,7 @@ export function normalizePushStatusRows(data) {
     const configured = row.pushConfigured === true
     return {
       deviceId: row.deviceId || '-',
+      userId: row.userId || '-',
       clientId: row.clientId || '-',
       clientType: row.clientType || '-',
       deviceOs: row.deviceOs || '-',
@@ -115,18 +116,25 @@ export function normalizePushStatusRows(data) {
   })
 }
 
+/** 账号维度的空态文案 */
+export const EMPTY_TEXT_ACCOUNT = '该账号暂无设备推送记录'
+
+/** 设备维度的空态文案 */
+export const EMPTY_TEXT_DEVICE = '该设备暂无账号或推送记录'
+
 /**
  * 列表状态文案：加载中 / 失败 / 空列表 / 正常（null 表示正常渲染列表）。
  *
  * @param {boolean} loading 是否加载中
  * @param {string|null} error 错误信息
  * @param {number} total 行数
+ * @param {string} [emptyText] 空列表文案（账号/设备维度不同）
  * @returns {string|null}
  */
-export function pushStatusPlaceholder(loading, error, total) {
+export function pushStatusPlaceholder(loading, error, total, emptyText = EMPTY_TEXT_ACCOUNT) {
   if (loading) return '加载中…'
   if (error) return `推送状态加载失败：${error}`
-  if (!total) return '该账号暂无设备推送记录'
+  if (!total) return emptyText
   return null
 }
 

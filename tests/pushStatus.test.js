@@ -15,10 +15,14 @@ const {
   pushAppIdText,
   normalizePushStatusRows,
   pushStatusPlaceholder,
-  configuredCount
+  configuredCount,
+  EMPTY_TEXT_ACCOUNT,
+  EMPTY_TEXT_DEVICE
 } = require('../src/utils/customer/pushStatus')
 
 const DEVICE_PAGE = path.join(__dirname, '../src/views/customer/account/device/index.vue')
+const ACCOUNT_PAGE = path.join(__dirname, '../src/views/customer/account/info/index.vue')
+const DRAWER_COMPONENT = path.join(__dirname, '../src/views/customer/account/components/PushStatusDrawer.vue')
 const DEVICE_API = path.join(__dirname, '../src/api/customer/account/device.js')
 
 test('权限点与通道枚举固定', () => {
@@ -65,6 +69,7 @@ test('列表归一化：空值/异常结构不导致页面报错', () => {
   const rows = normalizePushStatusRows([
     {
       deviceId: 'DEV-1',
+      userId: 'U-1',
       clientId: 'android-capp',
       clientType: 'MOBILE',
       deviceOs: 'Android 15',
@@ -80,6 +85,7 @@ test('列表归一化：空值/异常结构不导致页面报错', () => {
   ])
 
   assert.equal(rows.length, 2)
+  assert.equal(rows[0].userId, 'U-1')
   assert.equal(rows[0].pushConfiguredText, '已配置')
   assert.equal(rows[0].pushTokenSuffixText, '****1234')
   assert.equal(rows[0].channelText, 'JPUSH')
@@ -89,6 +95,7 @@ test('列表归一化：空值/异常结构不导致页面报错', () => {
   assert.equal(rows[1].pushTokenSuffixText, '-')
   assert.equal(rows[1].channelText, '-')
   assert.equal(rows[1].deviceStatusText, '失效')
+  assert.equal(rows[1].userId, '-', '设备维度缺账号时不得伪造')
   assert.equal(configuredCount(rows), 1)
   assert.equal(configuredCount(null), 0)
 })
@@ -97,26 +104,50 @@ test('空态/失败态/加载态文案', () => {
   assert.equal(pushStatusPlaceholder(true, null, 0), '加载中…')
   assert.ok(pushStatusPlaceholder(false, '网络异常', 0).includes('加载失败'))
   assert.ok(pushStatusPlaceholder(false, '网络异常', 0).includes('网络异常'))
-  assert.equal(pushStatusPlaceholder(false, null, 0), '该账号暂无设备推送记录')
+  assert.equal(EMPTY_TEXT_ACCOUNT, '该账号暂无设备推送记录')
+  assert.equal(EMPTY_TEXT_DEVICE, '该设备暂无账号或推送记录')
+  assert.equal(pushStatusPlaceholder(false, null, 0), EMPTY_TEXT_ACCOUNT)
+  assert.equal(pushStatusPlaceholder(false, null, 0, EMPTY_TEXT_DEVICE), EMPTY_TEXT_DEVICE)
+  assert.equal(pushStatusPlaceholder(false, null, 2, EMPTY_TEXT_DEVICE), null)
   assert.equal(pushStatusPlaceholder(false, null, 2), null)
 })
 
-test('前端入口受权限控制且不提供完整 token 复制/编辑/清除能力', () => {
+test('设备页入口：受权限控制，按设备维度打开抽屉组件', () => {
   const page = fs.readFileSync(DEVICE_PAGE, 'utf8')
   assert.ok(page.includes(`v-hasPermi="['${PUSH_PERMISSION}']"`), '推送状态入口必须受权限指令控制')
   assert.ok(page.includes('推送状态'))
-  assert.ok(page.includes('getDevicePushTargets('), '入口应调用推送状态接口')
-  assert.ok(page.includes('pushConfiguredText'))
-  assert.ok(page.includes('pushTokenSuffixText'))
-  assert.ok(page.includes('channelText'))
-  assert.ok(page.includes('appIdText'))
-  assert.ok(page.includes('pushUpdatedTime'))
-  assert.ok(page.includes('lastLoginTime'))
-  assert.ok(page.includes('pushPlaceholder'), '需覆盖加载/空/失败态')
+  assert.ok(page.includes('<push-status-drawer'), '抽屉必须复用公共组件')
+  assert.ok(page.includes('mode="device"'), '设备页必须使用设备维度')
+  assert.ok(page.includes(':target-id="pushDrawer.deviceId"'), '设备维度以 deviceId 查询当前归属账号')
+  assert.ok(page.includes('openPushStatus'))
+})
+
+test('账号页入口：受同一权限控制，按账号维度打开抽屉组件', () => {
+  const page = fs.readFileSync(ACCOUNT_PAGE, 'utf8')
+  assert.ok(page.includes(`v-hasPermi="['${PUSH_PERMISSION}']"`), '账号页推送状态入口必须受权限控制')
+  assert.ok(page.includes('推送状态'))
+  assert.ok(page.includes('<push-status-drawer'), '抽屉必须复用公共组件')
+  assert.ok(page.includes('mode="account"'), '账号页必须使用账号维度')
+  assert.ok(page.includes(':target-id="pushDrawer.userId"'), '账号维度以 userId 查询该账号全部设备')
+  assert.ok(page.includes('openPushStatus'))
+})
+
+test('抽屉组件：双维度查询、脱敏展示且不提供完整 token 复制/编辑/清除能力', () => {
+  const component = fs.readFileSync(DRAWER_COMPONENT, 'utf8')
+  assert.ok(component.includes('getDevicePushStatus('), '设备维度需调用按 deviceId 的只读接口')
+  assert.ok(component.includes('getDevicePushTargets('), '账号维度需调用按 userId 的只读接口')
+  assert.ok(component.includes('pushConfiguredText'))
+  assert.ok(component.includes('pushTokenSuffixText'))
+  assert.ok(component.includes('channelText'))
+  assert.ok(component.includes('appIdText'))
+  assert.ok(component.includes('pushUpdatedTime'))
+  assert.ok(component.includes('lastLoginTime'))
+  assert.ok(component.includes('placeholder'), '需覆盖加载/空/失败态')
+  assert.ok(component.includes("v-if=\"mode === 'device'\""), '设备维度需展示账号ID列')
 
   // 不得出现完整 token 复制、编辑、清除或测试推送的操作入口（按钮级断言，说明性文案不算）
-  assert.ok(!/copyText\(\s*scope\.row\.pushToken/.test(page), '不得提供完整 token 复制')
-  const buttonBlocks = page.split('<el-button').slice(1).map(block => block.split('</el-button>')[0])
+  assert.ok(!/copyText\(\s*scope\.row\.pushToken/.test(component), '不得提供完整 token 复制')
+  const buttonBlocks = component.split('<el-button').slice(1).map(block => block.split('</el-button>')[0])
   for (const forbidden of ['测试推送', '清除推送', '编辑推送', 'pushToken']) {
     assert.ok(!buttonBlocks.some(block => block.includes(forbidden)),
       `不得提供 ${forbidden} 操作按钮`)
@@ -127,6 +158,8 @@ test('设备 API 新增只读推送状态查询，不修改既有列表接口', 
   const api = fs.readFileSync(DEVICE_API, 'utf8')
   assert.ok(api.includes("'/sec-ciam/api/mpt/device/v1/devices/push-targets'"))
   assert.ok(api.includes('export function getDevicePushTargets(userId)'))
+  assert.ok(api.includes("'/sec-ciam/api/mpt/device/v1/devices/push-status'"), '新增设备维度只读查询')
+  assert.ok(api.includes('export function getDevicePushStatus(deviceId)'))
   assert.ok(api.includes("'/sec-ciam/api/mpt/device/v1/devices'"), '既有列表接口必须保留')
   assert.ok(api.includes("'/sec-ciam/api/mpt/device/v1/devices/user'"), '既有用户设备接口必须保留')
   assert.ok(!/method:\s*'post'/.test(api), '推送状态接口必须只读（GET）')

@@ -168,8 +168,16 @@
           <span>{{ formatTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="180">
+      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="300">
         <template slot-scope="scope" v-if="scope.row.userId">
+          <el-button
+            size="mini"
+            type="text"
+            icon="el-icon-bell"
+            @click="openPushStatus(scope.row)"
+            v-hasPermi="['user:account:device:push:view']"
+          >推送状态
+          </el-button>
           <el-button
             size="mini"
             type="text"
@@ -198,6 +206,13 @@
       :page.sync="queryParams.pageNum"
       :limit.sync="queryParams.pageSize"
       @pagination="getList"
+    />
+
+    <!-- 推送状态只读抽屉（账号维度，SEC-CIAM-DSN-CR-009）：该账号下全部设备与推送状态 -->
+    <push-status-drawer
+      :visible.sync="pushDrawer.visible"
+      mode="account"
+      :target-id="pushDrawer.userId"
     />
 
     <!-- 添加或修改账号配置对话框 -->
@@ -249,9 +264,11 @@ import {
   delAccount
 } from "@/api/customer/account/info";
 import {getBrand} from "@/api/mdm/brand";
+import PushStatusDrawer from "@/views/customer/account/components/PushStatusDrawer";
 
 export default {
   name: "Account",
+  components: { PushStatusDrawer },
   dicts: ['iov_user_gender', 'iov_reg_source'],
   data() {
     return {
@@ -273,6 +290,11 @@ export default {
       open: false,
       // 日期范围
       dateRange: [],
+      // 推送状态只读抽屉（账号维度）
+      pushDrawer: {
+        visible: false,
+        userId: ""
+      },
       // 菜单列表
       menuOptions: [],
       // 部门列表
@@ -340,6 +362,11 @@ export default {
     }
   },
   methods: {
+    // ---- 推送状态（SEC-CIAM-DSN-CR-009：账号维度，抽屉组件按 userId 查询该账号全部设备）----
+    openPushStatus(row) {
+      this.pushDrawer.userId = row.userId;
+      this.pushDrawer.visible = true;
+    },
     /** 查询账号列表 */
     getList() {
       this.loading = true;
