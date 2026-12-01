@@ -104,6 +104,15 @@
       <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
 
+    <el-alert
+      v-if="pushStatusError"
+      title="推送状态加载失败，推送相关列暂不可用"
+      type="warning"
+      :closable="false"
+      show-icon
+      style="margin-bottom: 8px"
+    ></el-alert>
+
     <el-table v-loading="loading" :data="deviceList">
       <el-table-column label="设备ID" prop="deviceId" width="170" show-overflow-tooltip>
         <template slot-scope="scope">
@@ -155,15 +164,32 @@
           <span>{{ lastSeenText(scope.row.lastSeenTime, parseTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="120" fixed="right">
+      <!-- 推送状态（SEC-CIAM-DSN-CR-009）：设备维度唯一，直接随设备列表展示，不再单独打开抽屉 -->
+      <el-table-column v-if="hasPushPermission" label="推送状态" prop="pushConfigured" width="100" align="center">
         <template slot-scope="scope">
-          <el-button
-            v-hasPermi="['user:account:device:push:view']"
-            type="text"
-            size="mini"
-            icon="el-icon-bell"
-            @click="openPushStatus(scope.row)"
-          >推送状态</el-button>
+          <el-tag :type="pushConfiguredTagType(scope.row.pushConfigured)" size="mini">
+            {{ pushConfiguredLabel(scope.row.pushConfigured) }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column v-if="hasPushPermission" label="Token 后缀" width="110" align="center">
+        <template slot-scope="scope">
+          {{ pushTokenSuffixText(scope.row.pushConfigured, scope.row.pushTokenSuffix) }}
+        </template>
+      </el-table-column>
+      <el-table-column v-if="hasPushPermission" label="推送通道" width="100" align="center">
+        <template slot-scope="scope">
+          {{ pushChannelText(scope.row.pushConfigured, scope.row.channel) }}
+        </template>
+      </el-table-column>
+      <el-table-column v-if="hasPushPermission" label="推送 appId" prop="appId" width="130" show-overflow-tooltip>
+        <template slot-scope="scope">
+          {{ pushAppIdText(scope.row.pushConfigured, scope.row.appId) }}
+        </template>
+      </el-table-column>
+      <el-table-column v-if="hasPushPermission" label="最后上报" width="160" align="center">
+        <template slot-scope="scope">
+          {{ scope.row.pushUpdatedTime ? parseTime(scope.row.pushUpdatedTime) : '-' }}
         </template>
       </el-table-column>
     </el-table>
@@ -176,23 +202,22 @@
       @pagination="getList"
     />
 
-    <!-- 推送状态只读抽屉（设备维度，SEC-CIAM-DSN-CR-009）：按 deviceId 查当前归属账号与推送状态 -->
-    <push-status-drawer
-      :visible.sync="pushDrawer.visible"
-      mode="device"
-      :target-id="pushDrawer.deviceId"
-    />
   </div>
 </template>
 
 <script>
-import { listDevice, getDevice, getUserDevices } from "@/api/customer/account/device";
+import { getDevicePushStatuses, listDevice, getDevice, getUserDevices } from "@/api/customer/account/device";
 import { lastSeenText } from "@/utils/customer/deviceActivity";
-import PushStatusDrawer from "@/views/customer/account/components/PushStatusDrawer";
+import {
+  pushAppIdText,
+  pushChannelText,
+  pushConfiguredLabel,
+  pushConfiguredTagType,
+  pushTokenSuffixText
+} from "@/utils/customer/pushStatus";
 
 export default {
   name: "Device",
-  components: { PushStatusDrawer },
   dicts: [],
   data() {
     return {
@@ -200,11 +225,8 @@ export default {
       showSearch: true,
       total: 0,
       deviceList: [],
+      pushStatusError: false,
       dateRange: [],
-      pushDrawer: {
-        visible: false,
-        deviceId: ""
-      },
       queryParams: {
         pageNum: 1,
         pageSize: 10,
@@ -219,11 +241,21 @@ export default {
       }
     };
   },
+  computed: {
+    hasPushPermission() {
+      return this.$auth.hasPermi("user:account:device:push:view");
+    }
+  },
   created() {
     this.getList();
   },
   methods: {
     lastSeenText,
+    pushAppIdText,
+    pushChannelText,
+    pushConfiguredLabel,
+    pushConfiguredTagType,
+    pushTokenSuffixText,
     getList() {
       this.loading = true;
       const params = this.addDateRange(this.queryParams, this.dateRange);
@@ -245,6 +277,38 @@ export default {
         this.deviceList = response.data?.items || [];
         this.total = response.data?.total || 0;
         this.loading = false;
+        this.loadPushStatus(this.deviceList);
+      });
+    },
+    /**
+     * 按当前页设备批量补齐推送状态（SEC-CIAM-DSN-CR-009：设备维度唯一，内联展示）。
+     * 受 MPT 推送状态权限点控制；失败时置标记让相关列显式不可用，不伪装为“未配置”。
+     */
+    loadPushStatus(rows) {
+      this.pushStatusError = false;
+      if (!this.hasPushPermission || !Array.isArray(rows) || rows.length === 0) {
+        return;
+      }
+      const deviceIds = rows.map(row => row.deviceId).filter(Boolean);
+      if (deviceIds.length === 0) {
+        return;
+      }
+      getDevicePushStatuses(deviceIds).then(response => {
+        const list = Array.isArray(response && response.data) ? response.data : [];
+        const statusMap = new Map(list.map(item => [item.deviceId, item]));
+        this.deviceList = this.deviceList.map(row => {
+          const status = statusMap.get(row.deviceId);
+          return {
+            ...row,
+            pushConfigured: !!status && status.pushConfigured === true,
+            pushTokenSuffix: status ? status.pushTokenSuffix : null,
+            channel: status ? status.channel : null,
+            appId: status ? status.appId : null,
+            pushUpdatedTime: status ? status.pushUpdatedTime : null
+          };
+        });
+      }).catch(() => {
+        this.pushStatusError = true;
       });
     },
     handleQuery() {
@@ -275,11 +339,6 @@ export default {
       this.resetForm("queryForm");
       this.handleQuery();
     },
-    // ---- 推送状态（SEC-CIAM-DSN-CR-009：设备维度，抽屉组件按 deviceId 查询）----
-    openPushStatus(row) {
-      this.pushDrawer.deviceId = row.deviceId;
-      this.pushDrawer.visible = true;
-    }
   }
 };
 </script>

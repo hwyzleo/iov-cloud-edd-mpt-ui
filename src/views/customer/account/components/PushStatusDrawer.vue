@@ -8,7 +8,7 @@
   >
     <div class="push-status-body">
       <div class="push-status-summary">
-        <span>{{ scopeLabel }}：{{ targetId || '-' }}</span>
+        <span>账号ID：{{ targetId || '-' }}</span>
         <span>记录数：{{ rows.length }}</span>
         <span>已配置推送：{{ configured }}</span>
       </div>
@@ -23,13 +23,6 @@
       <div v-else-if="placeholder" class="push-status-empty">{{ placeholder }}</div>
       <el-table v-else v-loading="loading" :data="rows" size="small">
         <el-table-column label="设备ID" prop="deviceId" width="170" show-overflow-tooltip/>
-        <el-table-column
-          v-if="mode === 'device'"
-          label="账号ID"
-          prop="userId"
-          width="170"
-          show-overflow-tooltip
-        />
         <el-table-column label="客户端ID" prop="clientId" width="120" show-overflow-tooltip/>
         <el-table-column label="类型" prop="clientType" width="80" align="center"/>
         <el-table-column label="设备系统" prop="deviceOs" width="100" align="center"/>
@@ -61,17 +54,15 @@
 
 <script>
 /**
- * 设备推送状态只读抽屉（SEC-CIAM-DSN-CR-008 D008-09，SEC-CIAM-DSN-CR-009 双维度扩展）。
+ * 账号维度设备推送状态只读抽屉（SEC-CIAM-DSN-CR-008 D008-09，SEC-CIAM-DSN-CR-009 修订）。
  *
- * 两种维度共用同一脱敏与空态规则：
- * - mode="account"：按账号查该账号下全部设备及推送状态（账号管理页入口）；
- * - mode="device"：按设备查当前归属账号及推送状态（设备管理页入口；设备表一行仅一个当前账号）。
+ * 按账号查询该账号下全部设备及推送状态（账号管理页入口）。
+ * 设备维度因“一设备一当前账号且推送状态唯一”，已在设备管理页随列表内联展示，不再使用抽屉。
  * 任何情况下都不返回/展示完整 token，也不提供编辑、清除或测试推送能力。
  */
-import { getDevicePushStatus, getDevicePushTargets } from "@/api/customer/account/device";
+import { getDevicePushTargets } from "@/api/customer/account/device";
 import {
   EMPTY_TEXT_ACCOUNT,
-  EMPTY_TEXT_DEVICE,
   configuredCount,
   normalizePushStatusRows,
   pushConfiguredTagType,
@@ -85,12 +76,7 @@ export default {
       type: Boolean,
       default: false
     },
-    /** account：账号维度；device：设备维度 */
-    mode: {
-      type: String,
-      default: "account"
-    },
-    /** mode=account 时为 userId；mode=device 时为 deviceId */
+    /** 账号业务唯一标识 */
     targetId: {
       type: String,
       default: ""
@@ -113,23 +99,15 @@ export default {
         this.$emit("update:visible", value);
       }
     },
-    isDeviceScope() {
-      return this.mode === "device";
-    },
-    scopeLabel() {
-      return this.isDeviceScope ? "设备ID" : "账号ID";
-    },
     drawerTitle() {
-      return this.isDeviceScope
-        ? "设备当前账号与推送状态（只读）"
-        : "账号设备推送状态（只读）";
+      return "账号设备推送状态（只读）";
     },
     placeholder() {
       return pushStatusPlaceholder(
         this.loading,
         this.error,
         this.rows.length,
-        this.isDeviceScope ? EMPTY_TEXT_DEVICE : EMPTY_TEXT_ACCOUNT
+        EMPTY_TEXT_ACCOUNT
       );
     }
   },
@@ -156,10 +134,7 @@ export default {
       }
       this.loading = true;
       this.error = null;
-      const request = this.isDeviceScope
-        ? getDevicePushStatus(this.targetId)
-        : getDevicePushTargets(this.targetId);
-      request.then(response => {
+      getDevicePushTargets(this.targetId).then(response => {
         this.rows = normalizePushStatusRows(response && response.data);
         this.configured = configuredCount(this.rows);
       }).catch(error => {

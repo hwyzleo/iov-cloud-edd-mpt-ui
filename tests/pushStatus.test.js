@@ -112,14 +112,28 @@ test('空态/失败态/加载态文案', () => {
   assert.equal(pushStatusPlaceholder(false, null, 2), null)
 })
 
-test('设备页入口：受权限控制，按设备维度打开抽屉组件', () => {
+test('设备页：推送状态随设备列表内联展示（设备维度唯一），不再打开抽屉', () => {
   const page = fs.readFileSync(DEVICE_PAGE, 'utf8')
-  assert.ok(page.includes(`v-hasPermi="['${PUSH_PERMISSION}']"`), '推送状态入口必须受权限指令控制')
-  assert.ok(page.includes('推送状态'))
-  assert.ok(page.includes('<push-status-drawer'), '抽屉必须复用公共组件')
-  assert.ok(page.includes('mode="device"'), '设备页必须使用设备维度')
-  assert.ok(page.includes(':target-id="pushDrawer.deviceId"'), '设备维度以 deviceId 查询当前归属账号')
-  assert.ok(page.includes('openPushStatus'))
+  assert.ok(page.includes('label="推送状态"'), '设备列表需内联展示推送状态列')
+  assert.ok(page.includes('pushConfiguredTagType(scope.row.pushConfigured)'), '推送状态列使用统一标签口径')
+  assert.ok(page.includes('pushTokenSuffixText(scope.row.pushConfigured'), 'Token 后缀必须脱敏展示')
+  assert.ok(page.includes('pushChannelText(scope.row.pushConfigured'), '通道按配置状态展示')
+  assert.ok(page.includes('pushAppIdText(scope.row.pushConfigured'), 'appId 按配置状态展示')
+  assert.ok(page.includes('pushUpdatedTime'), '展示最后上报时间')
+  assert.ok(page.includes('loadPushStatus('), '列表加载后按当前页批量补齐推送状态')
+  assert.ok(page.includes('getDevicePushStatuses('), '必须使用批量只读接口，避免逐行请求')
+  assert.ok(page.includes('hasPushPermission'), '推送列与批量请求必须受权限点控制')
+  assert.ok(page.includes("hasPermi('user:account:device:push:view')")
+    || page.includes('hasPermi("user:account:device:push:view")'), '权限点必须为 MPT 推送状态权限')
+  assert.ok(page.includes('pushStatusError'), '加载失败需显式提示，不伪装为未配置')
+  assert.ok(!page.includes('<push-status-drawer'), '设备维度唯一，不再需要单独抽屉')
+  assert.ok(!page.includes('openPushStatus'), '不再提供推送状态入口按钮')
+
+  // 设备页不得出现完整 token 复制、编辑、清除或测试推送（按钮级断言）
+  const buttonBlocks = page.split('<el-button').slice(1).map(block => block.split('</el-button>')[0])
+  for (const forbidden of ['测试推送', '清除推送', '编辑推送', 'pushToken', 'copyText(scope.row.pushToken']) {
+    assert.ok(!buttonBlocks.some(block => block.includes(forbidden)), `不得提供 ${forbidden} 操作按钮`)
+  }
 })
 
 test('账号页入口：受同一权限控制，按账号维度打开抽屉组件', () => {
@@ -132,10 +146,10 @@ test('账号页入口：受同一权限控制，按账号维度打开抽屉组�
   assert.ok(page.includes('openPushStatus'))
 })
 
-test('抽屉组件：双维度查询、脱敏展示且不提供完整 token 复制/编辑/清除能力', () => {
+test('抽屉组件：账号维度查询、脱敏展示且不提供完整 token 复制/编辑/清除能力', () => {
   const component = fs.readFileSync(DRAWER_COMPONENT, 'utf8')
-  assert.ok(component.includes('getDevicePushStatus('), '设备维度需调用按 deviceId 的只读接口')
-  assert.ok(component.includes('getDevicePushTargets('), '账号维度需调用按 userId 的只读接口')
+  assert.ok(component.includes('getDevicePushTargets('), '账号维度调用按 userId 的只读接口')
+  assert.ok(!component.includes('getDevicePushStatus('), '设备维度已内联到列表，抽屉不再按设备查询')
   assert.ok(component.includes('pushConfiguredText'))
   assert.ok(component.includes('pushTokenSuffixText'))
   assert.ok(component.includes('channelText'))
@@ -143,7 +157,6 @@ test('抽屉组件：双维度查询、脱敏展示且不提供完整 token 复�
   assert.ok(component.includes('pushUpdatedTime'))
   assert.ok(component.includes('lastLoginTime'))
   assert.ok(component.includes('placeholder'), '需覆盖加载/空/失败态')
-  assert.ok(component.includes("v-if=\"mode === 'device'\""), '设备维度需展示账号ID列')
 
   // 不得出现完整 token 复制、编辑、清除或测试推送的操作入口（按钮级断言，说明性文案不算）
   assert.ok(!/copyText\(\s*scope\.row\.pushToken/.test(component), '不得提供完整 token 复制')
@@ -159,7 +172,7 @@ test('设备 API 新增只读推送状态查询，不修改既有列表接口', 
   assert.ok(api.includes("'/sec-ciam/api/mpt/device/v1/devices/push-targets'"))
   assert.ok(api.includes('export function getDevicePushTargets(userId)'))
   assert.ok(api.includes("'/sec-ciam/api/mpt/device/v1/devices/push-status'"), '新增设备维度只读查询')
-  assert.ok(api.includes('export function getDevicePushStatus(deviceId)'))
+  assert.ok(api.includes('export function getDevicePushStatuses(deviceIds)'), '设备维度批量只读查询')
   assert.ok(api.includes("'/sec-ciam/api/mpt/device/v1/devices'"), '既有列表接口必须保留')
   assert.ok(api.includes("'/sec-ciam/api/mpt/device/v1/devices/user'"), '既有用户设备接口必须保留')
   assert.ok(!/method:\s*'post'/.test(api), '推送状态接口必须只读（GET）')
