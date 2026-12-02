@@ -182,6 +182,31 @@
         <el-tab-pane label="历史记录" name="history" />
       </el-tabs>
       <div v-show="userVehicleActiveTab === 'current'" v-loading="loadingUserVehicle">
+        <!-- 车联状态摘要（IOV-TSP-DSN-CR-026：与车联主页面同源，携带 VIN 跳转） -->
+        <div v-hasPermi="['tsp:vehicle:status:query']" class="vehicle-state-summary">
+          <div class="vehicle-state-title">
+            <span>车联状态</span>
+            <el-button type="text" size="mini" icon="el-icon-link" @click="viewVehicleStateSnapshot">
+              查看完整状态快照
+            </el-button>
+          </div>
+          <el-descriptions v-loading="loadingVehicleState" :column="4" border size="small">
+            <el-descriptions-item label="整体质量">
+              <el-tag :type="overallQualityTagType(vehicleStateSummary.overallQuality)" size="mini">
+                {{ overallQualityLabel(vehicleStateSummary.overallQuality) }}
+              </el-tag>
+            </el-descriptions-item>
+            <el-descriptions-item label="快照时刻">{{ vehicleStateSummary.snapshotAt }}</el-descriptions-item>
+            <el-descriptions-item label="有效字段">
+              {{ vehicleStateSummary.validCount }} / {{ vehicleStateSummary.fieldCount }}
+            </el-descriptions-item>
+            <el-descriptions-item label="数据来源">
+              <el-tag :type="vehicleStateSummary.testOverrideActive ? 'warning' : 'success'" size="mini">
+                {{ vehicleStateSummary.testOverrideActive ? '含测试覆盖' : '真实车端快照' }}
+              </el-tag>
+            </el-descriptions-item>
+          </el-descriptions>
+        </div>
         <el-alert
           v-if="userVehicle.detailStatus === 'PARTIAL'"
           title="部分数据暂不可用，首次激活状态请以 VMD 恢复后的查询结果为准"
@@ -546,6 +571,12 @@ import {
   formatUserVehicleTime,
   createUnbindIdempotencyKey
 } from './userVehicleDisplay'
+import { getVehicleStateSnapshot } from '@/api/iov/tsp/vehicleState'
+import {
+  overallQualityLabel,
+  overallQualityTagType,
+  snapshotSummary
+} from '@/views/iov/tsp/vehicleState/vehicleStateDisplay'
 
 // 列显隐状态本地持久化键（浏览器维度，仅保存 key + visible，不保存文案）
 const COLUMN_CACHE_KEY = 'vmd:vehicleInfo:columns'
@@ -626,6 +657,8 @@ export default {
       loadingUserVehicle: false,
       currentUserVehicleVin: '',
       userVehicle: {},
+      loadingVehicleState: false,
+      vehicleStateSummary: snapshotSummary(null),
       userVehicleActiveTab: 'current',
       userVehicleHistory: [],
       userVehicleHistoryTotal: 0,
@@ -790,6 +823,8 @@ export default {
       if (status === 'FAILED') return 'danger'
       return 'warning'
     },
+    overallQualityLabel,
+    overallQualityTagType,
     /** 打开用户绑定/激活详情 */
     handleUserVehicle(row) {
       this.currentUserVehicleVin = row.vin
@@ -802,6 +837,39 @@ export default {
       this.title = '车辆 ' + row.vin + ' 用户绑定/激活'
       this.openUserVehicle = true
       this.loadUserVehicleRelation()
+      this.loadVehicleStateSummary()
+    },
+    /** 车联状态摘要：与车联主页面同一接口，失败不阻塞用户绑定信息 */
+    loadVehicleStateSummary() {
+      const vin = this.currentUserVehicleVin
+      if (!vin) return Promise.resolve()
+      this.vehicleStateSummary = snapshotSummary(null)
+      // 无查询权限时不发请求，避免稳定 403 噪声
+      if (!this.$auth || !this.$auth.hasPermi || !this.$auth.hasPermi('tsp:vehicle:status:query')) {
+        return Promise.resolve()
+      }
+      this.loadingVehicleState = true
+      return getVehicleStateSnapshot(vin).then(response => {
+        if (this.currentUserVehicleVin === vin) {
+          this.vehicleStateSummary = snapshotSummary(response.data)
+        }
+      }).catch(() => {
+        if (this.currentUserVehicleVin === vin) {
+          this.vehicleStateSummary = snapshotSummary(null)
+        }
+      }).finally(() => {
+        if (this.currentUserVehicleVin === vin) {
+          this.loadingVehicleState = false
+        }
+      })
+    },
+    /** 携带 VIN 跳转到车联主页面（同一端点、同一权限，不建第二份快照视图） */
+    viewVehicleStateSnapshot() {
+      this.openUserVehicle = false
+      this.$router.push({
+        path: '/iov/vehicle-state/snapshot',
+        query: { vin: this.currentUserVehicleVin }
+      })
     },
     /** 查询用户绑定、车机登录与首次激活，不阻塞主车辆列表 */
     loadUserVehicleRelation() {
