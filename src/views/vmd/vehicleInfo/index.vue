@@ -197,6 +197,15 @@
               </el-tag>
             </el-descriptions-item>
             <el-descriptions-item label="快照时刻">{{ vehicleStateSummary.snapshotAt }}</el-descriptions-item>
+            <el-descriptions-item label="连接状态">
+              <el-tag :type="linkStatusTagType(vehicleStateSummary.linkStatus)" size="mini">
+                {{ linkStatusLabel(vehicleStateSummary.linkStatus) }}
+              </el-tag>
+              <el-tooltip content="连接状态按最近上报新鲜度估算，非实时 MQTT 会话" placement="top">
+                <i class="el-icon-info vehicle-state-hint-icon" />
+              </el-tooltip>
+            </el-descriptions-item>
+            <el-descriptions-item label="最近上报时刻">{{ vehicleStateSummary.lastReportedAt }}</el-descriptions-item>
             <el-descriptions-item label="有效字段">
               {{ vehicleStateSummary.validCount }} / {{ vehicleStateSummary.fieldCount }}
             </el-descriptions-item>
@@ -575,6 +584,8 @@ import { getVehicleStateSnapshot } from '@/api/iov/tsp/vehicleState'
 import {
   overallQualityLabel,
   overallQualityTagType,
+  linkStatusLabel,
+  linkStatusTagType,
   snapshotSummary
 } from '@/views/iov/tsp/vehicleState/vehicleStateDisplay'
 
@@ -825,6 +836,8 @@ export default {
     },
     overallQualityLabel,
     overallQualityTagType,
+    linkStatusLabel,
+    linkStatusTagType,
     /** 打开用户绑定/激活详情 */
     handleUserVehicle(row) {
       this.currentUserVehicleVin = row.vin
@@ -1228,5 +1241,11 @@ export default {
 /* 17 位 VIN 保持单行，列宽收窄后由单元格截断而不是折行 */
 .vin-text {
   white-space: nowrap;
+}
+
+/* 连接状态语义提示图标（非实时 MQTT 会话） */
+.vehicle-state-hint-icon {
+  color: #c0c4cc;
+  margin-left: 4px;
 }
 </style>

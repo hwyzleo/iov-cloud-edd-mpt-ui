@@ -44,6 +44,9 @@
       <el-col :span="1.5">
         <span class="snapshot-hint">快照非实时：查询只读取云端快照，不会唤醒车辆</span>
       </el-col>
+      <el-col :span="1.5">
+        <span class="snapshot-hint">连接状态按最近上报新鲜度估算，非实时 MQTT 会话</span>
+      </el-col>
       <right-toolbar :show-search.sync="showSearch" @queryTable="getSnapshot" />
     </el-row>
 
@@ -77,6 +80,17 @@
       <el-descriptions-item label="快照版本">{{ snapshot.snapshotVersion || '--' }}</el-descriptions-item>
       <el-descriptions-item label="能力目录">{{ (snapshot.capabilities && snapshot.capabilities.version) || '--' }}</el-descriptions-item>
       <el-descriptions-item label="字段数量">{{ (snapshot.fields || []).length }}</el-descriptions-item>
+      <el-descriptions-item label="连接状态">
+        <el-tag :type="linkStatusType(snapshot.linkStatus)" size="mini">
+          {{ linkStatusText(snapshot.linkStatus) }}
+        </el-tag>
+        <el-tooltip content="连接状态按最近上报新鲜度估算，非实时 MQTT 会话" placement="top">
+          <i class="el-icon-info field-code-tip" />
+        </el-tooltip>
+      </el-descriptions-item>
+      <el-descriptions-item label="最近上报时刻">
+        {{ formatVehicleStateWallClock(snapshot.lastReportedAt) }}
+      </el-descriptions-item>
       <el-descriptions-item label="测试覆盖">
         <el-tag :type="snapshot.testOverrideActive ? 'warning' : 'info'" size="mini">
           {{ snapshot.testOverrideActive ? '已生效' : (snapshot.testOverrideEnabled ? '未启用覆盖' : '能力关闭') }}
@@ -258,6 +272,8 @@ import {
   reasonLabel,
   overallQualityLabel,
   overallQualityTagType,
+  linkStatusLabel,
+  linkStatusTagType,
   formatVehicleStateWallClock,
   formatFieldValue,
   groupFields,
@@ -313,6 +329,8 @@ export default {
     reasonText: reasonLabel,
     overallText: overallQualityLabel,
     overallType: overallQualityTagType,
+    linkStatusText: linkStatusLabel,
+    linkStatusType: linkStatusTagType,
     isEnum(fieldCode) {
       return fieldValueType(fieldCode) === 'ENUM'
     },

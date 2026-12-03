@@ -32,6 +32,8 @@ const {
   reasonLabel,
   overallQualityLabel,
   overallQualityTagType,
+  linkStatusLabel,
+  linkStatusTagType,
   formatVehicleStateWallClock,
   formatFieldValue,
   groupFields,
@@ -48,15 +50,22 @@ const page = read('src/views/iov/tsp/vehicleState/index.vue')
 const api = read('src/api/iov/tsp/vehicleState.js')
 const vehicleInfo = read('src/views/vmd/vehicleInfo/index.vue')
 
-test('P0 字段分组覆盖 29 项、不含 P2 占位、无重复', () => {
-  assert.equal(FIELD_GROUPS.length, 5, '能源/门窗盖体/行驶充电/轮胎/位置五组')
-  assert.equal(P0_FIELD_CODES.length, 29, 'CR-026 P0 目录共 29 项')
-  assert.equal(new Set(P0_FIELD_CODES).size, 29, '字段码不得重复')
+test('P0 字段分组覆盖 33 项、含环境分组、不含 P2 占位、无重复', () => {
+  assert.equal(FIELD_GROUPS.length, 6, '能源/门窗盖体/行驶充电/环境/轮胎/位置六组')
+  assert.equal(P0_FIELD_CODES.length, 33, 'CR-027 P0 目录共 33 项')
+  assert.equal(new Set(P0_FIELD_CODES).size, 33, '字段码不得重复')
   assert.deepEqual(
     P0_FIELD_CODES.filter(code => code.indexOf('CLIMATE_') === 0),
-    [],
-    'P2 空调三项不得进入快照页面'
+    ['CLIMATE_CABIN_TEMP'],
+    '仅座舱温度解冻入 P0，空调状态与目标温度仍为 P2'
   )
+  const environment = FIELD_GROUPS.find(group => group.key === 'environment')
+  assert.deepEqual(environment.fields, [
+    'CLIMATE_CABIN_TEMP',
+    'OUTSIDE_TEMP',
+    'CABIN_AIR_QUALITY',
+    'OUTSIDE_AIR_QUALITY'
+  ], 'CR-027 环境分组四个字段')
   P0_FIELD_CODES.forEach(code => {
     assert.ok(FIELD_LABELS[code], '缺少中文名的字段: ' + code)
     assert.equal(fieldLabel(code), FIELD_LABELS[code])
@@ -69,17 +78,21 @@ test('groupFields 按分组顺序归集，缺失字段占位 UNKNOWN，目录外
     { fieldCode: 'BATTERY_SOC', value: 88, quality: 'VALID', valueType: 'INT' },
     { fieldCode: 'EXTRA_FIELD', value: 'x', quality: 'VALID' }
   ])
-  assert.deepEqual(groups.map(group => group.key), ['energy', 'body', 'driving', 'tire', 'location', 'other'])
+  assert.deepEqual(groups.map(group => group.key),
+    ['energy', 'body', 'driving', 'environment', 'tire', 'location', 'other'])
   const energy = groups.find(group => group.key === 'energy')
   assert.equal(energy.fields.length, 4, '分组内字段数固定，未返回字段以占位补齐')
   assert.equal(energy.fields[0].value, 88)
   assert.equal(energy.fields[1].quality, 'UNKNOWN')
   assert.equal(energy.fields[1].reasonCode, 'NOT_YET_REPORTED')
-  assert.equal(groups[5].fields[0].fieldCode, 'EXTRA_FIELD')
+  assert.equal(groups[6].fields[0].fieldCode, 'EXTRA_FIELD')
 
   const placeholder = emptyField('LOCATION_LATITUDE')
   assert.equal(placeholder.quality, 'UNKNOWN')
   assert.equal(placeholder.valueType, 'DECIMAL')
+  assert.equal(emptyField('OUTSIDE_TEMP').valueType, 'DECIMAL')
+  assert.equal(emptyField('OUTSIDE_TEMP').unit, 'CELSIUS')
+  assert.equal(emptyField('CABIN_AIR_QUALITY').valueType, 'INT')
 })
 
 test('质量/来源/原因码/整体质量文案与标签色一致', () => {
@@ -202,6 +215,19 @@ test('测试值解析与绝对时刻解析符合后端契约', () => {
   assert.ok(parseOverrideValue('LOCATION_LATITUDE', '31.1234567').error, '纬度最多六位小数')
   assert.strictEqual(parseOverrideValue('POWER_MODE', 'READY').value, 'READY')
 
+  // CR-027 环境字段：温度一位小数 -40..85，AQI 整数 0..500（与后端同值域，非法整批拒绝）
+  assert.strictEqual(parseOverrideValue('CLIMATE_CABIN_TEMP', '-40.0').value, -40)
+  assert.strictEqual(parseOverrideValue('OUTSIDE_TEMP', '85').value, 85)
+  assert.strictEqual(parseOverrideValue('OUTSIDE_TEMP', '-23.5').value, -23.5)
+  assert.strictEqual(parseOverrideValue('CABIN_AIR_QUALITY', '0').value, 0)
+  assert.strictEqual(parseOverrideValue('OUTSIDE_AIR_QUALITY', '500').value, 500)
+  assert.ok(parseOverrideValue('CLIMATE_CABIN_TEMP', '-40.1').error, '温度下限 -40.0')
+  assert.ok(parseOverrideValue('OUTSIDE_TEMP', '85.1').error, '温度上限 85.0')
+  assert.ok(parseOverrideValue('CLIMATE_CABIN_TEMP', '23.45').error, '温度最多一位小数')
+  assert.ok(parseOverrideValue('CABIN_AIR_QUALITY', '-1').error, 'AQI 不得为负')
+  assert.ok(parseOverrideValue('OUTSIDE_AIR_QUALITY', '501').error, 'AQI 上限 500')
+  assert.ok(parseOverrideValue('OUTSIDE_AIR_QUALITY', '12.5').error, 'AQI 必须为整数')
+
   assert.equal(toIsoInstant('2026-12-02T09:00:00Z'), '2026-12-02T09:00:00.000Z')
   assert.equal(toIsoInstant('2026-12-02T17:00:00+08:00'), '2026-12-02T09:00:00.000Z')
   assert.equal(toIsoInstant(1764668400000), new Date(1764668400000).toISOString())
@@ -215,6 +241,8 @@ test('快照摘要与编辑开关取自服务端元数据', () => {
     overallQuality: 'PARTIAL',
     snapshotAt: '2026-12-02T17:00:50.000Z',
     snapshotVersion: 'test-abcdef0123456789',
+    linkStatus: 'LIKELY_OFFLINE',
+    lastReportedAt: '2026-12-02T16:59:10.000Z',
     testOverrideActive: true,
     testOverrideEnabled: true,
     fields: [
@@ -226,6 +254,8 @@ test('快照摘要与编辑开关取自服务端元数据', () => {
   assert.equal(summary.vin, 'LSGJA52U1NH000001')
   assert.equal(summary.overallQuality, 'PARTIAL')
   assert.equal(summary.snapshotAt, '2026-12-02 17:00:50')
+  assert.equal(summary.linkStatus, 'LIKELY_OFFLINE', '连接状态原样透传（不本地推导）')
+  assert.equal(summary.lastReportedAt, '2026-12-02 16:59:10', '最近上报时刻按展示墙钟排版')
   assert.equal(summary.fieldCount, 3)
   assert.equal(summary.validCount, 2, 'STALE 仍属于有值字段，单独以质量标签区分')
   assert.equal(summary.testOverrideActive, true)
@@ -234,6 +264,38 @@ test('快照摘要与编辑开关取自服务端元数据', () => {
   assert.equal(canEditTestOverrides({ testOverrideEnabled: false }), false)
   assert.equal(canEditTestOverrides(null), false)
   assert.equal(snapshotSummary(null).overallQuality, 'UNKNOWN')
+  assert.equal(snapshotSummary(null).linkStatus, 'UNKNOWN', '无快照时连接状态不得默认为在线')
+})
+
+test('连接状态文案与标签色（ONLINE 绿 / LIKELY_OFFLINE 黄 / UNKNOWN 灰）', () => {
+  assert.equal(linkStatusLabel('ONLINE'), '在线')
+  assert.equal(linkStatusTagType('ONLINE'), 'success')
+  assert.equal(linkStatusLabel('LIKELY_OFFLINE'), '可能离线')
+  assert.equal(linkStatusTagType('LIKELY_OFFLINE'), 'warning')
+  assert.equal(linkStatusLabel('UNKNOWN'), '未知')
+  assert.equal(linkStatusTagType('UNKNOWN'), 'info')
+  assert.equal(linkStatusLabel(undefined), '未知')
+  assert.equal(linkStatusTagType('FUTURE_STATUS'), 'info')
+})
+
+test('CR-027 环境字段整批校验：合法温度/AQI 通过，非法组合零写入', () => {
+  const built = buildTestOverridePayload([
+    { fieldCode: 'CLIMATE_CABIN_TEMP', quality: 'VALID', value: '-12.5', collectedAt: 1764668400000 },
+    { fieldCode: 'OUTSIDE_TEMP', quality: 'VALID', value: '36.0', collectedAt: 1764668400000 },
+    { fieldCode: 'CABIN_AIR_QUALITY', quality: 'VALID', value: '42', collectedAt: 1764668400000 },
+    { fieldCode: 'OUTSIDE_AIR_QUALITY', quality: 'VALID', value: '500', collectedAt: 1764668400000 }
+  ])
+  assert.deepEqual(built.errors, [])
+  assert.strictEqual(built.fields[0].value, -12.5)
+  assert.strictEqual(built.fields[2].value, 42)
+
+  const rejected = buildTestOverridePayload([
+    { fieldCode: 'CABIN_AIR_QUALITY', quality: 'VALID', value: '42', collectedAt: 1764668400000 },
+    { fieldCode: 'OUTSIDE_TEMP', quality: 'VALID', value: '90', collectedAt: 1764668400000 }
+  ])
+  assert.equal(rejected.fields.length, 0, '任一非法整批拒绝')
+  assert.ok(rejected.errors.join('；').indexOf('值必须在 -40..85 之间') >= 0,
+    '错误需指向值域，实际：' + rejected.errors.join('；'))
 })
 
 test('页面按 VIN 单值查询、分组展示、权限与开关双重门禁', () => {
@@ -244,6 +306,10 @@ test('页面按 VIN 单值查询、分组展示、权限与开关双重门禁', 
   assert.ok(page.includes("snapshot.testOverrideActive"), '必须展示测试覆盖生效横幅')
   assert.ok(page.includes('test-override-enabled=false'), '关闭态必须给出明确提示')
   assert.ok(page.includes('快照非实时'), '页面不得暗示实时监控')
+  assert.ok(page.includes('连接状态按最近上报新鲜度估算，非实时 MQTT 会话'),
+    '连接状态必须标注非实时 MQTT 会话')
+  assert.ok(page.includes('linkStatusText'), '概览区必须展示连接状态徽标')
+  assert.ok(page.includes("formatVehicleStateWallClock(snapshot.lastReportedAt)"), '概览区必须展示最近上报时刻')
   assert.ok(page.includes('按 VIN 查询') || page.includes('请输入17位VIN'), '主页面为按 VIN 精确查询')
   assert.ok(page.includes('<el-drawer'), '测试覆盖使用右侧抽屉')
   assert.ok(page.includes('$confirm'), '清除测试覆盖必须二次确认')
@@ -261,6 +327,9 @@ test('接口契约与后端路径一致', () => {
 
 test('车辆详情提供同源摘要与携带 VIN 的跳转，不建第二份快照视图', () => {
   assert.ok(vehicleInfo.includes('车联状态'), '车辆详情必须有车联状态摘要')
+  assert.ok(vehicleInfo.includes('连接状态'), '车辆详情摘要必须含连接状态')
+  assert.ok(vehicleInfo.includes('最近上报时刻'), '车辆详情摘要必须含最近上报时刻')
+  assert.ok(vehicleInfo.includes('linkStatusTagType'), '连接状态标签色复用同一映射')
   assert.ok(vehicleInfo.includes('查看完整状态快照'), '必须提供完整快照入口')
   assert.ok(vehicleInfo.includes("v-hasPermi=\"['tsp:vehicle:status:query']\""), '摘要受查询权限约束')
   assert.ok(vehicleInfo.includes("path: '/iov/vehicle-state/snapshot'"), '跳转路径须与菜单层级一致')

@@ -1,12 +1,12 @@
 /**
- * MPT 车辆状态快照展示与测试覆盖校验（IOV-TSP-DSN-CR-026 D026-03/D026-04/D026-10）。
+ * MPT 车辆状态快照展示与测试覆盖校验（IOV-TSP-DSN-CR-026 D026-03/D026-04/D026-10，CR-027 D027-04）。
  *
  * 纯函数模块：无 Vue/请求依赖，便于 node:test 直接单测。
  * 时间口径：后端 MPT VO 输出的是「展示时区墙钟」（CR-015），本模块只做数字排版，
  * 禁止用 new Date() 做时区换算（会二次偏移 8 小时）。
  */
 
-// 29 个 P0 字段分组（顺序即页面展示顺序；P2 空调三项不在此列）
+// 33 个 P0 字段分组（顺序即页面展示顺序；P2 空调状态/目标温度不在此列）
 export const FIELD_GROUPS = [
   {
     key: 'energy',
@@ -36,6 +36,11 @@ export const FIELD_GROUPS = [
     fields: ['DRIVING_STATE', 'GEAR_STATE', 'POWER_MODE', 'VEHICLE_SPEED', 'ODOMETER', 'CHARGING_STATE']
   },
   {
+    key: 'environment',
+    label: '环境',
+    fields: ['CLIMATE_CABIN_TEMP', 'OUTSIDE_TEMP', 'CABIN_AIR_QUALITY', 'OUTSIDE_AIR_QUALITY']
+  },
+  {
     key: 'tire',
     label: '轮胎',
     fields: [
@@ -52,7 +57,7 @@ export const FIELD_GROUPS = [
   }
 ]
 
-// 29 个 P0 字段码（顺序与 FIELD_GROUPS 一致）
+// 33 个 P0 字段码（顺序与 FIELD_GROUPS 一致）
 export const P0_FIELD_CODES = FIELD_GROUPS.reduce((codes, group) => codes.concat(group.fields), [])
 
 export const FIELD_LABELS = {
@@ -84,7 +89,11 @@ export const FIELD_LABELS = {
   LOCATION_LONGITUDE: '经度',
   LOCATION_ALTITUDE: '海拔',
   VEHICLE_HEADING: '车头方向',
-  VEHICLE_SPEED: '车速'
+  VEHICLE_SPEED: '车速',
+  CLIMATE_CABIN_TEMP: '车内温度',
+  OUTSIDE_TEMP: '车外温度',
+  CABIN_AIR_QUALITY: '车内空气质量',
+  OUTSIDE_AIR_QUALITY: '车外空气质量'
 }
 
 // 枚举受控值 → 中文展示（未命中保留受控原文，禁止猜译）
@@ -163,6 +172,19 @@ const OVERALL_TAG_TYPES = {
   UNKNOWN: 'info'
 }
 
+// 连接状态（CR-027）：由最近上报新鲜度派生，不是实时 MQTT 会话
+const LINK_STATUS_LABELS = {
+  ONLINE: '在线',
+  LIKELY_OFFLINE: '可能离线',
+  UNKNOWN: '未知'
+}
+
+const LINK_STATUS_TAG_TYPES = {
+  ONLINE: 'success',
+  LIKELY_OFFLINE: 'warning',
+  UNKNOWN: 'info'
+}
+
 const EDITABLE_QUALITIES = ['VALID', 'INVALID', 'UNSUPPORTED', 'UNKNOWN']
 
 const VALUE_TYPES = {
@@ -175,7 +197,23 @@ const VALUE_TYPES = {
   TIRE_PRESSURE_FRONT_LEFT: 'INT',
   TIRE_PRESSURE_FRONT_RIGHT: 'INT',
   TIRE_PRESSURE_REAR_LEFT: 'INT',
-  TIRE_PRESSURE_REAR_RIGHT: 'INT'
+  TIRE_PRESSURE_REAR_RIGHT: 'INT',
+  CABIN_AIR_QUALITY: 'INT',
+  OUTSIDE_AIR_QUALITY: 'INT'
+}
+
+// 目录单位（仅用于编辑提示与占位展示；实际单位以后端返回为准）
+const FIELD_UNITS = {
+  CLIMATE_CABIN_TEMP: 'CELSIUS',
+  OUTSIDE_TEMP: 'CELSIUS'
+}
+
+// 编辑值域（与后端 VehicleFieldValueDomain 同源，CR-027 环境字段）
+const VALUE_RANGES = {
+  CLIMATE_CABIN_TEMP: { min: -40, max: 85 },
+  OUTSIDE_TEMP: { min: -40, max: 85 },
+  CABIN_AIR_QUALITY: { min: 0, max: 500 },
+  OUTSIDE_AIR_QUALITY: { min: 0, max: 500 }
 }
 
 const DECIMAL_SCALES = {
@@ -186,7 +224,9 @@ const DECIMAL_SCALES = {
   LOCATION_ALTITUDE: 1,
   VEHICLE_HEADING: 1,
   LOCATION_LATITUDE: 6,
-  LOCATION_LONGITUDE: 6
+  LOCATION_LONGITUDE: 6,
+  CLIMATE_CABIN_TEMP: 1,
+  OUTSIDE_TEMP: 1
 }
 
 const ENUM_VALUES = {
@@ -274,6 +314,24 @@ export function overallQualityTagType(quality) {
 }
 
 /**
+ * 连接状态文案（CR-027：最近上报新鲜度派生，非实时 MQTT 会话）
+ * @param {string} status ONLINE/LIKELY_OFFLINE/UNKNOWN
+ * @returns {string} 中文文案
+ */
+export function linkStatusLabel(status) {
+  return LINK_STATUS_LABELS[status] || status || '未知'
+}
+
+/**
+ * 连接状态标签色
+ * @param {string} status 连接状态
+ * @returns {string} tag type
+ */
+export function linkStatusTagType(status) {
+  return LINK_STATUS_TAG_TYPES[status] || 'info'
+}
+
+/**
  * MPT 展示墙钟排版：只取「年月日时分秒」，剥离 Z/偏移与毫秒，不做时区换算。
  * 严禁使用 new Date()（后端墙钟 17:00:50Z 若再本地化会被二次 +8 小时）。
  *
@@ -347,7 +405,7 @@ export function emptyField(fieldCode) {
     fieldCode,
     value: null,
     valueType: fieldValueType(fieldCode),
-    unit: null,
+    unit: FIELD_UNITS[fieldCode] || null,
     quality: 'UNKNOWN',
     source: null,
     collectedAt: null,
@@ -370,6 +428,8 @@ export function snapshotSummary(snapshot) {
     overallQuality: snapshot ? snapshot.overallQuality : 'UNKNOWN',
     snapshotAt: formatVehicleStateWallClock(snapshot && snapshot.snapshotAt),
     snapshotVersion: (snapshot && snapshot.snapshotVersion) || '--',
+    linkStatus: (snapshot && snapshot.linkStatus) || 'UNKNOWN',
+    lastReportedAt: formatVehicleStateWallClock(snapshot && snapshot.lastReportedAt),
     fieldCount: fields.length,
     validCount,
     testOverrideActive: !!(snapshot && snapshot.testOverrideActive),
@@ -470,14 +530,24 @@ export function parseOverrideValue(fieldCode, rawValue) {
     if (!/^-?\d+$/.test(text)) {
       return { error: '整数字段必须输入整数' }
     }
-    return { value: parseInt(text, 10) }
+    const intValue = parseInt(text, 10)
+    const intRange = VALUE_RANGES[fieldCode]
+    if (intRange && (intValue < intRange.min || intValue > intRange.max)) {
+      return { error: '值必须在 ' + intRange.min + '..' + intRange.max + ' 之间' }
+    }
+    return { value: intValue }
   }
   const scale = DECIMAL_SCALES[fieldCode] || 1
   const dot = text.indexOf('.')
   if (dot >= 0 && text.length - dot - 1 > scale) {
     return { error: '小数位不得超过 ' + scale + ' 位' }
   }
-  return { value: Number(text) }
+  const decimalValue = Number(text)
+  const range = VALUE_RANGES[fieldCode]
+  if (range && (decimalValue < range.min || decimalValue > range.max)) {
+    return { error: '值必须在 ' + range.min + '..' + range.max + ' 之间' }
+  }
+  return { value: decimalValue }
 }
 
 /**
