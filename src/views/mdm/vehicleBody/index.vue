@@ -30,6 +30,11 @@
               <el-option label="透明叠加层" value="OVERLAY" />
             </el-select>
           </el-form-item>
+          <el-form-item label="适用选装" prop="optionCode">
+            <el-select v-model="queryParams.optionCode" placeholder="请选择适用选装码" clearable filterable style="width: 220px">
+              <el-option v-for="item in overlayCodeOptions" :key="item.code" :label="labelOf(item)" :value="item.code" />
+            </el-select>
+          </el-form-item>
           <el-form-item label="生命周期" prop="status">
             <el-select v-model="queryParams.status" placeholder="请选择生命周期" clearable style="width: 140px">
               <el-option label="草稿" value="DRAFT" />
@@ -66,6 +71,14 @@
             <template slot-scope="scope">{{ getRoleLabel(scope.row.assetRole) }}</template>
           </el-table-column>
           <el-table-column label="排序" prop="sortOrder" width="60" align="center" />
+          <el-table-column label="适用选装" prop="appliesToOptionCodes" min-width="220" show-overflow-tooltip>
+            <template slot-scope="scope">
+              <template v-if="scope.row.appliesToOptionCodes && scope.row.appliesToOptionCodes.length">
+                <el-tag v-for="code in scope.row.appliesToOptionCodes" :key="code" size="mini" style="margin-right: 4px">{{ getOptionCodeLabel(code) }}</el-tag>
+              </template>
+              <span v-else>—</span>
+            </template>
+          </el-table-column>
           <el-table-column label="上传状态" prop="uploadStatus" width="100" align="center">
             <template slot-scope="scope">
               <el-tag :type="getUploadTagType(scope.row.uploadStatus)">{{ getUploadLabel(scope.row.uploadStatus) }}</el-tag>
@@ -184,13 +197,22 @@
           </el-select>
         </el-form-item>
         <el-form-item label="资源形态" prop="assetRole">
-          <el-radio-group v-model="uploadForm.assetRole">
+          <el-radio-group v-model="uploadForm.assetRole" @change="handleUploadRoleChange">
             <el-radio label="FULL_IMAGE">完整整图</el-radio>
             <el-radio label="OVERLAY">透明叠加层</el-radio>
           </el-radio-group>
         </el-form-item>
         <el-form-item v-if="uploadForm.assetRole === 'OVERLAY'" label="叠加顺序" prop="sortOrder">
           <el-input-number v-model="uploadForm.sortOrder" :min="0" />
+        </el-form-item>
+        <el-form-item v-if="uploadForm.assetRole === 'OVERLAY'" label="适用外饰选装">
+          <el-select v-model="uploadForm.overlayFamilyCodes" multiple collapse-tags placeholder="① 选选项族（仅用于筛选候选码，可不选）" style="width: 100%; margin-bottom: 6px" @change="handleOverlayFamilyChange">
+            <el-option v-for="item in overlayFamilyOptions" :key="item.code" :label="labelOf(item)" :value="item.code" />
+          </el-select>
+          <el-select v-model="uploadForm.appliesToOptionCodes" multiple filterable :multiple-limit="overlayMaxOptionCodes" placeholder="② 选适用选项码（多码为 AND，全部命中才叠加该层）" style="width: 100%">
+            <el-option v-for="item in overlayCodeOptions" :key="item.code" :label="labelOf(item)" :value="item.code" />
+          </el-select>
+          <div class="el-upload__tip">仅允许外饰选项族；单层最多 {{ overlayMaxOptionCodes }} 个条件码；条件为空的层对该色所有配置生效</div>
         </el-form-item>
         <el-form-item label="图片文件" prop="file">
           <el-upload
@@ -343,6 +365,11 @@
           <template slot-scope="scope">{{ getRoleLabel(scope.row.assetRole) }}</template>
         </el-table-column>
         <el-table-column label="排序" prop="sortOrder" width="60" align="center" />
+        <el-table-column label="适用选装" prop="appliesToOptionCodes" min-width="180" show-overflow-tooltip>
+          <template slot-scope="scope">
+            {{ (scope.row.appliesToOptionCodes && scope.row.appliesToOptionCodes.length) ? scope.row.appliesToOptionCodes.map(getOptionCodeLabel).join(', ') : '—' }}
+          </template>
+        </el-table-column>
         <el-table-column label="包内路径" prop="packagePath" min-width="160" show-overflow-tooltip />
         <el-table-column label="MIME" prop="contentType" width="110" />
         <el-table-column label="大小（字节）" prop="sizeBytes" width="110" align="center" />
@@ -375,6 +402,7 @@ import {
 import { listModel } from '@/api/mdm/model'
 import { listVariant } from '@/api/mdm/variant'
 import { listOptionCode } from '@/api/mdm/optionCode'
+import { listOptionFamily } from '@/api/mdm/optionFamily'
 
 const STATE_OPTIONS = [
   'NORMAL', 'LOCKED', 'UNLOCKED',
@@ -395,6 +423,10 @@ const PACKAGE_MAP = { 'GENERATING': '生成中', 'READY': '已就绪', 'FAILED':
 const PACKAGE_TAG_MAP = { 'GENERATING': 'warning', 'READY': 'success', 'FAILED': 'danger' }
 // 车身颜色选项族固定 code，与 MDM VehicleBodyReferenceResolver 保持一致
 const BODY_COLOR_OPTION_FAMILY = 'OF_EXT_BODY_COLOR'
+// OVERLAY 适用条件仅允许外饰选项族（前缀），具体白名单以服务端配置为准
+const OVERLAY_FAMILY_PREFIX = 'OF_EXT_'
+// 单个叠加层适用条件码数量上限，与服务端 edd.mdm.vehicle-body.overlay.max-option-codes 默认值一致
+const OVERLAY_MAX_OPTION_CODES = 5
 // 下拉全量查询时一次性拉取的单页上限（主数据量级远小于此值）
 const OPTION_PAGE_SIZE = 1000
 
@@ -411,6 +443,11 @@ export default {
       colorOptions: [],
       queryVariantOptions: [],
       uploadVariantOptions: [],
+      // 叠加层适用选装条件候选（仅外饰选项族）
+      overlayFamilyOptions: [],
+      overlayCodeOptions: [],
+      overlayCodeCache: {},
+      overlayMaxOptionCodes: OVERLAY_MAX_OPTION_CODES,
       // 资源列表
       assetLoading: true,
       assetList: [],
@@ -423,7 +460,8 @@ export default {
         bodyColorOptionCode: undefined,
         stateCode: undefined,
         assetRole: undefined,
-        status: undefined
+        status: undefined,
+        optionCode: undefined
       },
       // 上传
       uploadOpen: false,
@@ -436,6 +474,8 @@ export default {
         stateCode: 'NORMAL',
         assetRole: 'FULL_IMAGE',
         sortOrder: 0,
+        overlayFamilyCodes: [],
+        appliesToOptionCodes: [],
         width: undefined,
         height: undefined,
         description: undefined,
@@ -494,6 +534,7 @@ export default {
     this.getModelOptions()
     this.getVariantOptions()
     this.getColorOptions()
+    this.getOverlayFamilyOptions().then(() => this.getOverlayCodeOptions([]))
     this.getAssetList()
     this.getPackageList()
   },
@@ -563,6 +604,61 @@ export default {
       }
       this.uploadVariantOptions = this.variantsOfModel(modelCode)
     },
+    // ==================== 叠加层适用选装条件 ====================
+    getOverlayFamilyOptions() {
+      return listOptionFamily({ page: 1, size: OPTION_PAGE_SIZE }).then(response => {
+        const rows = (response.data && response.data.rows) || []
+        this.overlayFamilyOptions = rows.filter(item => (item.code || '').indexOf(OVERLAY_FAMILY_PREFIX) === 0)
+      }).catch(() => {
+        this.overlayFamilyOptions = []
+      })
+    },
+    getOverlayCodeOptions(familyCodes) {
+      const codes = familyCodes && familyCodes.length ? familyCodes : this.overlayFamilyOptions.map(item => item.code)
+      const missing = codes.filter(code => !this.overlayCodeCache[code])
+      const tasks = missing.map(code => listOptionCode({ page: 1, size: OPTION_PAGE_SIZE, optionFamilyCode: code })
+        .then(response => {
+          this.$set(this.overlayCodeCache, code, (response.data && response.data.rows) || [])
+        }).catch(() => {
+          this.$set(this.overlayCodeCache, code, [])
+        }))
+      return Promise.all(tasks).then(() => {
+        const merged = []
+        const seen = {}
+        codes.forEach(code => {
+          (this.overlayCodeCache[code] || []).forEach(item => {
+            if (!seen[item.code]) {
+              seen[item.code] = true
+              merged.push(item)
+            }
+          })
+        })
+        this.overlayCodeOptions = merged
+        // 族变更后剔除不再属于候选范围的已选码，避免提交非白名单族条件
+        const allowed = {}
+        merged.forEach(item => { allowed[item.code] = true })
+        if (this.uploadForm && this.uploadForm.appliesToOptionCodes) {
+          this.uploadForm.appliesToOptionCodes = this.uploadForm.appliesToOptionCodes.filter(code => allowed[code])
+        }
+        return merged
+      })
+    },
+    handleOverlayFamilyChange(familyCodes) {
+      this.getOverlayCodeOptions(familyCodes)
+    },
+    handleUploadRoleChange(assetRole) {
+      if (assetRole !== 'OVERLAY') {
+        this.uploadForm.overlayFamilyCodes = []
+        this.uploadForm.appliesToOptionCodes = []
+      }
+    },
+    getOptionCodeLabel(code) {
+      if (!code) {
+        return ''
+      }
+      const hit = this.overlayCodeOptions.find(item => item.code === code)
+      return hit ? this.labelOf(hit) : code
+    },
     // ==================== 资源列表 ====================
     getAssetList() {
       this.assetLoading = true
@@ -609,6 +705,8 @@ export default {
         stateCode: 'NORMAL',
         assetRole: 'FULL_IMAGE',
         sortOrder: 0,
+        overlayFamilyCodes: [],
+        appliesToOptionCodes: [],
         width: undefined,
         height: undefined,
         description: undefined,
@@ -649,6 +747,7 @@ export default {
           stateCode: this.uploadForm.stateCode,
           assetRole: this.uploadForm.assetRole,
           sortOrder: this.uploadForm.assetRole === 'OVERLAY' ? this.uploadForm.sortOrder : 0,
+          appliesToOptionCodes: this.uploadForm.assetRole === 'OVERLAY' ? this.uploadForm.appliesToOptionCodes : undefined,
           originalFilename: file.name,
           contentType: contentType,
           sizeBytes: file.size,
