@@ -33,6 +33,124 @@
         </el-table>
       </el-tab-pane>
 
+      <!-- ================= 类目 ================= -->
+      <el-tab-pane label="类目" name="category">
+        <el-form :inline="true" size="small">
+          <el-form-item>
+            <el-button v-hasPermi="['mkt:mall:add']" type="primary" size="mini" icon="el-icon-plus" @click="openCategory()">新增类目</el-button>
+          </el-form-item>
+          <el-form-item>
+            <el-tag type="info">两级类目树；商品归属唯一末级类目；停用类目及其子类目不返回手机端</el-tag>
+          </el-form-item>
+        </el-form>
+        <el-table
+          v-loading="loading"
+          :data="categories"
+          row-key="categoryId"
+          :tree-props="{ children: 'children' }"
+          default-expand-all
+          border
+          size="small"
+        >
+          <el-table-column prop="name" label="类目名称" min-width="220" />
+          <el-table-column prop="categoryCode" label="类目编码" width="180" />
+          <el-table-column label="层级" width="90">
+            <template slot-scope="scope">{{ scope.row.level === 1 ? '一级' : '二级' }}</template>
+          </el-table-column>
+          <el-table-column prop="sortNo" label="排序" width="90" />
+          <el-table-column label="状态" width="100">
+            <template slot-scope="scope">
+              <el-tag :type="scope.row.status === 'ENABLED' ? 'success' : 'info'" size="mini">
+                {{ scope.row.status === 'ENABLED' ? '启用' : '停用' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="更新时间" width="180">
+            <template slot-scope="scope">{{ formatTime(scope.row.updatedAt) }}</template>
+          </el-table-column>
+          <el-table-column label="操作" width="160" fixed="right">
+            <template slot-scope="scope">
+              <el-button v-hasPermi="['mkt:mall:edit']" type="text" size="mini" @click="openCategory(scope.row)">修改</el-button>
+              <el-button v-hasPermi="['mkt:mall:edit']" type="text" size="mini" @click="toggleCategory(scope.row)">
+                {{ scope.row.status === 'ENABLED' ? '停用' : '启用' }}
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
+
+      <!-- ================= 推荐位 ================= -->
+      <el-tab-pane label="推荐位" name="slot">
+        <el-form :inline="true" size="small">
+          <el-form-item label="状态">
+            <el-select v-model="slotQuery.status" clearable placeholder="全部" style="width: 140px" @change="handleSlotSearch">
+              <el-option label="启用" value="ENABLED" />
+              <el-option label="停用" value="DISABLED" />
+            </el-select>
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" size="mini" icon="el-icon-search" @click="handleSlotSearch">搜索</el-button>
+            <el-button v-hasPermi="['mkt:mall:add']" type="success" size="mini" icon="el-icon-plus" @click="openSlot()">新增推荐位</el-button>
+          </el-form-item>
+          <el-form-item>
+            <el-tag type="info">同一商品仅一个推荐位；手机端仅返回「启用且在售」商品</el-tag>
+          </el-form-item>
+        </el-form>
+        <el-table v-loading="loading" :data="slots" border size="small">
+          <el-table-column label="封面" width="100">
+            <template slot-scope="scope">
+              <img v-if="scope.row.product && scope.row.product.coverUrl" :src="scope.row.product.coverUrl" class="thumb" alt="">
+            </template>
+          </el-table-column>
+          <el-table-column label="商品" min-width="200">
+            <template slot-scope="scope">
+              <span v-if="scope.row.product">{{ scope.row.product.title }}</span>
+              <span v-else>{{ scope.row.productId }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="售价" width="120">
+            <template slot-scope="scope">{{ scope.row.product ? formatMoney(scope.row.product.price) : '-' }}</template>
+          </el-table-column>
+          <el-table-column label="商品状态" width="110">
+            <template slot-scope="scope">
+              <el-tag :type="scope.row.product && scope.row.product.status === 'ON_SALE' ? 'success' : 'info'" size="mini">
+                {{ scope.row.product && scope.row.product.status === 'ON_SALE' ? '在售' : '下架/缺失' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="sortNo" label="推荐排序" width="100" />
+          <el-table-column label="状态" width="90">
+            <template slot-scope="scope">
+              <el-tag :type="scope.row.status === 'ENABLED' ? 'success' : 'info'" size="mini">
+                {{ scope.row.status === 'ENABLED' ? '启用' : '停用' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="更新时间" width="180">
+            <template slot-scope="scope">{{ formatTime(scope.row.updatedAt) }}</template>
+          </el-table-column>
+          <el-table-column label="操作" width="160" fixed="right">
+            <template slot-scope="scope">
+              <el-button v-hasPermi="['mkt:mall:edit']" type="text" size="mini" @click="openSlot(scope.row)">修改</el-button>
+              <el-button v-hasPermi="['mkt:mall:edit']" type="text" size="mini" @click="toggleSlot(scope.row)">
+                {{ scope.row.status === 'ENABLED' ? '停用' : '启用' }}
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <el-pagination
+          class="pager"
+          background
+          layout="total, sizes, prev, pager, next"
+          :total="slotTotal"
+          :page-size="slotQuery.size"
+          :current-page="slotQuery.page + 1"
+          :page-sizes="[10, 20, 50]"
+          @current-change="handleSlotPage"
+          @size-change="handleSlotSize"
+        />
+      </el-tab-pane>
+
       <!-- ================= 轮播图 ================= -->
       <el-tab-pane label="轮播图" name="banner">
         <el-form :inline="true" size="small">
@@ -377,6 +495,23 @@
         <el-form-item label="排序">
           <el-input-number v-model="productForm.sortNo" :min="0" :step="10" controls-position="right" style="width: 160px" />
         </el-form-item>
+        <el-form-item label="所属类目">
+          <el-select
+            v-model="productCategoryId"
+            clearable
+            filterable
+            placeholder="仅末级类目；不选则不归属"
+            style="width: 320px"
+          >
+            <el-option
+              v-for="item in leafCategoryOptions"
+              :key="item.categoryId"
+              :label="item.path"
+              :value="item.categoryId"
+            />
+          </el-select>
+          <span v-if="productForm.productId && !productCategoryId" class="form-hint">未归属类目的商品无法通过类目浏览</span>
+        </el-form-item>
         <el-form-item label="商品图片" prop="images">
           <image-list-field
             v-model="productForm.images"
@@ -394,6 +529,76 @@
       </div>
     </el-dialog>
 
+    <!-- ================= 类目弹窗 ================= -->
+    <el-dialog :title="categoryForm.categoryId ? '修改类目' : '新增类目'" :visible.sync="categoryDialog" width="560px">
+      <el-form ref="categoryForm" :model="categoryForm" :rules="categoryRules" label-width="96px" size="small">
+        <el-form-item label="上级类目">
+          <el-select v-model="categoryForm.parentId" :disabled="!!categoryForm.categoryId" style="width: 100%">
+            <el-option label="无（一级类目）" value="0" />
+            <el-option
+              v-for="item in categories"
+              :key="item.categoryId"
+              :label="item.name"
+              :value="item.categoryId"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="类目编码" prop="categoryCode">
+          <el-input
+            v-model="categoryForm.categoryCode"
+            :disabled="!!categoryForm.categoryId"
+            maxlength="32"
+            placeholder="字母开头，仅字母/数字/下划线/中划线"
+          />
+        </el-form-item>
+        <el-form-item label="名称" prop="name">
+          <el-input v-model="categoryForm.name" maxlength="64" />
+        </el-form-item>
+        <el-form-item label="排序">
+          <el-input-number v-model="categoryForm.sortNo" :min="0" :step="10" controls-position="right" style="width: 160px" />
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-select v-model="categoryForm.status" style="width: 160px">
+            <el-option label="启用" value="ENABLED" />
+            <el-option label="停用" value="DISABLED" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <div slot="footer">
+        <el-button size="small" @click="categoryDialog = false">取消</el-button>
+        <el-button type="primary" size="small" :loading="submitting" @click="submitCategory">保存</el-button>
+      </div>
+    </el-dialog>
+
+    <!-- ================= 推荐位弹窗 ================= -->
+    <el-dialog :title="slotForm.slotId ? '修改推荐位' : '新增推荐位'" :visible.sync="slotDialog" width="620px">
+      <el-form ref="slotForm" :model="slotForm" :rules="slotRules" label-width="96px" size="small">
+        <el-form-item label="商品" prop="productId">
+          <el-select v-model="slotForm.productId" filterable placeholder="仅可推荐在售商品" style="width: 100%">
+            <el-option
+              v-for="product in productOptions"
+              :key="product.productId"
+              :label="(product.title || product.productId) + ' · ' + (product.status || '')"
+              :value="product.productId"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="排序">
+          <el-input-number v-model="slotForm.sortNo" :min="0" :step="1" controls-position="right" style="width: 160px" />
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-select v-model="slotForm.status" style="width: 160px">
+            <el-option label="启用" value="ENABLED" />
+            <el-option label="停用" value="DISABLED" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <div slot="footer">
+        <el-button size="small" @click="slotDialog = false">取消</el-button>
+        <el-button type="primary" size="small" :loading="submitting" @click="submitSlot">保存</el-button>
+      </div>
+    </el-dialog>
+
     <!-- ================= 订单详情弹窗 ================= -->
     <el-dialog title="订单详情" :visible.sync="orderDialog" width="720px">
       <div v-if="orderView">
@@ -406,6 +611,9 @@
           <el-descriptions-item label="支付时间">{{ formatTime(orderView.paidAt) }}</el-descriptions-item>
           <el-descriptions-item label="完成时间">{{ formatTime(orderView.finishedAt) }}</el-descriptions-item>
           <el-descriptions-item label="取消时间">{{ formatTime(orderView.cancelledAt) }}</el-descriptions-item>
+          <el-descriptions-item label="收货人">{{ orderView.receiverName || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="收货手机号">{{ orderView.receiverPhone || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="收货地址" :span="2">{{ orderView.receiverAddress || '-' }}</el-descriptions-item>
         </el-descriptions>
         <el-table :data="orderView.items || []" border size="small" style="margin-top: 12px">
           <el-table-column prop="title" label="商品" min-width="200" />
@@ -445,7 +653,17 @@ import {
   updateMallProduct,
   listMallOrders,
   getMallOrder,
-  updateMallOrderStatus
+  updateMallOrderStatus,
+  listMallCategories,
+  createMallCategory,
+  updateMallCategory,
+  updateMallCategoryStatus,
+  listMallRecommendSlots,
+  createMallRecommendSlot,
+  updateMallRecommendSlot,
+  updateMallRecommendSlotStatus,
+  getMallProductCategory,
+  assignMallProductCategory
 } from '@/api/mall'
 
 export default {
@@ -471,8 +689,13 @@ export default {
       productOptions: [],
       orders: [],
       orderTotal: 0,
+      categories: [],
+      slots: [],
+      slotTotal: 0,
       productQuery: { status: '', keyword: '', page: 0, size: 10 },
       orderQuery: { status: '', orderNo: '', page: 0, size: 10 },
+      slotQuery: { status: '', page: 0, size: 10 },
+      productCategoryId: '',
 
       channelDialog: false,
       channelForm: this.emptyChannel(),
@@ -505,13 +728,42 @@ export default {
         detailBody: [{ required: true, message: '商品详情不能为空', trigger: 'blur' }]
       },
 
+      categoryDialog: false,
+      categoryForm: this.emptyCategory(),
+      categoryRules: {
+        categoryCode: [{ required: true, message: '类目编码不能为空', trigger: 'blur' }],
+        name: [{ required: true, message: '类目名称不能为空', trigger: 'blur' }]
+      },
+
+      slotDialog: false,
+      slotForm: this.emptySlot(),
+      slotRules: {
+        productId: [{ required: true, message: '请选择商品', trigger: 'change' }]
+      },
+
       orderDialog: false,
       orderView: null
+    }
+  },
+  computed: {
+    leafCategoryOptions() {
+      const options = []
+      ;(this.categories || []).forEach(root => {
+        const children = root.children || []
+        if (children.length === 0) {
+          options.push({ categoryId: root.categoryId, path: root.name })
+        }
+        children.forEach(child => {
+          options.push({ categoryId: child.categoryId, path: root.name + ' / ' + child.name })
+        })
+      })
+      return options
     }
   },
   created() {
     this.loadMetadata()
     this.loadChannels()
+    this.loadCategories()
   },
   methods: {
     emptyChannel() {
@@ -530,6 +782,12 @@ export default {
         sortNo: 0, status: 'ENABLED', items: []
       }
     },
+    emptyCategory() {
+      return { categoryId: '', categoryCode: '', name: '', parentId: '0', sortNo: 0, status: 'ENABLED' }
+    },
+    emptySlot() {
+      return { slotId: '', productId: '', sortNo: 0, status: 'ENABLED' }
+    },
     emptyProduct() {
       return {
         productId: '', title: '', summary: '', price: 0, originalPrice: null,
@@ -538,6 +796,8 @@ export default {
     },
     handleTabClick(tab) {
       if (tab.name === 'channel') this.loadChannels()
+      if (tab.name === 'category') this.loadCategories()
+      if (tab.name === 'slot') { this.loadRecommendSlots(); this.loadProductOptions() }
       if (tab.name === 'banner') { this.loadBanners(); this.loadProductOptions() }
       if (tab.name === 'topic') { this.loadTopics(); this.loadProductOptions() }
       if (tab.name === 'product') this.loadProducts()
@@ -669,6 +929,134 @@ export default {
         }
       })
     },
+    async loadCategories() {
+      try {
+        const response = await listMallCategories()
+        this.categories = response.data || []
+      } catch (error) {
+        this.categories = []
+      }
+    },
+    openCategory(row) {
+      this.categoryForm = row
+        ? {
+          categoryId: row.categoryId,
+          categoryCode: row.categoryCode,
+          name: row.name,
+          parentId: row.parentId,
+          sortNo: row.sortNo,
+          status: row.status
+        }
+        : this.emptyCategory()
+      this.categoryDialog = true
+      this.$nextTick(() => this.$refs.categoryForm && this.$refs.categoryForm.clearValidate())
+    },
+    submitCategory() {
+      this.$refs.categoryForm.validate(async valid => {
+        if (!valid) return
+        this.submitting = true
+        try {
+          if (this.categoryForm.categoryId) {
+            await updateMallCategory(this.categoryForm.categoryId, {
+              name: this.categoryForm.name,
+              sortNo: this.categoryForm.sortNo,
+              status: this.categoryForm.status
+            })
+          } else {
+            await createMallCategory({
+              categoryCode: this.categoryForm.categoryCode,
+              name: this.categoryForm.name,
+              parentId: this.categoryForm.parentId,
+              sortNo: this.categoryForm.sortNo,
+              status: this.categoryForm.status
+            })
+          }
+          this.$modal.msgSuccess('保存成功')
+          this.categoryDialog = false
+          this.loadCategories()
+        } finally {
+          this.submitting = false
+        }
+      })
+    },
+    toggleCategory(row) {
+      const target = row.status === 'ENABLED' ? 'DISABLED' : 'ENABLED'
+      const label = target === 'ENABLED' ? '启用' : '停用'
+      this.$modal.confirm('确认' + label + '类目「' + row.name + '」？停用后手机端不返回该类目及其子类目。').then(async() => {
+        await updateMallCategoryStatus(row.categoryId, target)
+        this.$modal.msgSuccess('操作成功')
+        this.loadCategories()
+      }).catch(() => {})
+    },
+    async loadRecommendSlots() {
+      this.loading = true
+      try {
+        const response = await listMallRecommendSlots(this.slotQuery)
+        const data = response.data || {}
+        this.slots = data.items || []
+        this.slotTotal = data.total || 0
+      } finally {
+        this.loading = false
+      }
+    },
+    handleSlotSearch() {
+      this.slotQuery.page = 0
+      this.loadRecommendSlots()
+    },
+    handleSlotPage(page) {
+      this.slotQuery.page = page - 1
+      this.loadRecommendSlots()
+    },
+    handleSlotSize(size) {
+      this.slotQuery.size = size
+      this.slotQuery.page = 0
+      this.loadRecommendSlots()
+    },
+    async openSlot(row) {
+      await this.loadProductOptions()
+      this.slotForm = row
+        ? {
+          slotId: row.slotId,
+          productId: row.productId,
+          sortNo: row.sortNo,
+          status: row.status
+        }
+        : this.emptySlot()
+      this.slotDialog = true
+      this.$nextTick(() => this.$refs.slotForm && this.$refs.slotForm.clearValidate())
+    },
+    submitSlot() {
+      this.$refs.slotForm.validate(async valid => {
+        if (!valid) return
+        this.submitting = true
+        try {
+          const payload = {
+            productId: this.slotForm.productId,
+            sortNo: this.slotForm.sortNo,
+            status: this.slotForm.status
+          }
+          if (this.slotForm.slotId) {
+            await updateMallRecommendSlot(this.slotForm.slotId, payload)
+          } else {
+            await createMallRecommendSlot(payload)
+          }
+          this.$modal.msgSuccess('保存成功')
+          this.slotDialog = false
+          this.loadRecommendSlots()
+        } finally {
+          this.submitting = false
+        }
+      })
+    },
+    toggleSlot(row) {
+      const target = row.status === 'ENABLED' ? 'DISABLED' : 'ENABLED'
+      const label = target === 'ENABLED' ? '启用' : '停用'
+      this.$modal.confirm('确认' + label + '该推荐位？').then(async() => {
+        await updateMallRecommendSlotStatus(row.slotId, target)
+        this.$modal.msgSuccess('操作成功')
+        this.loadRecommendSlots()
+      }).catch(() => {})
+    },
     async openBanner(row) {
       await this.loadProductOptions()
       if (!row) {
@@ -791,6 +1179,8 @@ export default {
       })
     },
     async openProduct(row) {
+      await this.loadCategories()
+      this.productCategoryId = ''
       if (!row) {
         this.productForm = this.emptyProduct()
       } else {
@@ -807,6 +1197,12 @@ export default {
           images: (data.images || []).slice(),
           detailBody: data.detail ? data.detail.body : '',
           lockVersion: data.lockVersion
+        }
+        try {
+          const categoryResponse = await getMallProductCategory(row.productId)
+          this.productCategoryId = (categoryResponse.data && categoryResponse.data.categoryId) || ''
+        } catch (error) {
+          this.productCategoryId = ''
         }
       }
       this.productDialog = true
@@ -828,10 +1224,15 @@ export default {
             detail: { body: this.productForm.detailBody },
             lockVersion: this.productForm.lockVersion
           }
-          if (this.productForm.productId) {
-            await updateMallProduct(this.productForm.productId, payload)
+          let productId = this.productForm.productId
+          if (productId) {
+            await updateMallProduct(productId, payload)
           } else {
-            await createMallProduct(payload)
+            const created = await createMallProduct(payload)
+            productId = created.data && created.data.productId
+          }
+          if (productId && this.productCategoryId) {
+            await assignMallProductCategory(productId, this.productCategoryId)
           }
           this.$modal.msgSuccess('保存成功')
           this.productDialog = false
@@ -917,6 +1318,11 @@ export default {
   flex: 1;
   color: #303133;
   font-size: 13px;
+}
+.form-hint {
+  margin-left: 8px;
+  color: #e6a23c;
+  font-size: 12px;
 }
 .empty-items {
   color: #909399;

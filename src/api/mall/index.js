@@ -122,6 +122,86 @@ export function updateMallProduct(productId, data) {
   })
 }
 
+// ---------------- 类目 ----------------
+export function listMallCategories() {
+  return request({
+    url: BASE + '/categories',
+    method: 'get'
+  })
+}
+
+export function createMallCategory(data) {
+  return request({
+    url: BASE + '/categories',
+    method: 'post',
+    data: data
+  })
+}
+
+export function updateMallCategory(categoryId, data) {
+  return request({
+    url: BASE + '/categories/' + categoryId,
+    method: 'put',
+    data: data
+  })
+}
+
+export function updateMallCategoryStatus(categoryId, status) {
+  return request({
+    url: BASE + '/categories/' + categoryId + '/status',
+    method: 'put',
+    data: { status: status }
+  })
+}
+
+export function getMallProductCategory(productId) {
+  return request({
+    url: BASE + '/products/' + productId + '/category',
+    method: 'get'
+  })
+}
+
+export function assignMallProductCategory(productId, categoryId) {
+  return request({
+    url: BASE + '/products/' + productId + '/category',
+    method: 'put',
+    data: { categoryId: categoryId }
+  })
+}
+
+// ---------------- 推荐位 ----------------
+export function listMallRecommendSlots(query) {
+  return request({
+    url: BASE + '/recommend-slots',
+    method: 'get',
+    params: query
+  })
+}
+
+export function createMallRecommendSlot(data) {
+  return request({
+    url: BASE + '/recommend-slots',
+    method: 'post',
+    data: data
+  })
+}
+
+export function updateMallRecommendSlot(slotId, data) {
+  return request({
+    url: BASE + '/recommend-slots/' + slotId,
+    method: 'put',
+    data: data
+  })
+}
+
+export function updateMallRecommendSlotStatus(slotId, status) {
+  return request({
+    url: BASE + '/recommend-slots/' + slotId + '/status',
+    method: 'put',
+    data: { status: status }
+  })
+}
+
 // ---------------- 订单 ----------------
 export function listMallOrders(query) {
   return request({
