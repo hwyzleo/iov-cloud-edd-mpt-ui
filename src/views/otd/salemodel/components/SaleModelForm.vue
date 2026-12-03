@@ -195,16 +195,21 @@
               type="primary"
               icon="el-icon-upload2"
               :loading="uploadingKey === 'video'"
-              :disabled="!canUploadVideo"
+              :disabled="uploadingKey !== null"
               @click="uploadVideoWithCover"
             >上传视频</el-button>
             <span class="video-field__selected">
               视频：{{ pendingVideoFile ? pendingVideoFile.name : '未选择' }}；
               封面：{{ pendingCoverFile ? pendingCoverFile.name : '未选择' }}
             </span>
-            <span v-if="hasImageMedia" class="video-field__selected">
-              已维护车型图片，清空图片集后才能上传视频
-            </span>
+          </div>
+          <div v-if="hasImageMedia" class="video-field__notice">
+            <i class="el-icon-warning-outline" />
+            当前已维护 {{ imageCount }} 张车型图片，图片与视频互斥：点击「上传视频」会先确认是否清空图片集。
+          </div>
+          <div v-else-if="!pendingVideoFile || !pendingCoverFile" class="video-field__notice video-field__notice--info">
+            <i class="el-icon-info" />
+            请先分别选择视频文件与封面图片，再点击「上传视频」。
           </div>
           <video
             v-if="isPreviewableVideoUrl(form.video)"
@@ -351,10 +356,10 @@ export default {
     hasVideoMedia() {
       return !!(this.form.video && String(this.form.video).trim())
     },
-    /** 视频与封面均已选文件、且未维护图片集时才能上传（后端凭证申请同时声明两者） */
-    canUploadVideo() {
-      return this.uploadingKey === null && !!this.pendingVideoFile && !!this.pendingCoverFile && !this.hasImageMedia
-    }
+    /** 已维护的有效图片张数（用于互斥提示文案） */
+    imageCount() {
+      return effectiveImages(this.form.images).length
+    },
   },
   created() {
     this.getCarlineOptions()
@@ -484,14 +489,36 @@ export default {
       this.pendingCoverFile = raw
     },
     uploadVideoWithCover() {
+      if (this.uploadingKey !== null) return
       if (!this.pendingVideoFile || !this.pendingCoverFile) {
-        this.$modal.msgError('请先分别选择视频文件与封面图片')
+        this.$modal.msgError('请先分别选择视频文件与封面图片，再点击「上传视频」')
         return
       }
+      const videoCheck0 = validateVideoFile(this.pendingVideoFile)
+      if (!videoCheck0.ok) {
+        this.$modal.msgError(videoCheck0.message)
+        return
+      }
+      const coverCheck0 = validateCoverFile(this.pendingCoverFile)
+      if (!coverCheck0.ok) {
+        this.$modal.msgError(coverCheck0.message)
+        return
+      }
+      // 图片与视频互斥（INV-068）：已有图片集时先确认清空，而不是把按钮禁用成“死按钮”
       if (effectiveImages(this.form.images).length > 0) {
-        this.$modal.msgError('已维护车型图片，请先清空图片集后上传展示视频（图片与视频互斥）')
+        this.$confirm(
+          '车型图片与展示视频互斥，上传视频将清空已维护的 ' + this.imageCount + ' 张车型图片，是否继续？',
+          '提示',
+          { type: 'warning', confirmButtonText: '清空图片并上传', cancelButtonText: '取消' }
+        ).then(() => {
+          this.$set(this.form, 'images', [])
+          this.doUploadVideoWithCover()
+        }).catch(() => {})
         return
       }
+      this.doUploadVideoWithCover()
+    },
+    doUploadVideoWithCover() {
       const videoCheck = validateVideoFile(this.pendingVideoFile)
       if (!videoCheck.ok) {
         this.$modal.msgError(videoCheck.message)
@@ -897,6 +924,21 @@ export default {
 .video-field__selected {
   color: #909399;
   font-size: 12px;
+}
+
+.video-field__notice {
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: #fdf6ec;
+  color: #e6a23c;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.video-field__notice--info {
+  background: #f4f4f5;
+  color: #909399;
 }
 
 .video-field__preview {

@@ -153,10 +153,19 @@ test('表单契约：视频上传走一次凭证申请 + 视频/封面分别直�
 test('表单契约：图片/视频互斥交互与保存前置校验', () => {
   assert.match(formSource, /已设置展示视频，请先清空视频再添加车型图片/)
   assert.match(formSource, /已设置展示视频，请先清空视频再上传车型图片/)
-  assert.match(formSource, /已维护车型图片，请先清空图片集后上传展示视频/)
   assert.match(formSource, /保存展示视频需要清空已维护的车型图片/)
   assert.match(formSource, /封面必须伴随展示视频，请先上传或填写视频地址/)
   assert.match(formSource, /validateMediaSelection\(this\.form\.images, this\.form\.video, this\.form\.video_cover\)/)
+})
+
+test('表单契约：上传视频按钮不因已维护图片而被禁死，改为点击时确认清空', () => {
+  // 回归：曾有 canUploadVideo 依赖 !hasImageMedia，导致编辑既有车型（必有图片）时按钮永久不可点
+  assert.doesNotMatch(formSource, /:disabled="!canUploadVideo"/)
+  assert.match(formSource, /icon="el-icon-upload2"[\s\S]{0,200}:disabled="uploadingKey !== null"[\s\S]{0,120}@click="uploadVideoWithCover"/)
+  assert.match(formSource, /上传视频将清空已维护的/)
+  assert.match(formSource, /this\.\$set\(this\.form, 'images', \[\]\)\s*\n\s*this\.doUploadVideoWithCover\(\)/)
+  assert.match(formSource, /doUploadVideoWithCover\(\) \{/)
+  assert.match(formSource, /video-field__notice/)
 })
 
 test('表单契约：上传失败按阶段提示且不覆盖原值、删除只清字段', () => {
