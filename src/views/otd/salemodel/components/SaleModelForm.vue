@@ -88,7 +88,7 @@
             action="#"
             :auto-upload="false"
             :show-file-list="false"
-            :disabled="uploadingKey !== null"
+            :disabled="uploadingKey !== null || hasVideoMedia"
             :on-change="file => handleImageUpload(file, 'icon')"
           >
             <el-button size="small" :loading="uploadingKey === 'icon'" icon="el-icon-upload2">上传</el-button>
@@ -143,7 +143,7 @@
                 action="#"
                 :auto-upload="false"
                 :show-file-list="false"
-                :disabled="uploadingKey !== null"
+                :disabled="uploadingKey !== null || hasVideoMedia"
                 :on-change="file => handleImageUpload(file, index)"
               >
                 <el-button
@@ -155,12 +155,67 @@
               </el-upload>
             </div>
           </div>
-          <div class="image-card image-card--add" @click="addImage">
+          <div class="image-card image-card--add" :class="{ 'image-card--disabled': hasVideoMedia }" @click="addImage">
             <i class="el-icon-plus" />
             <span>添加图片</span>
           </div>
         </div>
-        <div class="image-list__hint">支持 JPEG / PNG / WebP，单张大小不超过 10 MiB</div>
+        <div class="image-list__hint">支持 JPEG / PNG / WebP，单张大小不超过 10 MiB；车型图片与展示视频互斥</div>
+      </el-form-item>
+      <el-form-item label="展示视频">
+        <div class="video-field">
+          <div class="video-field__row">
+            <el-input v-model="form.video" clearable placeholder="视频URL（MP4 / WebM）或使用下方上传" @change="handleVideoUrlChange" />
+            <el-button size="small" icon="el-icon-delete" title="清空视频" @click="removeVideo">清空</el-button>
+          </div>
+          <div class="video-field__row">
+            <el-input v-model="form.video_cover" clearable placeholder="视频封面URL（视频必带封面）" @change="handleCoverUrlChange" />
+          </div>
+          <div class="video-field__upload">
+            <el-upload
+              class="image-field-upload"
+              action="#"
+              :auto-upload="false"
+              :show-file-list="false"
+              :on-change="handleVideoFileChange"
+            >
+              <el-button size="small" icon="el-icon-film" :disabled="uploadingKey !== null">选择视频</el-button>
+            </el-upload>
+            <el-upload
+              class="image-field-upload"
+              action="#"
+              :auto-upload="false"
+              :show-file-list="false"
+              :on-change="handleCoverFileChange"
+            >
+              <el-button size="small" icon="el-icon-picture-outline" :disabled="uploadingKey !== null">选择封面</el-button>
+            </el-upload>
+            <el-button
+              size="small"
+              type="primary"
+              icon="el-icon-upload2"
+              :loading="uploadingKey === 'video'"
+              :disabled="!canUploadVideo"
+              @click="uploadVideoWithCover"
+            >上传视频</el-button>
+            <span class="video-field__selected">
+              视频：{{ pendingVideoFile ? pendingVideoFile.name : '未选择' }}；
+              封面：{{ pendingCoverFile ? pendingCoverFile.name : '未选择' }}
+            </span>
+            <span v-if="hasImageMedia" class="video-field__selected">
+              已维护车型图片，清空图片集后才能上传视频
+            </span>
+          </div>
+          <video
+            v-if="isPreviewableVideoUrl(form.video)"
+            :src="form.video"
+            :poster="form.video_cover"
+            class="video-field__preview"
+            controls
+            preload="metadata"
+          ></video>
+        </div>
+        <div class="image-list__hint">MP4 / WebM，不超过 500 MiB；封面 JPEG / PNG / WebP，不超过 10 MiB；视频与图片集互斥，设置视频会清空图片集</div>
       </el-form-item>
 
       <el-divider content-position="left">营销与销售范围</el-divider>
@@ -188,8 +243,23 @@
 </template>
 
 <script>
-import { addSaleModel, updateSaleModel, createSaleModelImageTicket, completeSaleModelImage } from '@/api/otd/salemodel'
+import {
+  addSaleModel,
+  updateSaleModel,
+  createSaleModelImageTicket,
+  completeSaleModelImage,
+  createSaleModelVideoTicket,
+  completeSaleModelVideo
+} from '@/api/otd/salemodel'
 import { listSeries } from '@/api/mdm/carline'
+import {
+  UPLOAD_STAGE,
+  validateVideoFile,
+  validateCoverFile,
+  isPreviewableVideoUrl,
+  effectiveImages,
+  validateMediaSelection
+} from '@/utils/otd/saleModelVideo'
 
 // 单张图片最大字节数（10 MiB），与 EDD-OSS 图片白名单一致
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024
@@ -219,8 +289,11 @@ export default {
   data() {
     return {
       carlineOptions: [],
-      // 当前上传中的字段标识：'icon' 或 'image-{index}'，同一时间只允许一个上传任务
+      // 当前上传中的字段标识：'icon' 或 'image-{index}' 或 'video'，同一时间只允许一个上传任务
       uploadingKey: null,
+      // 待上传的视频与封面原始文件（CR-018：一次凭证申请同时声明两者）
+      pendingVideoFile: null,
+      pendingCoverFile: null,
       form: {
         id: undefined,
         saleModelCode: undefined,
@@ -228,6 +301,8 @@ export default {
         carlineCode: undefined,
         icon: undefined,
         images: [],
+        video: undefined,
+        video_cover: undefined,
         earnestMoney: false,
         downPayment: false,
         marketingCopy: undefined,
@@ -267,6 +342,20 @@ export default {
       immediate: true
     }
   },
+  computed: {
+    /** 已维护有效车型图片（图片与视频互斥，INV-068） */
+    hasImageMedia() {
+      return effectiveImages(this.form.images).length > 0
+    },
+    /** 已设置展示视频（图片入口需禁用） */
+    hasVideoMedia() {
+      return !!(this.form.video && String(this.form.video).trim())
+    },
+    /** 视频与封面均已选文件、且未维护图片集时才能上传（后端凭证申请同时声明两者） */
+    canUploadVideo() {
+      return this.uploadingKey === null && !!this.pendingVideoFile && !!this.pendingCoverFile && !this.hasImageMedia
+    }
+  },
   created() {
     this.getCarlineOptions()
   },
@@ -285,6 +374,8 @@ export default {
       return {
         ...data,
         images: Array.isArray(data.images) ? [...data.images] : (data.images ? [data.images] : []),
+        video: data.video || undefined,
+        video_cover: data.video_cover || undefined,
         availableRegions: this.toCommaText(data.availableRegions),
         channels: this.toCommaText(data.channels),
         effectiveFrom: this.toDateValue(data.effectiveFrom),
@@ -316,6 +407,8 @@ export default {
         carlineCode: undefined,
         icon: undefined,
         images: [],
+        video: undefined,
+        video_cover: undefined,
         earnestMoney: false,
         downPayment: false,
         marketingCopy: undefined,
@@ -328,10 +421,18 @@ export default {
       }
     },
     submitForm() {
+      // OTD-VSO-DSN-CR-018 INV-068：保存前前置拦截图片/视频互斥与封面伴随，与后端同口径
+      const mediaCheck = validateMediaSelection(this.form.images, this.form.video, this.form.video_cover)
+      if (!mediaCheck.ok) {
+        this.$modal.msgError(mediaCheck.message)
+        return
+      }
       this.$refs['form'].validate(valid => {
         if (valid) {
           const submitData = {
             ...this.form,
+            video: this.form.video || null,
+            video_cover: this.form.video_cover || null,
             availableRegions: this.toCommaList(this.form.availableRegions),
             channels: this.toCommaList(this.form.channels),
             effectiveFrom: this.form.effectiveFrom ? Math.floor(new Date(this.form.effectiveFrom).getTime() / 1000) : null,
@@ -352,13 +453,134 @@ export default {
       })
     },
     addImage() {
+      if (this.form.video && String(this.form.video).trim()) {
+        this.$modal.msgError('已设置展示视频，请先清空视频再添加车型图片（图片与视频互斥）')
+        return
+      }
       this.form.images.push('')
+    },
+    /**
+     * 上传视频与封面（OTD-VSO-DSN-CR-018 §6）：预校验 → 一次申请双凭证 → 分别直传 COS → 完成确认 → 回填 video/video_cover
+     * 失败不覆盖字段原值，按阶段提示；视频写入后清空图片集（INV-068）。
+     */
+    handleVideoFileChange(file) {
+      const raw = file && file.raw
+      if (!raw) return
+      const check = validateVideoFile(raw)
+      if (!check.ok) {
+        this.$modal.msgError(check.message)
+        return
+      }
+      this.pendingVideoFile = raw
+    },
+    handleCoverFileChange(file) {
+      const raw = file && file.raw
+      if (!raw) return
+      const check = validateCoverFile(raw)
+      if (!check.ok) {
+        this.$modal.msgError(check.message)
+        return
+      }
+      this.pendingCoverFile = raw
+    },
+    uploadVideoWithCover() {
+      if (!this.pendingVideoFile || !this.pendingCoverFile) {
+        this.$modal.msgError('请先分别选择视频文件与封面图片')
+        return
+      }
+      if (effectiveImages(this.form.images).length > 0) {
+        this.$modal.msgError('已维护车型图片，请先清空图片集后上传展示视频（图片与视频互斥）')
+        return
+      }
+      const videoCheck = validateVideoFile(this.pendingVideoFile)
+      if (!videoCheck.ok) {
+        this.$modal.msgError(videoCheck.message)
+        return
+      }
+      const coverCheck = validateCoverFile(this.pendingCoverFile)
+      if (!coverCheck.ok) {
+        this.$modal.msgError(coverCheck.message)
+        return
+      }
+      const pendingVideo = this.pendingVideoFile
+      const pendingCover = this.pendingCoverFile
+      this.uploadingKey = 'video'
+      let stage = UPLOAD_STAGE.TICKET
+      createSaleModelVideoTicket({
+        originalFilename: pendingVideo.name,
+        contentType: videoCheck.contentType,
+        size: pendingVideo.size,
+        coverOriginalFilename: pendingCover.name,
+        coverContentType: coverCheck.contentType,
+        coverSize: pendingCover.size
+      }).then(response => {
+        const ticket = response.data || {}
+        if (!ticket.objectId || !ticket.uploadUrl || !ticket.coverUploadUrl) {
+          throw new Error('未获取到有效上传凭证')
+        }
+        stage = UPLOAD_STAGE.VIDEO_COS
+        return this.putObjectToCos(ticket.uploadUrl, pendingVideo, ticket.contentType || videoCheck.contentType)
+          .then(() => {
+            stage = UPLOAD_STAGE.COVER_COS
+            return this.putObjectToCos(ticket.coverUploadUrl, pendingCover, ticket.coverContentType || coverCheck.contentType)
+          })
+          .then(() => {
+            stage = UPLOAD_STAGE.COMPLETE
+            return completeSaleModelVideo(ticket.objectId, { uploadToken: ticket.uploadToken })
+          })
+      }).then(response => {
+        const result = response.data || {}
+        if (!result.accessUrl || !result.coverAccessUrl) {
+          throw new Error('完成确认未返回视频或封面访问地址')
+        }
+        this.$set(this.form, 'video', result.accessUrl)
+        this.$set(this.form, 'video_cover', result.coverAccessUrl)
+        this.$set(this.form, 'images', [])
+        this.pendingVideoFile = null
+        this.pendingCoverFile = null
+        this.uploadingKey = null
+        this.$modal.msgSuccess('视频上传成功，已清空车型图片（图片与视频互斥）')
+      }).catch(error => {
+        this.uploadingKey = null
+        this.notifyVideoUploadFailure(stage, error)
+      })
+    },
+    /** 手工粘贴视频地址时，若已维护图片集则要求确认清空（INV-068） */
+    handleVideoUrlChange(value) {
+      if (!value || !String(value).trim()) return
+      if (effectiveImages(this.form.images).length === 0) return
+      this.$confirm('保存展示视频需要清空已维护的车型图片（图片与视频互斥），是否继续？', '提示', { type: 'warning' })
+        .then(() => {
+          this.$set(this.form, 'images', [])
+        })
+        .catch(() => {
+          this.$set(this.form, 'video', undefined)
+        })
+    },
+    handleCoverUrlChange(value) {
+      if (!value || !String(value).trim()) return
+      if (this.form.video && String(this.form.video).trim()) return
+      this.$modal.msgError('封面必须伴随展示视频，请先上传或填写视频地址')
+    },
+    /** 删除视频：仅移除字段值，不调用任何删除接口 */
+    removeVideo() {
+      this.$set(this.form, 'video', undefined)
+      this.$set(this.form, 'video_cover', undefined)
+      this.pendingVideoFile = null
+      this.pendingCoverFile = null
+    },
+    isPreviewableVideoUrl(url) {
+      return isPreviewableVideoUrl(url)
     },
     /**
      * 上传图片（OTD-VSO-DSN-CR-003 §7）：前端预校验 → 申请凭证 → 浏览器直传 COS → 完成确认 → 回填地址
      * 失败不覆盖字段原值，按阶段提示。
      */
     handleImageUpload(file, target) {
+      if (this.form.video && String(this.form.video).trim()) {
+        this.$modal.msgError('已设置展示视频，请先清空视频再上传车型图片（图片与视频互斥）')
+        return
+      }
       const raw = file && file.raw
       if (!raw || this.uploadingKey !== null) return
       const contentType = this.resolveContentType(raw)
@@ -417,6 +639,18 @@ export default {
       // 申请与完成确认走平台 axios 拦截器，HTTP 错误已由拦截器提示，避免重复弹框
       if (!(error && error.response)) {
         this.$modal.msgError(stage + '失败：' + (error && error.message ? error.message : '网络或未知错误'))
+      }
+    },
+    notifyVideoUploadFailure(stage, error) {
+      console.error('[销售车型视频上传] ' + stage + ' 失败', error)
+      const detail = error && error.message ? error.message : '未知错误'
+      if (stage === UPLOAD_STAGE.VIDEO_COS || stage === UPLOAD_STAGE.COVER_COS) {
+        this.$modal.msgError(stage + '失败（' + detail + '）。请用浏览器开发者工具 Network 查看 OPTIONS/PUT 请求：多为 Bucket CORS 未允许当前站点执行 PUT 或未允许 Content-Type 请求头，也可能是预签名地址已过期或文件超出限制。')
+        return
+      }
+      // 申请与完成确认走平台 axios 拦截器，HTTP 错误已由拦截器提示，避免重复弹框
+      if (!(error && error.response)) {
+        this.$modal.msgError(stage + '失败：' + detail)
       }
     },
     /** 浏览器直传 COS：独立 fetch，仅携带 Content-Type，不携带后台凭证或 Cookie */
@@ -607,6 +841,13 @@ export default {
   color: #409eff;
 }
 
+.image-card--disabled,
+.image-card--disabled:hover {
+  border-color: #ebeef5;
+  color: #c0c4cc;
+  cursor: not-allowed;
+}
+
 .image-card--add i {
   margin-bottom: 6px;
   font-size: 20px;
@@ -621,5 +862,49 @@ export default {
   color: #909399;
   font-size: 12px;
   line-height: 18px;
+}
+
+/* 展示视频：地址输入 + 双上传入口 + 视频预览（OTD-VSO-DSN-CR-018） */
+.video-field {
+  width: 100%;
+}
+
+.video-field__row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.video-field__row .el-input {
+  flex: 1;
+}
+
+.video-field__row .el-button {
+  margin-left: 8px;
+}
+
+.video-field__upload {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  line-height: normal;
+}
+
+.video-field__upload .el-button {
+  margin: 0 8px 0 0;
+}
+
+.video-field__selected {
+  color: #909399;
+  font-size: 12px;
+}
+
+.video-field__preview {
+  width: 320px;
+  max-width: 100%;
+  margin-top: 8px;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  background: #f5f7fa;
 }
 </style>

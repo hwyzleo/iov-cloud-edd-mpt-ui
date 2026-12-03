@@ -77,3 +77,21 @@ export function completeSaleModelImage(objectId, data) {
     data: data
   })
 }
+
+// 申请销售车型视频上传凭证（OTD-VSO-DSN-CR-018 §6）
+export function createSaleModelVideoTicket(data) {
+  return request({
+    url: '/otd-vso/api/mpt/saleModel/v1/upload/video/tickets',
+    method: 'post',
+    data: data
+  })
+}
+
+// 完成销售车型视频上传确认（OTD-VSO-DSN-CR-018 §6）
+export function completeSaleModelVideo(objectId, data) {
+  return request({
+    url: '/otd-vso/api/mpt/saleModel/v1/upload/video/tickets/' + objectId + '/complete',
+    method: 'post',
+    data: data
+  })
+}
