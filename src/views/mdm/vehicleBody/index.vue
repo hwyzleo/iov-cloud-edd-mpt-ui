@@ -4,14 +4,20 @@
       <!-- ==================== 车体图资源 ==================== -->
       <el-tab-pane label="车体图资源" name="asset">
         <el-form v-show="showSearch" ref="queryForm" :model="queryParams" size="small" :inline="true">
-          <el-form-item label="车型编码" prop="modelCode">
-            <el-input v-model="queryParams.modelCode" placeholder="请输入车型编码" clearable style="width: 160px" @keyup.enter.native="handleQuery" />
+          <el-form-item label="车型" prop="modelCode">
+            <el-select v-model="queryParams.modelCode" placeholder="请选择车型" clearable filterable style="width: 200px" @change="handleQueryModelChange">
+              <el-option v-for="item in modelOptions" :key="item.code" :label="labelOf(item)" :value="item.code" />
+            </el-select>
           </el-form-item>
-          <el-form-item label="版本编码" prop="variantCode">
-            <el-input v-model="queryParams.variantCode" placeholder="请输入版本编码" clearable style="width: 160px" @keyup.enter.native="handleQuery" />
+          <el-form-item label="版本" prop="variantCode">
+            <el-select v-model="queryParams.variantCode" :placeholder="queryParams.modelCode ? '请选择版本（可不选）' : '请先选择车型'" clearable filterable :disabled="!queryParams.modelCode" style="width: 200px">
+              <el-option v-for="item in queryVariantOptions" :key="item.code" :label="labelOf(item)" :value="item.code" />
+            </el-select>
           </el-form-item>
           <el-form-item label="车身颜色" prop="bodyColorOptionCode">
-            <el-input v-model="queryParams.bodyColorOptionCode" placeholder="请输入颜色选项码" clearable style="width: 180px" @keyup.enter.native="handleQuery" />
+            <el-select v-model="queryParams.bodyColorOptionCode" placeholder="请选择车身颜色" clearable filterable style="width: 200px">
+              <el-option v-for="item in colorOptions" :key="item.code" :label="labelOf(item)" :value="item.code" />
+            </el-select>
           </el-form-item>
           <el-form-item label="车体状态" prop="stateCode">
             <el-select v-model="queryParams.stateCode" placeholder="请选择车体状态" clearable filterable style="width: 180px">
@@ -46,9 +52,15 @@
 
         <el-table v-loading="assetLoading" :data="assetList">
           <el-table-column label="ID" prop="id" width="70" align="center" />
-          <el-table-column label="车型编码" prop="modelCode" min-width="140" show-overflow-tooltip />
-          <el-table-column label="版本编码" prop="variantCode" width="150" show-overflow-tooltip />
-          <el-table-column label="车身颜色" prop="bodyColorOptionCode" min-width="190" show-overflow-tooltip />
+          <el-table-column label="车型" prop="modelCode" min-width="180" show-overflow-tooltip>
+            <template slot-scope="scope">{{ getModelLabel(scope.row.modelCode) }}</template>
+          </el-table-column>
+          <el-table-column label="版本" prop="variantCode" min-width="160" show-overflow-tooltip>
+            <template slot-scope="scope">{{ getVariantLabel(scope.row.variantCode) }}</template>
+          </el-table-column>
+          <el-table-column label="车身颜色" prop="bodyColorOptionCode" min-width="190" show-overflow-tooltip>
+            <template slot-scope="scope">{{ getColorLabel(scope.row.bodyColorOptionCode) }}</template>
+          </el-table-column>
           <el-table-column label="车体状态" prop="stateCode" width="180" show-overflow-tooltip />
           <el-table-column label="资源形态" prop="assetRole" width="110" align="center">
             <template slot-scope="scope">{{ getRoleLabel(scope.row.assetRole) }}</template>
@@ -87,11 +99,15 @@
       <!-- ==================== 离线资源包 ==================== -->
       <el-tab-pane label="离线资源包" name="package">
         <el-form v-show="showSearch" ref="packageQueryForm" :model="packageQueryParams" size="small" :inline="true">
-          <el-form-item label="车型编码" prop="modelCode">
-            <el-input v-model="packageQueryParams.modelCode" placeholder="请输入车型编码" clearable style="width: 160px" @keyup.enter.native="handlePackageQuery" />
+          <el-form-item label="车型" prop="modelCode">
+            <el-select v-model="packageQueryParams.modelCode" placeholder="请选择车型" clearable filterable style="width: 200px">
+              <el-option v-for="item in modelOptions" :key="item.code" :label="labelOf(item)" :value="item.code" />
+            </el-select>
           </el-form-item>
           <el-form-item label="车身颜色" prop="bodyColorOptionCode">
-            <el-input v-model="packageQueryParams.bodyColorOptionCode" placeholder="请输入颜色选项码" clearable style="width: 180px" @keyup.enter.native="handlePackageQuery" />
+            <el-select v-model="packageQueryParams.bodyColorOptionCode" placeholder="请选择车身颜色" clearable filterable style="width: 200px">
+              <el-option v-for="item in colorOptions" :key="item.code" :label="labelOf(item)" :value="item.code" />
+            </el-select>
           </el-form-item>
           <el-form-item label="包状态" prop="status">
             <el-select v-model="packageQueryParams.status" placeholder="请选择包状态" clearable style="width: 140px">
@@ -115,8 +131,12 @@
 
         <el-table v-loading="packageLoading" :data="packageList">
           <el-table-column label="资源包ID" prop="packageId" min-width="290" show-overflow-tooltip />
-          <el-table-column label="车型编码" prop="modelCode" min-width="140" show-overflow-tooltip />
-          <el-table-column label="车身颜色" prop="bodyColorOptionCode" min-width="190" show-overflow-tooltip />
+          <el-table-column label="车型" prop="modelCode" min-width="180" show-overflow-tooltip>
+            <template slot-scope="scope">{{ getModelLabel(scope.row.modelCode) }}</template>
+          </el-table-column>
+          <el-table-column label="车身颜色" prop="bodyColorOptionCode" min-width="190" show-overflow-tooltip>
+            <template slot-scope="scope">{{ getColorLabel(scope.row.bodyColorOptionCode) }}</template>
+          </el-table-column>
           <el-table-column label="版本" prop="packageVersion" width="70" align="center" />
           <el-table-column label="状态" prop="status" width="100" align="center">
             <template slot-scope="scope">
@@ -143,14 +163,20 @@
     <!-- 上传车体图对话框 -->
     <el-dialog title="上传车体图" :visible.sync="uploadOpen" width="560px" append-to-body>
       <el-form ref="uploadForm" :model="uploadForm" :rules="uploadRules" label-width="120px">
-        <el-form-item label="车型编码" prop="modelCode">
-          <el-input v-model="uploadForm.modelCode" placeholder="如 MODEL_XXX" />
+        <el-form-item label="车型" prop="modelCode">
+          <el-select v-model="uploadForm.modelCode" placeholder="请选择车型" clearable filterable style="width: 100%" @change="handleUploadModelChange">
+            <el-option v-for="item in modelOptions" :key="item.code" :label="labelOf(item)" :value="item.code" />
+          </el-select>
         </el-form-item>
-        <el-form-item label="版本编码" prop="variantCode">
-          <el-input v-model="uploadForm.variantCode" placeholder="可选；Model 通用图留空" />
+        <el-form-item label="版本" prop="variantCode">
+          <el-select v-model="uploadForm.variantCode" :placeholder="uploadForm.modelCode ? '可选；车型通用图留空' : '请先选择车型'" clearable filterable :disabled="!uploadForm.modelCode" style="width: 100%">
+            <el-option v-for="item in uploadVariantOptions" :key="item.code" :label="labelOf(item)" :value="item.code" />
+          </el-select>
         </el-form-item>
         <el-form-item label="车身颜色" prop="bodyColorOptionCode">
-          <el-input v-model="uploadForm.bodyColorOptionCode" placeholder="OF_EXT_BODY_COLOR 下的选项码；FULL_IMAGE 必填" />
+          <el-select v-model="uploadForm.bodyColorOptionCode" placeholder="完整整图必填" clearable filterable style="width: 100%">
+            <el-option v-for="item in colorOptions" :key="item.code" :label="labelOf(item)" :value="item.code" />
+          </el-select>
         </el-form-item>
         <el-form-item label="车体状态" prop="stateCode">
           <el-select v-model="uploadForm.stateCode" filterable style="width: 100%">
@@ -268,11 +294,15 @@
     <el-dialog title="发布离线资源包" :visible.sync="publishOpen" width="520px" append-to-body>
       <el-alert type="info" :closable="false" show-icon title="发布将冻结当前 ACTIVE 资源快照并异步生成全量 ZIP；相同快照重复发布不会产生新版本。" />
       <el-form ref="publishForm" :model="publishForm" :rules="publishRules" label-width="100px" style="margin-top: 12px">
-        <el-form-item label="车型编码" prop="modelCode">
-          <el-input v-model="publishForm.modelCode" placeholder="如 MODEL_XXX" />
+        <el-form-item label="车型" prop="modelCode">
+          <el-select v-model="publishForm.modelCode" placeholder="请选择车型" clearable filterable style="width: 100%">
+            <el-option v-for="item in modelOptions" :key="item.code" :label="labelOf(item)" :value="item.code" />
+          </el-select>
         </el-form-item>
         <el-form-item label="车身颜色" prop="bodyColorOptionCode">
-          <el-input v-model="publishForm.bodyColorOptionCode" placeholder="OF_EXT_BODY_COLOR 下的选项码" />
+          <el-select v-model="publishForm.bodyColorOptionCode" placeholder="请选择车身颜色" clearable filterable style="width: 100%">
+            <el-option v-for="item in colorOptions" :key="item.code" :label="labelOf(item)" :value="item.code" />
+          </el-select>
         </el-form-item>
         <el-form-item label="请求幂等键" prop="requestId">
           <el-input v-model="publishForm.requestId" placeholder="同一作用域内唯一">
@@ -290,8 +320,8 @@
     <el-dialog title="资源包详情" :visible.sync="packageDetailOpen" width="1000px" append-to-body>
       <el-descriptions :column="2" border size="small">
         <el-descriptions-item label="资源包ID" :span="2">{{ packageDetail.packageId }}</el-descriptions-item>
-        <el-descriptions-item label="车型编码">{{ packageDetail.modelCode }}</el-descriptions-item>
-        <el-descriptions-item label="车身颜色">{{ packageDetail.bodyColorOptionCode }}</el-descriptions-item>
+        <el-descriptions-item label="车型">{{ getModelLabel(packageDetail.modelCode) }}</el-descriptions-item>
+        <el-descriptions-item label="车身颜色">{{ getColorLabel(packageDetail.bodyColorOptionCode) }}</el-descriptions-item>
         <el-descriptions-item label="版本">{{ packageDetail.packageVersion }}</el-descriptions-item>
         <el-descriptions-item label="状态">{{ getPackageLabel(packageDetail.status) }}</el-descriptions-item>
         <el-descriptions-item label="大小（字节）">{{ packageDetail.sizeBytes || '—' }}</el-descriptions-item>
@@ -305,7 +335,9 @@
       <el-table :data="packageDetail.items || []" size="small" border max-height="320">
         <el-table-column label="资源ID" prop="assetId" width="80" align="center" />
         <el-table-column label="资源版本" prop="assetVersion" width="90" align="center" />
-        <el-table-column label="版本维度" prop="variantCode" width="130" show-overflow-tooltip />
+        <el-table-column label="版本维度" prop="variantCode" width="160" show-overflow-tooltip>
+          <template slot-scope="scope">{{ getVariantLabel(scope.row.variantCode) }}</template>
+        </el-table-column>
         <el-table-column label="状态" prop="stateCode" width="180" show-overflow-tooltip />
         <el-table-column label="形态" prop="assetRole" width="100" align="center">
           <template slot-scope="scope">{{ getRoleLabel(scope.row.assetRole) }}</template>
@@ -340,6 +372,9 @@ import {
   publishVehicleBodyPackage,
   putToCos
 } from '@/api/mdm/vehicleBody'
+import { listModel } from '@/api/mdm/model'
+import { listVariant } from '@/api/mdm/variant'
+import { listOptionCode } from '@/api/mdm/optionCode'
 
 const STATE_OPTIONS = [
   'NORMAL', 'LOCKED', 'UNLOCKED',
@@ -358,6 +393,10 @@ const UPLOAD_TAG_MAP = { 'PENDING': 'warning', 'UPLOADED': 'success', 'FAILED': 
 const ROLE_MAP = { 'FULL_IMAGE': '完整整图', 'OVERLAY': '叠加层' }
 const PACKAGE_MAP = { 'GENERATING': '生成中', 'READY': '已就绪', 'FAILED': '失败' }
 const PACKAGE_TAG_MAP = { 'GENERATING': 'warning', 'READY': 'success', 'FAILED': 'danger' }
+// 车身颜色选项族固定 code，与 MDM VehicleBodyReferenceResolver 保持一致
+const BODY_COLOR_OPTION_FAMILY = 'OF_EXT_BODY_COLOR'
+// 下拉全量查询时一次性拉取的单页上限（主数据量级远小于此值）
+const OPTION_PAGE_SIZE = 1000
 
 export default {
   name: 'MdmVehicleBody',
@@ -366,6 +405,12 @@ export default {
       activeTab: 'asset',
       showSearch: true,
       stateOptions: STATE_OPTIONS,
+      // 主数据下拉源（均为 ACTIVE 数据）
+      modelOptions: [],
+      variantOptions: [],
+      colorOptions: [],
+      queryVariantOptions: [],
+      uploadVariantOptions: [],
       // 资源列表
       assetLoading: true,
       assetList: [],
@@ -397,7 +442,7 @@ export default {
         file: null
       },
       uploadRules: {
-        modelCode: [{ required: true, message: '车型编码不能为空', trigger: 'blur' }],
+        modelCode: [{ required: true, message: '请选择车型', trigger: 'change' }],
         stateCode: [{ required: true, message: '车体状态不能为空', trigger: 'change' }],
         assetRole: [{ required: true, message: '资源形态不能为空', trigger: 'change' }],
         file: [{ required: true, message: '请选择图片文件', trigger: 'change' }]
@@ -437,8 +482,8 @@ export default {
         requestId: undefined
       },
       publishRules: {
-        modelCode: [{ required: true, message: '车型编码不能为空', trigger: 'blur' }],
-        bodyColorOptionCode: [{ required: true, message: '车身颜色不能为空', trigger: 'blur' }],
+        modelCode: [{ required: true, message: '请选择车型', trigger: 'change' }],
+        bodyColorOptionCode: [{ required: true, message: '请选择车身颜色', trigger: 'change' }],
         requestId: [{ required: true, message: '幂等键不能为空', trigger: 'blur' }]
       },
       packageDetailOpen: false,
@@ -446,10 +491,78 @@ export default {
     }
   },
   created() {
+    this.getModelOptions()
+    this.getVariantOptions()
+    this.getColorOptions()
     this.getAssetList()
     this.getPackageList()
   },
   methods: {
+    // ==================== 主数据下拉源 ====================
+    getModelOptions() {
+      listModel({ page: 1, size: OPTION_PAGE_SIZE }).then(response => {
+        this.modelOptions = (response.data && response.data.rows) || []
+      }).catch(() => {
+        this.modelOptions = []
+      })
+    },
+    getVariantOptions() {
+      listVariant({ page: 1, size: OPTION_PAGE_SIZE }).then(response => {
+        this.variantOptions = (response.data && response.data.rows) || []
+      }).catch(() => {
+        this.variantOptions = []
+      })
+    },
+    getColorOptions() {
+      listOptionCode({ page: 1, size: OPTION_PAGE_SIZE, optionFamilyCode: BODY_COLOR_OPTION_FAMILY }).then(response => {
+        this.colorOptions = (response.data && response.data.rows) || []
+      }).catch(() => {
+        this.colorOptions = []
+      })
+    },
+    labelOf(item) {
+      if (!item) {
+        return ''
+      }
+      if (item.nameLocal && item.name) {
+        return item.nameLocal + '(' + item.name + ')'
+      }
+      return item.nameLocal || item.name || item.code
+    },
+    codeOf(list, code) {
+      const hit = (list || []).find(item => item.code === code)
+      return hit ? this.labelOf(hit) : code
+    },
+    getModelLabel(code) {
+      return code ? this.codeOf(this.modelOptions, code) : '—'
+    },
+    getVariantLabel(code) {
+      return code ? this.codeOf(this.variantOptions, code) : '—'
+    },
+    getColorLabel(code) {
+      return code ? this.codeOf(this.colorOptions, code) : '—'
+    },
+    variantsOfModel(modelCode) {
+      if (!modelCode) {
+        return []
+      }
+      return this.variantOptions.filter(item => item.modelCode === modelCode)
+    },
+    handleQueryModelChange(modelCode) {
+      // 车型变化后清空不兼容的版本选择，避免跨车型堆积筛选
+      if (modelCode && this.queryParams.variantCode &&
+        !this.variantsOfModel(modelCode).some(item => item.code === this.queryParams.variantCode)) {
+        this.queryParams.variantCode = undefined
+      }
+      this.queryVariantOptions = this.variantsOfModel(modelCode)
+    },
+    handleUploadModelChange(modelCode) {
+      if (modelCode && this.uploadForm.variantCode &&
+        !this.variantsOfModel(modelCode).some(item => item.code === this.uploadForm.variantCode)) {
+        this.uploadForm.variantCode = undefined
+      }
+      this.uploadVariantOptions = this.variantsOfModel(modelCode)
+    },
     // ==================== 资源列表 ====================
     getAssetList() {
       this.assetLoading = true
@@ -467,6 +580,8 @@ export default {
     },
     resetQuery() {
       this.resetForm('queryForm')
+      this.queryParams.variantCode = undefined
+      this.queryVariantOptions = this.variantsOfModel(this.queryParams.modelCode)
       this.handleQuery()
     },
     getStatusLabel(status) {
@@ -500,6 +615,7 @@ export default {
         file: null
       }
       this.uploadFileList = []
+      this.uploadVariantOptions = []
       this.uploadOpen = true
       this.$nextTick(() => {
         this.$refs['uploadForm'] && this.$refs['uploadForm'].resetFields()
