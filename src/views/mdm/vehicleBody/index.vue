@@ -212,7 +212,7 @@
           <el-select v-model="uploadForm.appliesToOptionCodes" multiple filterable :multiple-limit="overlayMaxOptionCodes" placeholder="② 选适用选项码（多码为 AND，全部命中才叠加该层）" style="width: 100%">
             <el-option v-for="item in overlayCodeOptions" :key="item.code" :label="labelOf(item)" :value="item.code" />
           </el-select>
-          <div class="el-upload__tip">仅允许外饰选项族；单层最多 {{ overlayMaxOptionCodes }} 个条件码；条件为空的层对该色所有配置生效</div>
+          <div class="el-upload__tip">仅可选服务端白名单内的选项族（含外观可见的附件族，如备胎）；单层最多 {{ overlayMaxOptionCodes }} 个条件码；条件为空的层对该色所有配置生效</div>
         </el-form-item>
         <el-form-item label="图片文件" prop="file">
           <el-upload
@@ -394,6 +394,7 @@ import {
   deactivateVehicleBodyAsset,
   listVehicleBodyAssetHistory,
   getVehicleBodyAssetPreview,
+  getVehicleBodyOverlayScope,
   listVehicleBodyPackages,
   getVehicleBodyPackage,
   publishVehicleBodyPackage,
@@ -402,7 +403,6 @@ import {
 import { listModel } from '@/api/mdm/model'
 import { listVariant } from '@/api/mdm/variant'
 import { listOptionCode } from '@/api/mdm/optionCode'
-import { listOptionFamily } from '@/api/mdm/optionFamily'
 
 const STATE_OPTIONS = [
   'NORMAL', 'LOCKED', 'UNLOCKED',
@@ -423,10 +423,9 @@ const PACKAGE_MAP = { 'GENERATING': '生成中', 'READY': '已就绪', 'FAILED':
 const PACKAGE_TAG_MAP = { 'GENERATING': 'warning', 'READY': 'success', 'FAILED': 'danger' }
 // 车身颜色选项族固定 code，与 MDM VehicleBodyReferenceResolver 保持一致
 const BODY_COLOR_OPTION_FAMILY = 'OF_EXT_BODY_COLOR'
-// OVERLAY 适用条件仅允许外饰选项族（前缀），具体白名单以服务端配置为准
-const OVERLAY_FAMILY_PREFIX = 'OF_EXT_'
-// 单个叠加层适用条件码数量上限，与服务端 edd.mdm.vehicle-body.overlay.max-option-codes 默认值一致
-const OVERLAY_MAX_OPTION_CODES = 5
+// OVERLAY 适用条件可选族与上限由服务端白名单下发（edd.mdm.vehicle-body.overlay.*），前端不再按族前缀推断
+// 服务端未下发时的兜底上限
+const OVERLAY_MAX_OPTION_CODES_FALLBACK = 5
 // 下拉全量查询时一次性拉取的单页上限（主数据量级远小于此值）
 const OPTION_PAGE_SIZE = 1000
 
@@ -447,7 +446,7 @@ export default {
       overlayFamilyOptions: [],
       overlayCodeOptions: [],
       overlayCodeCache: {},
-      overlayMaxOptionCodes: OVERLAY_MAX_OPTION_CODES,
+      overlayMaxOptionCodes: OVERLAY_MAX_OPTION_CODES_FALLBACK,
       // 资源列表
       assetLoading: true,
       assetList: [],
@@ -534,7 +533,7 @@ export default {
     this.getModelOptions()
     this.getVariantOptions()
     this.getColorOptions()
-    this.getOverlayFamilyOptions().then(() => this.getOverlayCodeOptions([]))
+    this.getOverlayScope()
     this.getAssetList()
     this.getPackageList()
   },
@@ -605,12 +604,20 @@ export default {
       this.uploadVariantOptions = this.variantsOfModel(modelCode)
     },
     // ==================== 叠加层适用选装条件 ====================
-    getOverlayFamilyOptions() {
-      return listOptionFamily({ page: 1, size: OPTION_PAGE_SIZE }).then(response => {
-        const rows = (response.data && response.data.rows) || []
-        this.overlayFamilyOptions = rows.filter(item => (item.code || '').indexOf(OVERLAY_FAMILY_PREFIX) === 0)
+    getOverlayScope() {
+      return getVehicleBodyOverlayScope().then(response => {
+        const scope = response.data || {}
+        const families = scope.families || []
+        this.overlayFamilyOptions = families.map(item => ({
+          code: item.code,
+          name: item.name,
+          nameLocal: item.nameLocal
+        }))
+        this.overlayMaxOptionCodes = scope.maxOptionCodes || OVERLAY_MAX_OPTION_CODES_FALLBACK
+        return this.getOverlayCodeOptions([])
       }).catch(() => {
         this.overlayFamilyOptions = []
+        this.overlayCodeOptions = []
       })
     },
     getOverlayCodeOptions(familyCodes) {

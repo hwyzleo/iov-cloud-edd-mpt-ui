@@ -133,6 +133,14 @@ export function publishVehicleBodyPackage(data) {
   })
 }
 
+// 叠加层适用选装条件的可选范围（服务端白名单驱动）
+export function getVehicleBodyOverlayScope() {
+  return request({
+    url: BASE + '/overlay/scope',
+    method: 'get'
+  })
+}
+
 // ==================== EDD-OSS 直传 ====================
 
 // 浏览器按预签名 PUT 直传原图到 COS（不经过 MDM，不携带业务 token）
