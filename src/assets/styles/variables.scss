@@ -8,18 +8,21 @@ $tiffany: #4AB7BD;
 $yellow:#FEC171;
 $panGreen: #30B08F;
 
-// 默认菜单主题风格
+// 品牌主色（来自设计规范 tokens）
+$brand: #00A3BF;
+
+// 默认菜单主题风格（左侧主导航 Slate 900 深青灰）
 $base-menu-color:#bfcbd9;
 $base-menu-color-active:#f4f4f5;
-$base-menu-background:#304156;
+$base-menu-background:#0F172A;
 $base-logo-title-color: #ffffff;
 
 $base-menu-light-color:rgba(0,0,0,.70);
 $base-menu-light-background:#ffffff;
 $base-logo-light-title-color: #001529;
 
-$base-sub-menu-background:#1f2d3d;
-$base-sub-menu-hover:#001528;
+$base-sub-menu-background:#1E293B;
+$base-sub-menu-hover:#334155;
 
 // 自定义暗色菜单风格
 /**
@@ -36,7 +39,8 @@ $base-sub-menu-background:#000c17;
 $base-sub-menu-hover:#001528;
 */
 
-$base-sidebar-width: 250px;
+$base-sidebar-width: 240px;
+$base-sidebar-collapsed-width: 64px;
 
 // the :export directive is the magic sauce for webpack
 // https://www.bluematador.com/blog/how-to-share-variables-between-js-and-sass
@@ -49,6 +53,8 @@ $base-sidebar-width: 250px;
   subMenuBackground: $base-sub-menu-background;
   subMenuHover: $base-sub-menu-hover;
   sideBarWidth: $base-sidebar-width;
+  sideBarCollapsedWidth: $base-sidebar-collapsed-width;
   logoTitleColor: $base-logo-title-color;
-  logoLightTitleColor: $base-logo-light-title-color
+  logoLightTitleColor: $base-logo-light-title-color;
+  brand: $brand
 }

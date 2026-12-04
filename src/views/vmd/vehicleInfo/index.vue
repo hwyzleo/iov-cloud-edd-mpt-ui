@@ -1241,6 +1241,9 @@ export default {
 /* 17 位 VIN 保持单行，列宽收窄后由单元格截断而不是折行 */
 .vin-text {
   white-space: nowrap;
+  font-family: 'Space Grotesk', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
 }
 
 /* 连接状态语义提示图标（非实时 MQTT 会话） */

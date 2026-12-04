@@ -154,7 +154,11 @@ export default {
       }
 
       .card-panel-num {
-        font-size: 20px;
+        font-size: 28px;
+        font-weight: 600;
+        font-family: 'Space Grotesk', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.01em;
       }
     }
   }

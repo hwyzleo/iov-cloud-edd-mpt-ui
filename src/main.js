@@ -33,6 +33,10 @@ import ImageUpload from "@/components/ImageUpload"
 import ImagePreview from "@/components/ImagePreview"
 // 字典标签组件
 import DictTag from '@/components/DictTag'
+// 状态微徽章（设计规范）
+import StatusBadge from '@/components/StatusBadge'
+// 详情侧滑抽屉（设计规范：480/640px）
+import DetailDrawer from '@/components/DetailDrawer'
 // 头部标签组件
 import VueMeta from 'vue-meta'
 // 字典数据组件
@@ -52,6 +56,8 @@ Vue.prototype.handleTree = handleTree
 
 // 全局组件挂载
 Vue.component('DictTag', DictTag)
+Vue.component('StatusBadge', StatusBadge)
+Vue.component('DetailDrawer', DetailDrawer)
 Vue.component('Pagination', Pagination)
 Vue.component('RightToolbar', RightToolbar)
 Vue.component('Editor', Editor)

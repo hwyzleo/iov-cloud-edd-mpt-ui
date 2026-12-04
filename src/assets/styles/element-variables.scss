@@ -1,23 +1,40 @@
 /**
-* I think element-ui's default theme color is too light for long-term use.
-* So I modified the default color and you can modify it to your liking.
-**/
+* 基于设计规范（Notion 4240ec7a4b9280909844f59e81e9afbc）的 Element UI 主题变量覆盖。
+*/
+
+@import './tokens.scss';
 
 /* theme color */
-$--color-primary: #1890ff;
-$--color-success: #13ce66;
-$--color-warning: #ffba00;
-$--color-danger: #ff4949;
-// $--color-info: #1E1E1E;
+$--color-primary: $color-brand;
+$--color-success: $color-normal;
+$--color-warning: $color-warning;
+$--color-danger: $color-danger;
+$--color-info: $color-offline;
 
 $--button-font-weight: 400;
 
 // $--color-text-regular: #1f2d3d;
 
-$--border-color-light: #dfe4ed;
-$--border-color-lighter: #e6ebf5;
+$--border-color-base: $border-line;
+$--border-color-light: #E4E7ED;
+$--border-color-lighter: $border-line;
 
-$--table-border:1px solid#dfe6ec;
+$--background-color-base: $surface-hover;
+
+$--border-radius-base: 6px;
+$--border-radius-small: 4px;
+
+// 表格
+$--table-border-color: $border-line;
+$--table-border: 1px solid $border-line;
+$--table-header-background-color: #F1F5F9;
+$--table-row-hover-background-color: $surface-hover;
+
+// 按钮尺寸（规范：标准主按钮 36px 高 / 内边距 16px / 圆角 6px）
+$--button-padding-vertical: 9px;
+$--button-padding-horizontal: 16px;
+$--button-medium-padding-vertical: 9px;
+$--button-medium-padding-horizontal: 16px;
 
 /* icon font path, required */
 $--font-path: '~element-ui/lib/theme-chalk/fonts';

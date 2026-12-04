@@ -1,3 +1,7 @@
+// 设计规范字体：Space Grotesk（等宽数字/VIN/指标）+ Inter（界面）
+// 字体文件已本地化，无需外网（见 fonts.scss）
+@import './fonts.scss';
+
 @import './variables.scss';
 @import './mixin.scss';
 @import './transition.scss';
@@ -10,7 +14,15 @@ body {
   -moz-osx-font-smoothing: grayscale;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  font-family: Helvetica Neue, Helvetica, PingFang SC, Hiragino Sans GB, Microsoft YaHei, Arial, sans-serif;
+  font-family: Inter, PingFang SC, Hiragino Sans GB, Microsoft YaHei, Arial, sans-serif;
+  background-color: #F8FAFC;
+}
+
+// 等宽字体工具类：KPI 大数、VIN 码、指标读数
+.font-mono {
+  font-family: 'Space Grotesk', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
 }
 
 label {

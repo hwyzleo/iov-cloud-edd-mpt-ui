@@ -1,0 +1,50 @@
+/**
+ * 后台管理页面配色与组件设计规范 - Design Tokens
+ * 参考 Notion: 4240ec7a4b9280909844f59e81e9afbc
+ * 办公浅色模式（默认）为主，NOC 深色模式变量预留。
+ */
+
+// ---------------------------------------------------------------------------
+// 品牌主色与业务语义色 (Brand & Status Semantics)
+// ---------------------------------------------------------------------------
+$color-brand: #00A3BF !default;          // 主操作色（浅色模式）
+$color-brand-dark: #00F0FF !default;      // 主操作色（深色模式 / NOC）
+
+$color-normal: #10B981 !default;          // 正常 / 纯电（在线、SOC 正常、OTA 成功）
+$color-transit: #0284C7 !default;         // 在途 / 燃油（增程就绪、轨迹、待办）
+$color-warning: #D97706 !default;         // 预警 / 临界（胎压预警、保养临近、电量偏低）
+$color-danger: #DC2626 !default;          // 严重故障 / 危险（过温告警、碰撞、急停）
+$color-offline: #64748B !default;         // 离线 / 停用（休眠、未绑定、已归档）
+
+// ---------------------------------------------------------------------------
+// 办公浅色模式 - 底板与容器 (Light Surface)
+// ---------------------------------------------------------------------------
+$surface-app: #F8FAFC !default;          // Slate 50 冷白底板
+$surface-card: #FFFFFF !default;          // 数据卡片与表格容器
+$surface-hover: #F1F5F9 !default;         // 行悬停态
+$border-line: #E2E8F0 !default;           // 分割线与单元格边缘
+
+// ---------------------------------------------------------------------------
+// 侧边主导航 (Sidebar)
+// ---------------------------------------------------------------------------
+$sidebar-bg: #0F172A !default;            // Slate 900 深青灰
+$sidebar-sub-bg: #1E293B !default;        // 子菜单背景
+$sidebar-sub-hover: #334155 !default;     // 子菜单悬停
+
+// ---------------------------------------------------------------------------
+// 深色模式 (NOC) - 变量预留
+// ---------------------------------------------------------------------------
+$noc-app: #0B0E14 !default;
+$noc-card: #141923 !default;
+$noc-border: rgba(255, 255, 255, 0.08) !default;
+$noc-hover: #1E2536 !default;
+
+// ---------------------------------------------------------------------------
+// 尺寸与排版 (Layout & Type)
+// ---------------------------------------------------------------------------
+$sidebar-width: 240px !default;
+$sidebar-collapsed-width: 64px !default;
+$header-height: 56px !default;
+
+$font-mono: 'Space Grotesk', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace !default;
+$font-sans: 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif !default;

@@ -118,8 +118,8 @@
       <el-table-column label="岗位" align="center" prop="positionNames" :show-overflow-tooltip="true" />
       <el-table-column label="状态" align="center" prop="enable">
         <template slot-scope="scope">
-          <el-tag v-if="scope.row.enable" type="success">正常</el-tag>
-          <el-tag v-else type="danger">停用</el-tag>
+          <status-badge v-if="scope.row.enable" type="normal" text="正常" />
+          <status-badge v-else type="offline" text="停用" :pulse="false" />
         </template>
       </el-table-column>
       <el-table-column label="创建时间" align="center" prop="createTime" width="180">

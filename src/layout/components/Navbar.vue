@@ -9,12 +9,26 @@
       <template v-if="device!=='mobile'">
         <search id="header-search" class="right-menu-item" />
 
-        <el-tooltip content="源码地址" effect="dark" placement="bottom">
-          <ruo-yi-git id="ruoyi-git" class="right-menu-item hover-effect" />
+        <el-tooltip content="租户切换" effect="dark" placement="bottom">
+          <el-dropdown class="right-menu-item hover-effect" trigger="click">
+            <div class="tenant-trigger">
+              <svg-icon icon-class="international" class-name="right-menu-icon" />
+              <span class="tenant-name">{{ tenantName }}</span>
+              <i class="el-icon-arrow-down el-icon--right" />
+            </div>
+            <el-dropdown-menu slot="dropdown">
+              <el-dropdown-item>租户A</el-dropdown-item>
+              <el-dropdown-item>租户B</el-dropdown-item>
+            </el-dropdown-menu>
+          </el-dropdown>
         </el-tooltip>
 
-        <el-tooltip content="文档地址" effect="dark" placement="bottom">
-          <ruo-yi-doc id="ruoyi-doc" class="right-menu-item hover-effect" />
+        <el-tooltip content="告警通知" effect="dark" placement="bottom">
+          <div class="right-menu-item hover-effect">
+            <el-badge :value="3" class="alarm-badge">
+              <svg-icon icon-class="bell" class-name="right-menu-icon" />
+            </el-badge>
+          </div>
         </el-tooltip>
 
         <screenfull id="screenfull" class="right-menu-item hover-effect" />
@@ -54,8 +68,6 @@ import Hamburger from '@/components/Hamburger'
 import Screenfull from '@/components/Screenfull'
 import SizeSelect from '@/components/SizeSelect'
 import Search from '@/components/HeaderSearch'
-import RuoYiGit from '@/components/RuoYi/Git'
-import RuoYiDoc from '@/components/RuoYi/Doc'
 
 export default {
   components: {
@@ -64,9 +76,12 @@ export default {
     Hamburger,
     Screenfull,
     SizeSelect,
-    Search,
-    RuoYiGit,
-    RuoYiDoc
+    Search
+  },
+  data() {
+    return {
+      tenantName: 'OpenIOV 平台'
+    }
   },
   computed: {
     ...mapGetters([
@@ -112,14 +127,14 @@ export default {
 
 <style lang="scss" scoped>
 .navbar {
-  height: 50px;
+  height: 56px;
   overflow: hidden;
   position: relative;
   background: #fff;
   box-shadow: 0 1px 4px rgba(0,21,41,.08);
 
   .hamburger-container {
-    line-height: 46px;
+    line-height: 52px;
     height: 100%;
     float: left;
     cursor: pointer;
@@ -137,7 +152,7 @@ export default {
 
   .topmenu-container {
     position: absolute;
-    left: 50px;
+    left: 56px;
   }
 
   .errLog-container {
@@ -148,7 +163,7 @@ export default {
   .right-menu {
     float: right;
     height: 100%;
-    line-height: 50px;
+    line-height: 56px;
 
     &:focus {
       outline: none;
@@ -162,6 +177,12 @@ export default {
       color: #5a5e66;
       vertical-align: text-bottom;
 
+      .right-menu-icon {
+        width: 20px;
+        height: 20px;
+        vertical-align: middle;
+      }
+
       &.hover-effect {
         cursor: pointer;
         transition: background .3s;
@@ -169,6 +190,33 @@ export default {
         &:hover {
           background: rgba(0, 0, 0, .025)
         }
+      }
+    }
+
+    .tenant-trigger {
+      display: inline-block;
+      padding: 0 4px;
+      font-size: 14px;
+      color: #303133;
+      cursor: pointer;
+
+      .tenant-name {
+        margin: 0 4px;
+        vertical-align: middle;
+      }
+
+      .el-icon--right {
+        font-size: 12px;
+        vertical-align: middle;
+      }
+    }
+
+    .alarm-badge {
+      line-height: 1;
+      vertical-align: middle;
+
+      .el-badge__content {
+        background-color: #DC2626;
       }
     }
 
