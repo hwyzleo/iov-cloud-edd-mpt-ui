@@ -44,11 +44,17 @@
           </el-radio-group>
         </el-form-item>
         <el-alert
+          type="info"
+          :closable="false"
+          show-icon
+          title="仅 APP 签名属于受保护路由：访问模式选「需要凭据（令牌/签名）」，凭据要求选「仅 APP 签名」；网关只校验 AppKey 签名，不校验 CIAM 令牌"
+        />
+        <el-alert
           v-if="anonymous"
           type="info"
           :closable="false"
           show-icon
-          title="匿名访问策略仅支持「仅令牌」；签名要求只适用于需要认证的访问模式"
+          title="匿名访问不校验任何凭据；如需仅 APP 签名，请将访问模式改为「需要凭据（令牌/签名）」"
         />
         <el-alert
           v-if="signatureOnly"

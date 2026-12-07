@@ -25,15 +25,15 @@ export const TARGET_TYPES = [
 ]
 
 export const ACCESS_MODES = [
-  { value: 'AUTHENTICATED', label: '需要认证' },
-  { value: 'ANONYMOUS', label: '匿名访问' }
+  { value: 'AUTHENTICATED', label: '需要凭据（令牌/签名）' },
+  { value: 'ANONYMOUS', label: '匿名访问（无凭据）' }
 ]
 
 // 凭据要求（EDD-SGW-DSN-CR-005）：与「是否受保护」正交，仅已认证路由可要求签名
 export const CREDENTIAL_REQUIREMENTS = [
   { value: 'TOKEN', label: '仅令牌' },
-  { value: 'SIGNATURE', label: '仅签名' },
-  { value: 'TOKEN_AND_SIGNATURE', label: '令牌 + 签名' }
+  { value: 'SIGNATURE', label: '仅 APP 签名' },
+  { value: 'TOKEN_AND_SIGNATURE', label: '令牌 + APP 签名' }
 ]
 
 export const RATE_DIMENSIONS = [
