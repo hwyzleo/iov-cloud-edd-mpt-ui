@@ -49,67 +49,67 @@
           @click="handleExport"
         >导出</el-button>
       </el-col>
-      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" />
+      <right-toolbar :show-search.sync="showSearch" :columns="columns" @queryTable="getList" />
     </el-row>
 
     <el-table v-loading="loading" :data="policyList">
-      <el-table-column label="策略编码" prop="policyCode" min-width="150" />
-      <el-table-column label="名称" prop="policyName" min-width="150" />
-      <el-table-column label="状态" width="80" align="center">
+      <el-table-column v-if="columns[0].visible" key="policyCode" label="策略编码" prop="policyCode" min-width="150" />
+      <el-table-column v-if="columns[1].visible" key="policyName" label="名称" prop="policyName" min-width="150" />
+      <el-table-column v-if="columns[2].visible" key="enabled" label="状态" width="80" align="center">
         <template slot-scope="scope">
           <el-tag :type="scope.row.enabled ? 'success' : 'info'" size="mini">
             {{ scope.row.enabled ? '启用' : '停用' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column v-if="activeType === 'auth'" label="访问模式" width="120" align="center">
+      <el-table-column v-if="activeType === 'auth' && columns[3].visible" key="accessMode" label="访问模式" width="120" align="center">
         <template slot-scope="scope">{{ accessModeText(scope.row.accessMode) }}</template>
       </el-table-column>
-      <el-table-column v-if="activeType === 'auth'" label="凭据要求" width="140" align="center">
+      <el-table-column v-if="activeType === 'auth' && columns[4].visible" key="credentialRequirement" label="凭据要求" width="140" align="center">
         <template slot-scope="scope">{{ credentialRequirementText(scope.row.credentialRequirement) }}</template>
       </el-table-column>
-      <el-table-column v-if="activeType === 'auth'" label="客户端类型" min-width="140">
+      <el-table-column v-if="activeType === 'auth' && columns[5].visible" key="allowedClientTypes" label="客户端类型" min-width="140">
         <template slot-scope="scope">{{ joinText(scope.row.allowedClientTypes) }}</template>
       </el-table-column>
-      <el-table-column v-if="activeType === 'auth'" label="scope / 权限点" min-width="220">
+      <el-table-column v-if="activeType === 'auth' && columns[6].visible" key="scopes" label="scope / 权限点" min-width="220">
         <template slot-scope="scope">
           <div>scope：{{ joinText(scope.row.requiredScopes) }}</div>
           <div>权限点：{{ joinText(scope.row.requiredPermissions) }}</div>
         </template>
       </el-table-column>
 
-      <el-table-column v-if="activeType === 'traffic'" label="超时(ms)" width="130" align="center">
+      <el-table-column v-if="activeType === 'traffic' && columns[7].visible" key="timeout" label="超时(ms)" width="130" align="center">
         <template slot-scope="scope">
           {{ scope.row.connectTimeoutMillis }} / {{ scope.row.responseTimeoutMillis }}
         </template>
       </el-table-column>
-      <el-table-column v-if="activeType === 'traffic'" label="限流规则" width="90" align="center">
+      <el-table-column v-if="activeType === 'traffic' && columns[8].visible" key="rateLimits" label="限流规则" width="90" align="center">
         <template slot-scope="scope">{{ (scope.row.rateLimits || []).length }}</template>
       </el-table-column>
-      <el-table-column v-if="activeType === 'traffic'" label="并发上限" width="90" align="center">
+      <el-table-column v-if="activeType === 'traffic' && columns[9].visible" key="maxConcurrentRequests" label="并发上限" width="90" align="center">
         <template slot-scope="scope">{{ scope.row.maxConcurrentRequests || '-' }}</template>
       </el-table-column>
-      <el-table-column v-if="activeType === 'traffic'" label="熔断/重试" min-width="160">
+      <el-table-column v-if="activeType === 'traffic' && columns[10].visible" key="circuitBreaker" label="熔断/重试" min-width="160">
         <template slot-scope="scope">
           <div>熔断：{{ scope.row.circuitBreaker ? '已配置' : '-' }}</div>
           <div>重试：{{ scope.row.retry ? ('最多 ' + scope.row.retry.maxAttempts + ' 次') : '-' }}</div>
         </template>
       </el-table-column>
 
-      <el-table-column v-if="activeType === 'canary'" label="稳定键" width="150" align="center">
+      <el-table-column v-if="activeType === 'canary' && columns[11].visible" key="stableKey" label="稳定键" width="150" align="center">
         <template slot-scope="scope">{{ stableKeyText(scope.row.stableKey) }}</template>
       </el-table-column>
-      <el-table-column v-if="activeType === 'canary'" label="规则数" width="90" align="center">
+      <el-table-column v-if="activeType === 'canary' && columns[12].visible" key="rules" label="规则数" width="90" align="center">
         <template slot-scope="scope">{{ (scope.row.rules || []).length }}</template>
       </el-table-column>
-      <el-table-column v-if="activeType === 'canary'" label="灰度目标" min-width="220">
+      <el-table-column v-if="activeType === 'canary' && columns[13].visible" key="canaryTargets" label="灰度目标" min-width="220">
         <template slot-scope="scope">{{ canaryTargetsText(scope.row) }}</template>
       </el-table-column>
 
-      <el-table-column label="修改时间" width="170" align="center">
+      <el-table-column v-if="columns[14].visible" key="modifyTime" label="修改时间" width="170" align="center">
         <template slot-scope="scope">{{ parseTime(scope.row.modifyTime) }}</template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="200" fixed="right" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="240" fixed="right" class-name="small-padding fixed-width">
         <template slot-scope="scope">
           <el-button
             v-hasPermi="['edd:sgw:policy:edit']"
@@ -195,7 +195,25 @@ export default {
         sourceCode: null,
         newCode: '',
         newName: ''
-      }
+      },
+      // 显隐列（与 TBOX 管理一致，默认全部展示；操作列不参与）
+      columns: [
+        { key: 0, label: '策略编码', visible: true },
+        { key: 1, label: '名称', visible: true },
+        { key: 2, label: '状态', visible: true },
+        { key: 3, label: '访问模式', visible: true },
+        { key: 4, label: '凭据要求', visible: true },
+        { key: 5, label: '客户端类型', visible: true },
+        { key: 6, label: 'scope / 权限点', visible: true },
+        { key: 7, label: '超时(ms)', visible: true },
+        { key: 8, label: '限流规则', visible: true },
+        { key: 9, label: '并发上限', visible: true },
+        { key: 10, label: '熔断/重试', visible: true },
+        { key: 11, label: '稳定键', visible: true },
+        { key: 12, label: '规则数', visible: true },
+        { key: 13, label: '灰度目标', visible: true },
+        { key: 14, label: '修改时间', visible: true }
+      ]
     }
   },
   created() {

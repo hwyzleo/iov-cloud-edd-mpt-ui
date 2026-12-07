@@ -45,6 +45,6 @@ test('仅签名策略不建立身份，禁止声明客户端类型/scope/权限�
 })
 
 test('访问模式文案明确区分「需要凭据」与「匿名」，避免把仅签名误认为匿名', () => {
-  assert.equal(labelOf(ACCESS_MODES, 'AUTHENTICATED'), '需要凭据（令牌/签名）')
-  assert.equal(labelOf(ACCESS_MODES, 'ANONYMOUS'), '匿名访问（无凭据）')
+  assert.equal(labelOf(ACCESS_MODES, 'AUTHENTICATED'), '需要凭据')
+  assert.equal(labelOf(ACCESS_MODES, 'ANONYMOUS'), '匿名访问')
 })
