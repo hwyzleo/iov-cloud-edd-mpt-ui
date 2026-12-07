@@ -99,96 +99,49 @@ export function offlineExploreArticle(articleId) {
   })
 }
 
-// ---------------- 专题 ----------------
-export function listExploreTopics(query) {
+// ---------------- 卡片 ----------------
+export function listExploreCards(query) {
   return request({
-    url: BASE + '/topics/list',
+    url: BASE + '/cards/list',
     method: 'get',
     params: query
   })
 }
 
-export function getExploreTopic(topicId) {
+export function getExploreCard(cardId) {
   return request({
-    url: BASE + '/topics/' + topicId,
+    url: BASE + '/cards/' + cardId,
     method: 'get'
   })
 }
 
-export function createExploreTopic(data) {
+export function createExploreCard(data) {
   return request({
-    url: BASE + '/topics',
+    url: BASE + '/cards',
     method: 'post',
     data: data
   })
 }
 
-export function updateExploreTopic(topicId, data) {
+export function updateExploreCard(cardId, data) {
   return request({
-    url: BASE + '/topics/' + topicId,
+    url: BASE + '/cards/' + cardId,
     method: 'put',
     data: data
   })
 }
 
-export function publishExploreTopic(topicId, revisionId) {
+export function publishExploreCard(cardId, revisionId) {
   return request({
-    url: BASE + '/topics/' + topicId + '/action/publish',
+    url: BASE + '/cards/' + cardId + '/action/publish',
     method: 'post',
     data: revisionId ? { revisionId: revisionId } : {}
   })
 }
 
-export function offlineExploreTopic(topicId) {
+export function offlineExploreCard(cardId) {
   return request({
-    url: BASE + '/topics/' + topicId + '/action/offline',
-    method: 'post'
-  })
-}
-
-// ---------------- Banner ----------------
-export function listExploreBanners(query) {
-  return request({
-    url: BASE + '/banners/list',
-    method: 'get',
-    params: query
-  })
-}
-
-export function getExploreBanner(bannerId) {
-  return request({
-    url: BASE + '/banners/' + bannerId,
-    method: 'get'
-  })
-}
-
-export function createExploreBanner(data) {
-  return request({
-    url: BASE + '/banners',
-    method: 'post',
-    data: data
-  })
-}
-
-export function updateExploreBanner(bannerId, data) {
-  return request({
-    url: BASE + '/banners/' + bannerId,
-    method: 'put',
-    data: data
-  })
-}
-
-export function publishExploreBanner(bannerId, revisionId) {
-  return request({
-    url: BASE + '/banners/' + bannerId + '/action/publish',
-    method: 'post',
-    data: revisionId ? { revisionId: revisionId } : {}
-  })
-}
-
-export function offlineExploreBanner(bannerId) {
-  return request({
-    url: BASE + '/banners/' + bannerId + '/action/offline',
+    url: BASE + '/cards/' + cardId + '/action/offline',
     method: 'post'
   })
 }

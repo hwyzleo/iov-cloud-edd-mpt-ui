@@ -3,7 +3,7 @@
     <el-form-item label="跳转类型">
       <el-select
         v-model="target.type"
-        :clearable="optional && !topicMode"
+        :clearable="optional && !selfDetail"
         placeholder="请选择跳转类型"
         style="width: 100%"
         @change="handleTypeChange"
@@ -30,22 +30,22 @@
       </el-form-item>
     </template>
 
-    <template v-if="target.type === 'TOPIC' && !topicMode">
-      <el-form-item label="目标专题修订">
-        <el-select v-model="topicKey" filterable placeholder="仅已发布专题" style="width: 100%" @change="handleTopicChange">
+    <template v-if="target.type === 'CARD'">
+      <el-form-item label="目标卡片修订">
+        <el-select v-model="cardKey" filterable placeholder="仅已发布卡片" style="width: 100%" @change="handleCardChange">
           <el-option
-            v-for="topic in topics"
-            :key="topic.topicId + '::' + topic.revisionId"
-            :label="(topic.name || topic.topicId) + ' · 修订#' + (topic.revisionNo || '-')"
-            :value="topic.topicId + '::' + topic.revisionId"
+            v-for="card in cards"
+            :key="card.cardId + '::' + card.revisionId"
+            :label="(card.name || card.cardId) + ' · 修订#' + (card.revisionNo || '-')"
+            :value="card.cardId + '::' + card.revisionId"
           />
         </el-select>
       </el-form-item>
     </template>
 
-    <el-form-item v-if="topicMode && target.type === 'TOPIC'" label="专题详情">
-      <span class="topic-detail-tip">
-        卡片点击后打开本专题详情页（封面/图集 + 名称 + 摘要 + 文章列表），无需选择目标专题。
+    <el-form-item v-if="target.type === 'SELF' || target.type === 'CARD_DETAIL'" label="卡片详情">
+      <span class="card-detail-tip">
+        卡片点击后打开本卡片详情页（封面/图集 + 名称 + 摘要 + 文章列表），无需选择目标卡片。
       </span>
     </el-form-item>
 
@@ -87,7 +87,7 @@ export default {
       type: Array,
       default: () => []
     },
-    topics: {
+    cards: {
       type: Array,
       default: () => []
     },
@@ -100,9 +100,9 @@ export default {
       default: false
     },
     /**
-     * 专题编辑模式：专题详情的跳转目标恒为本专题，不渲染目标专题选择器
+     * 卡片编辑模式：提供「本卡片详情」选项，提交时 target 为空
      */
-    topicMode: {
+    selfDetail: {
       type: Boolean,
       default: false
     }
@@ -111,13 +111,14 @@ export default {
     return {
       target: this.emptyTarget(),
       articleKey: '',
-      topicKey: '',
+      cardKey: '',
       paramRows: []
     }
   },
   computed: {
     targetTypes() {
-      return this.metadata.targetTypes || ['ARTICLE', 'TOPIC', 'H5', 'NATIVE']
+      const types = this.metadata.targetTypes || ['ARTICLE', 'CARD', 'H5', 'NATIVE']
+      return this.selfDetail ? ['SELF'].concat(types) : types
     }
   },
   watch: {
@@ -131,20 +132,20 @@ export default {
   },
   methods: {
     emptyTarget() {
-      return { type: '', articleId: '', topicId: '', revisionId: '', url: '', routeCode: '', params: {}}
+      return { type: this.selfDetail ? 'SELF' : '', articleId: '', cardId: '', revisionId: '', url: '', routeCode: '', params: {}}
     },
     syncFromValue(value) {
       if (!value || !value.type) {
         this.target = this.emptyTarget()
         this.articleKey = ''
-        this.topicKey = ''
+        this.cardKey = ''
         this.paramRows = []
         return
       }
       this.target = {
         type: value.type,
         articleId: value.articleId || (value.type === 'ARTICLE' ? value.refId : '') || '',
-        topicId: value.topicId || (value.type === 'TOPIC' ? value.refId : '') || '',
+        cardId: value.cardId || (value.type === 'CARD' ? value.refId : '') || '',
         revisionId: value.revisionId || '',
         url: value.url || '',
         routeCode: value.routeCode || '',
@@ -152,8 +153,8 @@ export default {
       }
       this.articleKey = this.target.articleId && this.target.revisionId
         ? this.target.articleId + '::' + this.target.revisionId : ''
-      this.topicKey = this.target.topicId && this.target.revisionId
-        ? this.target.topicId + '::' + this.target.revisionId : ''
+      this.cardKey = this.target.cardId && this.target.revisionId
+        ? this.target.cardId + '::' + this.target.revisionId : ''
       this.paramRows = Object.keys(this.target.params || {}).map(key => ({
         key: key,
         value: this.target.params[key]
@@ -161,10 +162,10 @@ export default {
     },
     handleTypeChange() {
       this.articleKey = ''
-      this.topicKey = ''
+      this.cardKey = ''
       this.paramRows = []
       this.target.articleId = ''
-      this.target.topicId = ''
+      this.target.cardId = ''
       this.target.revisionId = ''
       this.target.url = ''
       this.target.routeCode = ''
@@ -177,9 +178,9 @@ export default {
       this.target.revisionId = parts[1] || ''
       this.emit()
     },
-    handleTopicChange(value) {
+    handleCardChange(value) {
       const parts = (value || '').split('::')
-      this.target.topicId = parts[0] || ''
+      this.target.cardId = parts[0] || ''
       this.target.revisionId = parts[1] || ''
       this.emit()
     },
@@ -201,7 +202,7 @@ export default {
     },
     emit() {
       this.collectParams()
-      if (!this.target.type) {
+      if (!this.target.type || this.target.type === 'SELF' || this.target.type === 'CARD_DETAIL') {
         this.$emit('input', null)
         return
       }
@@ -209,11 +210,9 @@ export default {
       if (this.target.type === 'ARTICLE') {
         payload.articleId = this.target.articleId
         payload.revisionId = this.target.revisionId
-      } else if (this.target.type === 'TOPIC') {
-        if (!this.topicMode) {
-          payload.topicId = this.target.topicId
-          payload.revisionId = this.target.revisionId
-        }
+      } else if (this.target.type === 'CARD') {
+        payload.cardId = this.target.cardId
+        payload.revisionId = this.target.revisionId
       } else if (this.target.type === 'H5') {
         payload.url = this.target.url
       } else if (this.target.type === 'NATIVE') {
@@ -223,9 +222,12 @@ export default {
       this.$emit('input', payload)
     },
     targetTypeLabel(type) {
-      const labels = { ARTICLE: '文章详情', TOPIC: '专题详情', H5: 'H5 页面', NATIVE: '原生页面' }
-      if (type === 'TOPIC' && this.topicMode) {
-        return '专题详情（本专题）'
+      const labels = {
+        SELF: '卡片详情（本卡片）',
+        ARTICLE: '文章详情',
+        CARD: '卡片详情（其他卡片）',
+        H5: 'H5 页面',
+        NATIVE: '原生页面'
       }
       return labels[type] || type
     }
@@ -234,7 +236,7 @@ export default {
 </script>
 
 <style scoped>
-.topic-detail-tip {
+.card-detail-tip {
   color: #909399;
   font-size: 12px;
   line-height: 1.6;

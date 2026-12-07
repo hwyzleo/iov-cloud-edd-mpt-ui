@@ -1,21 +1,31 @@
 /**
- * 探索页专题跳转模式与图集（MKT-CMS-DSN-CR-004 §3.1 / §7）。
+ * 探索页卡片跳转模式与图集（MKT-CMS-DSN-CR-006 §19）。
  *
  * 与后端保持一致：
- * - 专题详情（默认）= target 为空，卡片打开本专题详情页，允许维护多篇文章；
- * - 文章详情 / H5 / 原生 = target 明确，禁止维护文章列表；
- * - 历史 TOPIC(self) 目标归一为专题详情模式。
+ * - 卡片详情（本卡片，默认）= target 为空，卡片打开本卡片详情页，允许维护多篇文章；
+ * - 文章详情 / 其他卡片详情 / H5 / 原生 = target 明确，禁止维护文章列表；
+ * - 轮播样式（CAROUSEL）引用的卡片必须配置非空目标。
  */
 
-export const TOPIC_DETAIL = 'TOPIC'
+export const CARD_DETAIL = 'CARD_DETAIL'
 
-export const TOPIC_MODES = ['TOPIC', 'ARTICLE', 'H5', 'NATIVE']
+export const CARD_MODES = ['CARD_DETAIL', 'ARTICLE', 'CARD', 'H5', 'NATIVE']
 
-export const TOPIC_MODE_LABELS = {
-  TOPIC: '专题详情',
+export const CARD_MODE_LABELS = {
+  CARD_DETAIL: '卡片详情（本卡片）',
   ARTICLE: '文章详情',
+  CARD: '卡片详情（其他卡片）',
   H5: 'H5 页面',
   NATIVE: '原生页面'
+}
+
+export const CARD_STYLES = ['CAROUSEL', 'ADAPTIVE_GRID', 'HORIZONTAL_SCROLL', 'IMAGE_TEXT_LIST']
+
+export const CARD_STYLE_LABELS = {
+  CAROUSEL: '轮播',
+  ADAPTIVE_GRID: '自适应网格',
+  HORIZONTAL_SCROLL: '横滑竖卡',
+  IMAGE_TEXT_LIST: '左图右文'
 }
 
 /**
@@ -24,8 +34,8 @@ export const TOPIC_MODE_LABELS = {
  * @param {string} mode 跳转模式
  * @returns {string} 标签
  */
-export function topicModeLabel(mode) {
-  return TOPIC_MODE_LABELS[mode] || mode || '-'
+export function cardModeLabel(mode) {
+  return CARD_MODE_LABELS[mode] || mode || '-'
 }
 
 /**
@@ -34,9 +44,9 @@ export function topicModeLabel(mode) {
  * @param {object|null} target 服务端跳转目标
  * @returns {object} 表单跳转目标
  */
-export function normalizeTopicTarget(target) {
+export function normalizeCardTarget(target) {
   if (!target || !target.type) {
-    return { type: TOPIC_DETAIL }
+    return { type: CARD_DETAIL }
   }
   if (target.type === 'ARTICLE') {
     return {
@@ -45,9 +55,12 @@ export function normalizeTopicTarget(target) {
       revisionId: target.revisionId || ''
     }
   }
-  if (target.type === 'TOPIC') {
-    // 历史 TOPIC(self) 与空目标统一为专题详情模式
-    return { type: TOPIC_DETAIL }
+  if (target.type === 'CARD') {
+    return {
+      type: 'CARD',
+      cardId: target.cardId || target.refId || '',
+      revisionId: target.revisionId || ''
+    }
   }
   if (target.type === 'H5') {
     return { type: 'H5', url: target.url || '' }
@@ -62,21 +75,24 @@ export function normalizeTopicTarget(target) {
  * @returns {boolean} 是否允许
  */
 export function isArticleListAllowed(mode) {
-  return (mode || TOPIC_DETAIL) === TOPIC_DETAIL
+  return (mode || CARD_DETAIL) === CARD_DETAIL
 }
 
 /**
- * 提交载荷中的 target：专题详情模式必须为空
+ * 提交载荷中的 target：本卡片详情模式必须为空
  *
  * @param {object|null} target 表单跳转目标
  * @returns {object|null} 提交目标
  */
-export function buildTopicTargetPayload(target) {
-  if (!target || !target.type || target.type === TOPIC_DETAIL) {
+export function buildCardTargetPayload(target) {
+  if (!target || !target.type || target.type === CARD_DETAIL) {
     return null
   }
   if (target.type === 'ARTICLE') {
     return { type: 'ARTICLE', articleId: target.articleId, revisionId: target.revisionId }
+  }
+  if (target.type === 'CARD') {
+    return { type: 'CARD', cardId: target.cardId, revisionId: target.revisionId }
   }
   if (target.type === 'H5') {
     return { type: 'H5', url: target.url }
@@ -85,13 +101,12 @@ export function buildTopicTargetPayload(target) {
 }
 
 /**
- * 编辑回显：图集归一（兼容只有封面的历史专题）
- * MKT-CMS-DSN-CR-005 §7.2：保留显式 showInDetail，缺省按 true 回显。
+ * 编辑回显：图集归一（兼容只有封面的历史卡片）
  *
- * @param {object} form 服务端专题视图
+ * @param {object} form 服务端卡片视图
  * @returns {Array} 有序图集
  */
-export function normalizeTopicImages(form) {
+export function normalizeCardImages(form) {
   const images = (form && form.images) || []
   const source = images.length > 0
     ? images.slice()
@@ -103,20 +118,20 @@ export function normalizeTopicImages(form) {
 }
 
 /**
- * 构造专题保存草稿载荷
+ * 构造卡片保存草稿载荷
  *
- * @param {object} form 专题表单
+ * @param {object} form 卡片表单
  * @param {Array} items 已选文章（按人工顺序）
  * @param {object|null} target 表单跳转目标
  * @returns {object} 请求载荷
  */
-export function buildTopicSavePayload(form, items, target) {
-  const mode = (target && target.type) || TOPIC_DETAIL
+export function buildCardSavePayload(form, items, target) {
+  const mode = (target && target.type) || CARD_DETAIL
   return {
     name: form.name,
     summary: form.summary,
-    images: normalizeTopicImages(form),
-    target: buildTopicTargetPayload(target),
+    images: normalizeCardImages(form),
+    target: buildCardTargetPayload(target),
     articleRevisionIds: isArticleListAllowed(mode)
       ? (items || []).map(item => item.articleRevisionId)
       : [],

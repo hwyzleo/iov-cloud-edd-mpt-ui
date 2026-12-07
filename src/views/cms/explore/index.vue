@@ -84,8 +84,9 @@
             </div>
             <div class="component-config">
               <el-input v-model="component.config.title" size="mini" maxlength="64" placeholder="组件标题（可选）" style="width: 200px" />
-              <template v-if="component.type === 'TOPIC_GRID'">
+              <template v-if="component.type === 'CARD_GRID'">
                 <el-select v-model="component.config.style" size="mini" style="width: 150px">
+                  <el-option label="轮播" value="CAROUSEL" />
                   <el-option label="自适应网格" value="ADAPTIVE_GRID" />
                   <el-option label="横滑竖卡" value="HORIZONTAL_SCROLL" />
                   <el-option label="左图右文" value="IMAGE_TEXT_LIST" />
@@ -93,8 +94,8 @@
                 <el-select v-if="component.config.style === 'ADAPTIVE_GRID'" v-model="component.config.columns" size="mini" style="width: 90px">
                   <el-option v-for="n in [2, 3, 4]" :key="n" :label="n + ' 列'" :value="n" />
                 </el-select>
+                <el-input-number v-if="component.config.style === 'CAROUSEL'" v-model="component.config.intervalSeconds" :min="3" :max="10" size="mini" controls-position="right" style="width: 120px" />
               </template>
-              <el-input-number v-if="component.type === 'BANNER_CAROUSEL'" v-model="component.config.intervalSeconds" :min="3" :max="10" size="mini" controls-position="right" style="width: 120px" />
             </div>
 
             <div v-if="!component.items || component.items.length === 0" class="empty-items">
@@ -205,77 +206,24 @@
         </el-table>
       </el-tab-pane>
 
-      <!-- ================= Banner ================= -->
-      <el-tab-pane label="Banner" name="banner">
+      <!-- ================= 卡片 ================= -->
+      <el-tab-pane label="卡片" name="card">
         <el-form :inline="true" size="small">
           <el-form-item label="状态">
-            <el-select v-model="query.banner.status" clearable placeholder="全部" style="width: 120px" @change="loadBanners">
-              <el-option label="已发布" value="PUBLISHED" />
-              <el-option label="已下线" value="OFFLINE" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="标题">
-            <el-input v-model="query.banner.keyword" clearable placeholder="模糊匹配" @keyup.enter.native="loadBanners" />
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" size="mini" icon="el-icon-search" @click="loadBanners">搜索</el-button>
-            <el-button v-hasPermi="['mkt:cms:explore:add']" type="success" size="mini" icon="el-icon-plus" @click="openBanner()">新增 Banner</el-button>
-          </el-form-item>
-        </el-form>
-        <el-table v-loading="loading.banner" :data="bannerRows" size="small" border>
-          <el-table-column label="主图" width="110">
-            <template slot-scope="scope">
-              <img v-if="scope.row.image" :src="scope.row.image.url" class="thumb">
-            </template>
-          </el-table-column>
-          <el-table-column prop="title" label="标题" />
-          <el-table-column label="跳转目标" width="220">
-            <template slot-scope="scope">{{ targetLabel(scope.row.target) }}</template>
-          </el-table-column>
-          <el-table-column prop="defaultSortNo" label="默认排序" width="100" />
-          <el-table-column prop="revisionStatus" label="修订状态" width="110" />
-          <el-table-column prop="status" label="根状态" width="100" />
-          <el-table-column label="操作" width="220">
-            <template slot-scope="scope">
-              <el-button v-hasPermi="['mkt:cms:explore:edit']" type="text" size="mini" @click="openBanner(scope.row)">修改</el-button>
-              <el-button
-                v-hasPermi="['mkt:cms:explore:publish']"
-                type="text"
-                size="mini"
-                :disabled="scope.row.revisionStatus !== 'DRAFT'"
-                @click="handlePublishBanner(scope.row)"
-              >发布</el-button>
-              <el-button
-                v-hasPermi="['mkt:cms:explore:offline']"
-                type="text"
-                size="mini"
-                style="color: #f56c6c"
-                :disabled="scope.row.status === 'OFFLINE'"
-                @click="handleOfflineBanner(scope.row)"
-              >下线</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </el-tab-pane>
-
-      <!-- ================= 专题 ================= -->
-      <el-tab-pane label="专题" name="topic">
-        <el-form :inline="true" size="small">
-          <el-form-item label="状态">
-            <el-select v-model="query.topic.status" clearable placeholder="全部" style="width: 120px" @change="loadTopics">
+            <el-select v-model="query.card.status" clearable placeholder="全部" style="width: 120px" @change="loadCards">
               <el-option label="已发布" value="PUBLISHED" />
               <el-option label="已下线" value="OFFLINE" />
             </el-select>
           </el-form-item>
           <el-form-item label="名称">
-            <el-input v-model="query.topic.keyword" clearable placeholder="模糊匹配" @keyup.enter.native="loadTopics" />
+            <el-input v-model="query.card.keyword" clearable placeholder="模糊匹配" @keyup.enter.native="loadCards" />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" size="mini" icon="el-icon-search" @click="loadTopics">搜索</el-button>
-            <el-button v-hasPermi="['mkt:cms:explore:add']" type="success" size="mini" icon="el-icon-plus" @click="openTopic()">新增专题</el-button>
+            <el-button type="primary" size="mini" icon="el-icon-search" @click="loadCards">搜索</el-button>
+            <el-button v-hasPermi="['mkt:cms:explore:add']" type="success" size="mini" icon="el-icon-plus" @click="openCard()">新增卡片</el-button>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading.topic" :data="topicRows" size="small" border>
+        <el-table v-loading="loading.card" :data="cardRows" size="small" border>
           <el-table-column label="封面" width="110">
             <template slot-scope="scope">
               <img v-if="scope.row.cover" :src="scope.row.cover.url" class="thumb">
@@ -287,19 +235,19 @@
             <template slot-scope="scope">{{ scope.row.imageCount || 0 }} 张</template>
           </el-table-column>
           <el-table-column label="跳转目标" width="220">
-            <template slot-scope="scope">{{ topicTargetLabel(scope.row.target) }}</template>
+            <template slot-scope="scope">{{ cardTargetLabel(scope.row.target) }}</template>
           </el-table-column>
           <el-table-column prop="revisionStatus" label="修订状态" width="110" />
           <el-table-column prop="status" label="根状态" width="100" />
           <el-table-column label="操作" width="220">
             <template slot-scope="scope">
-              <el-button v-hasPermi="['mkt:cms:explore:edit']" type="text" size="mini" @click="openTopic(scope.row)">修改</el-button>
+              <el-button v-hasPermi="['mkt:cms:explore:edit']" type="text" size="mini" @click="openCard(scope.row)">修改</el-button>
               <el-button
                 v-hasPermi="['mkt:cms:explore:publish']"
                 type="text"
                 size="mini"
                 :disabled="scope.row.revisionStatus !== 'DRAFT'"
-                @click="handlePublishTopic(scope.row)"
+                @click="handlePublishCard(scope.row)"
               >发布</el-button>
               <el-button
                 v-hasPermi="['mkt:cms:explore:offline']"
@@ -307,7 +255,7 @@
                 size="mini"
                 style="color: #f56c6c"
                 :disabled="scope.row.status === 'OFFLINE'"
-                @click="handleOfflineTopic(scope.row)"
+                @click="handleOfflineCard(scope.row)"
               >下线</el-button>
             </template>
           </el-table-column>
@@ -469,51 +417,35 @@
       </span>
     </el-dialog>
 
-    <!-- ================= Banner 编辑 ================= -->
-    <el-dialog :title="bannerForm.bannerId ? '修改 Banner' : '新增 Banner'" :visible.sync="dialogs.banner" width="640px" append-to-body>
-      <el-form :model="bannerForm" label-width="110px" size="small">
-        <el-form-item label="标题"><el-input v-model="bannerForm.title" maxlength="255" /></el-form-item>
-        <el-form-item label="主图">
-          <image-field v-model="bannerForm.image" :allowed-hosts="metadata.assetHosts || []" />
-        </el-form-item>
-        <target-editor v-model="bannerForm.target" :articles="articleOptions" :topics="topicOptions" :metadata="metadata" />
-        <el-form-item label="默认排序"><el-input-number v-model="bannerForm.defaultSortNo" :min="0" :step="10" /></el-form-item>
-      </el-form>
-      <span slot="footer">
-        <el-button size="small" @click="dialogs.banner = false">取消</el-button>
-        <el-button size="small" type="primary" :loading="saving" @click="submitBanner">保存草稿</el-button>
-      </span>
-    </el-dialog>
-
-    <!-- ================= 专题编辑 ================= -->
-    <el-dialog :title="topicForm.topicId ? '修改专题' : '新增专题'" :visible.sync="dialogs.topic" width="720px" append-to-body>
-      <el-form :model="topicForm" label-width="110px" size="small">
-        <el-form-item label="名称"><el-input v-model="topicForm.name" maxlength="128" /></el-form-item>
-        <el-form-item label="摘要"><el-input v-model="topicForm.summary" type="textarea" :rows="2" maxlength="1024" /></el-form-item>
-        <el-form-item label="专题图集">
+    <!-- ================= 卡片编辑 ================= -->
+    <el-dialog :title="cardForm.cardId ? '修改卡片' : '新增卡片'" :visible.sync="dialogs.card" width="720px" append-to-body>
+      <el-form :model="cardForm" label-width="110px" size="small">
+        <el-form-item label="名称"><el-input v-model="cardForm.name" maxlength="128" /></el-form-item>
+        <el-form-item label="摘要"><el-input v-model="cardForm.summary" type="textarea" :rows="2" maxlength="1024" /></el-form-item>
+        <el-form-item label="卡片图集">
           <image-list-field
-            v-model="topicForm.images"
+            v-model="cardForm.images"
             :max="9"
             :allowed-hosts="metadata.assetHosts || []"
             show-detail
           />
         </el-form-item>
         <target-editor
-          v-model="topicForm.target"
+          v-model="cardForm.target"
           :articles="articleOptions"
-          :topics="topicOptions"
+          :cards="cardOptions"
           :metadata="metadata"
-          :topic-mode="true"
+          self-detail
           optional
         />
         <el-form-item label="文章选择">
           <el-select
-            v-model="topicArticlePick"
+            v-model="cardArticlePick"
             filterable
-            :disabled="!topicArticleEnabled"
-            :placeholder="topicArticleEnabled ? '仅已发布文章' : '非专题详情模式不维护文章列表'"
+            :disabled="!cardArticleEnabled"
+            :placeholder="cardArticleEnabled ? '仅已发布文章' : '直达模式不维护文章列表'"
             style="width: 100%"
-            @change="addTopicArticle"
+            @change="addCardArticle"
           >
             <el-option
               v-for="article in articleOptions"
@@ -524,28 +456,34 @@
           </el-select>
         </el-form-item>
         <el-alert
-          v-if="!topicArticleEnabled"
+          v-if="!cardArticleEnabled"
           type="info"
           :closable="false"
           show-icon
-          title="当前跳转类型直接跳转目标，不展示本专题详情页，因此不允许关联文章列表"
+          title="当前为直达模式，不展示本卡片详情页，因此不允许关联文章列表"
           style="margin-bottom: 8px"
         />
         <el-form-item label="文章顺序">
-          <div v-if="topicForm.items.length === 0" class="empty-items">尚未选择文章</div>
-          <div v-for="(item, index) in topicForm.items" :key="item.articleRevisionId" class="selected-row">
+          <div v-if="cardForm.items.length === 0" class="empty-items">尚未选择文章</div>
+          <div v-for="(item, index) in cardForm.items" :key="item.articleRevisionId" class="selected-row">
             <span class="item-sort">#{{ (index + 1) * 10 }}</span>
             <span class="item-title">{{ item.title || item.articleRevisionId }}</span>
             <span class="item-ref">{{ item.articleRevisionId }}</span>
-            <el-button type="text" icon="el-icon-top" :disabled="!topicArticleEnabled" @click="moveTopicArticle(index, -1)" />
-            <el-button type="text" icon="el-icon-bottom" :disabled="!topicArticleEnabled" @click="moveTopicArticle(index, 1)" />
-            <el-button type="text" icon="el-icon-delete" :disabled="!topicArticleEnabled" style="color: #f56c6c" @click="removeTopicArticle(index)" />
+            <el-button type="text" icon="el-icon-top" :disabled="!cardArticleEnabled" @click="moveCardArticle(index, -1)" />
+            <el-button type="text" icon="el-icon-bottom" :disabled="!cardArticleEnabled" @click="moveCardArticle(index, 1)" />
+            <el-button type="text" icon="el-icon-delete" :disabled="!cardArticleEnabled" style="color: #f56c6c" @click="removeCardArticle(index)" />
           </div>
         </el-form-item>
+        <el-alert
+          type="warning"
+          :closable="false"
+          show-icon
+          title="轮播样式（CAROUSEL）组件引用的卡片必须配置跳转目标；本卡片详情模式请将跳转类型保持为「卡片详情（本卡片）」。"
+        />
       </el-form>
       <span slot="footer">
-        <el-button size="small" @click="dialogs.topic = false">取消</el-button>
-        <el-button size="small" type="primary" :loading="saving" @click="submitTopic">保存草稿</el-button>
+        <el-button size="small" @click="dialogs.card = false">取消</el-button>
+        <el-button size="small" type="primary" :loading="saving" @click="submitCard">保存草稿</el-button>
       </span>
     </el-dialog>
 
@@ -646,19 +584,19 @@
         <div class="phone-body">
           <div v-for="component in previewData.components || []" :key="component.componentId" class="phone-component">
             <div v-if="component.title" class="phone-component-title">{{ component.title }}</div>
-            <template v-if="component.type === 'BANNER_CAROUSEL'">
+            <template v-if="component.type === 'CARD_GRID' && component.style === 'CAROUSEL'">
               <el-carousel height="150px" :interval="(component.intervalSeconds || 5) * 1000" indicator-position="outside">
                 <el-carousel-item v-for="item in component.items" :key="item.itemId">
-                  <img :src="item.image && item.image.url" class="banner-image">
+                  <img :src="item.cover && item.cover.url" class="carousel-image">
                 </el-carousel-item>
               </el-carousel>
             </template>
-            <template v-else-if="component.type === 'TOPIC_GRID'">
-              <div class="topic-grid" :class="'topic-style-' + (component.style || 'ADAPTIVE_GRID')" :style="topicGridStyle(component)">
-                <div v-for="item in component.items" :key="item.itemId" class="topic-cell">
+            <template v-else-if="component.type === 'CARD_GRID'">
+              <div class="card-grid" :class="'card-style-' + (component.style || 'ADAPTIVE_GRID')" :style="cardGridStyle(component)">
+                <div v-for="item in component.items" :key="item.itemId" class="card-cell">
                   <img :src="item.cover && item.cover.url">
-                  <div class="topic-name">{{ item.name }}</div>
-                  <div v-if="component.style === 'IMAGE_TEXT_LIST'" class="topic-summary">{{ item.summary }}</div>
+                  <div class="card-name">{{ item.name }}</div>
+                  <div v-if="component.style === 'IMAGE_TEXT_LIST'" class="card-summary">{{ item.summary }}</div>
                 </div>
               </div>
             </template>
@@ -729,17 +667,12 @@ import {
   updateExploreArticle,
   publishExploreArticle,
   offlineExploreArticle,
-  listExploreTopics,
-  getExploreTopic,
-  createExploreTopic,
-  updateExploreTopic,
-  publishExploreTopic,
-  offlineExploreTopic,
-  listExploreBanners,
-  createExploreBanner,
-  updateExploreBanner,
-  publishExploreBanner,
-  offlineExploreBanner,
+  listExploreCards,
+  getExploreCard,
+  createExploreCard,
+  updateExploreCard,
+  publishExploreCard,
+  offlineExploreCard,
   getExplorePage,
   saveExplorePage,
   getExploreCurrentPage,
@@ -752,12 +685,12 @@ import {
   previewExploreDraft
 } from '@/api/cms/explore'
 import {
-  TOPIC_DETAIL,
-  normalizeTopicImages,
-  normalizeTopicTarget,
+  CARD_DETAIL,
+  normalizeCardImages,
+  normalizeCardTarget,
   isArticleListAllowed,
-  buildTopicSavePayload
-} from '@/utils/cms/exploreTopic'
+  buildCardSavePayload
+} from '@/utils/cms/exploreCard'
 
 export default {
   name: 'ExploreManagement',
@@ -773,37 +706,33 @@ export default {
       previewData: null,
       loading: {
         channel: false,
-        banner: false,
-        topic: false,
+        card: false,
         article: false,
         release: false,
         selector: false
       },
       saving: false,
       channelRows: [],
-      bannerRows: [],
-      topicRows: [],
+      cardRows: [],
       articleRows: [],
       releaseRows: [],
       selectorRows: [],
       selectorType: '',
       selectorComponentIndex: -1,
       articleOptions: [],
-      topicOptions: [],
+      cardOptions: [],
       pageState: {
         article: { total: 0 },
         release: { total: 0 }
       },
       query: {
-        banner: { status: '', keyword: '' },
-        topic: { status: '', keyword: '' },
+        card: { status: '', keyword: '' },
         article: { sourceType: '', status: '', title: '', pageNum: 1, pageSize: 10 },
         release: { status: '', pageNum: 1, pageSize: 10 }
       },
       dialogs: {
         channel: false,
-        banner: false,
-        topic: false,
+        card: false,
         article: false,
         selector: false,
         publish: false,
@@ -811,10 +740,9 @@ export default {
         release: false
       },
       channelForm: {},
-      bannerForm: this.emptyBanner(),
-      topicForm: this.emptyTopic(),
+      cardForm: this.emptyCard(),
       articleForm: this.emptyArticle(),
-      topicArticlePick: '',
+      cardArticlePick: '',
       publishForm: {
         requestId: '',
         expectedReleaseId: null,
@@ -830,18 +758,18 @@ export default {
   },
   computed: {
     /**
-     * 专题详情外的跳转类型不维护文章列表（MKT-CMS-DSN-CR-004 §7）
+     * 直达模式不维护文章列表（MKT-CMS-DSN-CR-006 §19.1）
      */
-    topicArticleEnabled() {
-      return isArticleListAllowed(this.topicForm && this.topicForm.target && this.topicForm.target.type)
+    cardArticleEnabled() {
+      return isArticleListAllowed(this.cardForm && this.cardForm.target && this.cardForm.target.type)
     }
   },
   watch: {
-    'topicForm.target.type'(type) {
-      if (!isArticleListAllowed(type) && this.topicForm.items.length > 0) {
-        this.topicForm.items = []
-        this.topicArticlePick = ''
-        this.$modal.msgWarning('该跳转类型不展示本专题详情页，已清空已选文章')
+    'cardForm.target.type'(type) {
+      if (!isArticleListAllowed(type) && this.cardForm.items.length > 0) {
+        this.cardForm.items = []
+        this.cardArticlePick = ''
+        this.$modal.msgWarning('直达模式不展示本卡片详情页，已清空已选文章')
       }
     }
   },
@@ -863,8 +791,7 @@ export default {
     handleTabClick(tab) {
       const name = tab.name
       if (name === 'channel') this.loadChannels()
-      if (name === 'banner') this.loadBanners()
-      if (name === 'topic') this.loadTopics()
+      if (name === 'card') this.loadCards()
       if (name === 'article') this.loadArticles()
       if (name === 'release') this.loadReleases()
     },
@@ -905,11 +832,9 @@ export default {
         this.$modal.msgError('每页最多 20 个组件')
         return
       }
-      const config = type === 'TOPIC_GRID'
+      const config = type === 'CARD_GRID'
         ? { title: '', style: 'ADAPTIVE_GRID', columns: 4 }
-        : type === 'BANNER_CAROUSEL'
-          ? { title: '', intervalSeconds: 5 }
-          : { title: '' }
+        : { title: '' }
       this.page.components.push({
         type: type,
         sortNo: (this.page.components.length + 1) * 10,
@@ -1047,11 +972,8 @@ export default {
     async loadSelectorRows() {
       this.loading.selector = true
       try {
-        if (this.selectorType === 'BANNER_CAROUSEL') {
-          const res = await listExploreBanners({ status: 'PUBLISHED', pageNum: 1, pageSize: 100 })
-          this.selectorRows = (res.data.items || []).filter(row => row.revisionStatus === 'PUBLISHED')
-        } else if (this.selectorType === 'TOPIC_GRID') {
-          const res = await listExploreTopics({ status: 'PUBLISHED', pageNum: 1, pageSize: 100 })
+        if (this.selectorType === 'CARD_GRID') {
+          const res = await listExploreCards({ status: 'PUBLISHED', pageNum: 1, pageSize: 100 })
           this.selectorRows = (res.data.items || []).filter(row => row.revisionStatus === 'PUBLISHED')
         } else {
           const res = await listExploreArticles({ status: 'PUBLISHED', pageNum: 1, pageSize: 100 })
@@ -1072,11 +994,10 @@ export default {
         this.$modal.msgError('该内容修订已在组件中')
         return
       }
-      const itemType = this.selectorType === 'BANNER_CAROUSEL' ? 'BANNER'
-        : this.selectorType === 'TOPIC_GRID' ? 'TOPIC' : 'ARTICLE'
+      const itemType = this.selectorType === 'CARD_GRID' ? 'CARD' : 'ARTICLE'
       component.items.push({
         itemType: itemType,
-        refId: row.bannerId || row.topicId || row.articleId,
+        refId: row.cardId || row.articleId,
         refRevisionId: revisionId,
         sortNo: (component.items.length + 1) * 10,
         display: {
@@ -1084,7 +1005,6 @@ export default {
           name: row.name,
           summary: row.summary,
           cover: row.cover,
-          image: row.image,
           authorName: row.authorName,
           displayAt: row.displayAt
         }
@@ -1187,183 +1107,112 @@ export default {
           await this.loadChannels()
         })
     },
-    // ---------------- Banner ----------------
-    async loadBanners() {
-      this.loading.banner = true
+    // ---------------- 卡片 ----------------
+    async loadCards() {
+      this.loading.card = true
       try {
-        const res = await listExploreBanners({
-          status: this.query.banner.status,
-          keyword: this.query.banner.keyword,
+        const res = await listExploreCards({
+          status: this.query.card.status,
+          keyword: this.query.card.keyword,
           pageNum: 1,
           pageSize: 100
         })
-        this.bannerRows = res.data.items || []
+        this.cardRows = res.data.items || []
       } finally {
-        this.loading.banner = false
+        this.loading.card = false
       }
     },
-    emptyBanner() {
-      return { bannerId: null, title: '', image: null, target: null, defaultSortNo: 0, lockVersion: null }
-    },
-    openBanner(row) {
-      this.loadTargetOptions()
-      if (!row) {
-        this.bannerForm = this.emptyBanner()
-      } else {
-        this.bannerForm = {
-          bannerId: row.bannerId,
-          title: row.title,
-          image: row.image,
-          target: this.toTargetPayload(row.target),
-          defaultSortNo: row.defaultSortNo || 0,
-          lockVersion: row.lockVersion
-        }
-      }
-      this.dialogs.banner = true
-    },
-    async submitBanner() {
-      if (!this.bannerForm.image) {
-        this.$modal.msgError('请上传 Banner 主图')
-        return
-      }
-      if (!this.bannerForm.target || !this.bannerForm.target.type) {
-        this.$modal.msgError('请选择 Banner 跳转目标')
-        return
-      }
-      this.saving = true
-      try {
-        const payload = {
-          title: this.bannerForm.title,
-          image: this.bannerForm.image,
-          target: this.bannerForm.target,
-          defaultSortNo: this.bannerForm.defaultSortNo,
-          lockVersion: this.bannerForm.lockVersion
-        }
-        if (this.bannerForm.bannerId) {
-          await updateExploreBanner(this.bannerForm.bannerId, payload)
-        } else {
-          await createExploreBanner(payload)
-        }
-        this.$modal.msgSuccess('Banner 草稿已保存')
-        this.dialogs.banner = false
-        await this.loadBanners()
-        await this.loadPage()
-      } finally {
-        this.saving = false
-      }
-    },
-    handlePublishBanner(row) {
-      this.$modal.confirm('确认发布该 Banner 修订？').then(async() => {
-        await publishExploreBanner(row.bannerId, row.revisionId)
-        this.$modal.msgSuccess('Banner 已发布')
-        await this.loadBanners()
-      }).catch(() => {})
-    },
-    handleOfflineBanner(row) {
-      this.$modal.confirm('确认立即下线该 Banner？手机端将实时不再展示。').then(async() => {
-        await offlineExploreBanner(row.bannerId)
-        this.$modal.msgSuccess('Banner 已下线')
-        await this.loadBanners()
-      }).catch(() => {})
-    },
-    // ---------------- 专题 ----------------
-    async loadTopics() {
-      this.loading.topic = true
-      try {
-        const res = await listExploreTopics({
-          status: this.query.topic.status,
-          keyword: this.query.topic.keyword,
-          pageNum: 1,
-          pageSize: 100
-        })
-        this.topicRows = res.data.items || []
-      } finally {
-        this.loading.topic = false
-      }
-    },
-    emptyTopic() {
+    emptyCard() {
       return {
-        topicId: null,
+        cardId: null,
         name: '',
         summary: '',
         images: [],
-        target: { type: TOPIC_DETAIL },
+        target: { type: CARD_DETAIL },
         items: [],
         lockVersion: null
       }
     },
-    async openTopic(row) {
+    async openCard(row) {
       await this.loadTargetOptions()
       if (!row) {
-        this.topicForm = this.emptyTopic()
+        this.cardForm = this.emptyCard()
       } else {
-        const res = await getExploreTopic(row.topicId)
+        const res = await getExploreCard(row.cardId)
         const detail = res.data || {}
-        this.topicForm = {
-          topicId: detail.topicId,
+        this.cardForm = {
+          cardId: detail.cardId,
           name: detail.name,
           summary: detail.summary,
-          images: normalizeTopicImages(detail),
-          target: normalizeTopicTarget(detail.target),
+          images: normalizeCardImages(detail),
+          target: normalizeCardTarget(detail.target),
           items: (detail.items || []).map(item => ({
             articleRevisionId: item.articleRevisionId,
-            title: item.title || (item.display && item.display.title)
+            title: item.title || item.display && item.display.title
           })),
           lockVersion: detail.lockVersion
         }
       }
-      this.topicArticlePick = ''
-      this.dialogs.topic = true
+      this.cardArticlePick = ''
+      this.dialogs.card = true
     },
-    addTopicArticle(value) {
+    addCardArticle(value) {
       if (!value) return
-      const article = this.articleOptions.find(item => item.articleId + '::' + item.revisionId === value)
-      if (!article) return
-      if (this.topicForm.items.some(item => item.articleRevisionId === article.revisionId)) {
-        this.$modal.msgError('该文章修订已选择')
+      const [articleId, revisionId] = value.split('::')
+      if (this.cardForm.items.some(item => item.articleRevisionId === revisionId)) {
+        this.$modal.msgError('该文章修订已在列表中')
         return
       }
-      this.topicForm.items.push({ articleRevisionId: article.revisionId, title: article.title })
-      this.topicArticlePick = ''
+      const article = this.articleOptions.find(option => option.articleId === articleId)
+      this.cardForm.items.push({ articleRevisionId: revisionId, title: article && article.title })
+      this.cardArticlePick = ''
     },
-    moveTopicArticle(index, offset) {
+    moveCardArticle(index, offset) {
       const target = index + offset
-      if (target < 0 || target >= this.topicForm.items.length) return
-      const [current] = this.topicForm.items.splice(index, 1)
-      this.topicForm.items.splice(target, 0, current)
+      if (target < 0 || target >= this.cardForm.items.length) return
+      const [current] = this.cardForm.items.splice(index, 1)
+      this.cardForm.items.splice(target, 0, current)
     },
-    removeTopicArticle(index) {
-      this.topicForm.items.splice(index, 1)
+    removeCardArticle(index) {
+      this.cardForm.items.splice(index, 1)
     },
-    async submitTopic() {
+    async submitCard() {
+      if (!this.cardForm.name) {
+        this.$modal.msgError('请填写卡片名称')
+        return
+      }
+      if (this.cardForm.images.length > 9) {
+        this.$modal.msgError('卡片图集最多 9 张')
+        return
+      }
       this.saving = true
       try {
-        const payload = buildTopicSavePayload(this.topicForm, this.topicForm.items, this.topicForm.target)
-        if (this.topicForm.topicId) {
-          await updateExploreTopic(this.topicForm.topicId, payload)
+        const payload = buildCardSavePayload(this.cardForm, this.cardForm.items, this.cardForm.target)
+        if (this.cardForm.cardId) {
+          await updateExploreCard(this.cardForm.cardId, payload)
         } else {
-          await createExploreTopic(payload)
+          await createExploreCard(payload)
         }
-        this.$modal.msgSuccess('专题草稿已保存')
-        this.dialogs.topic = false
-        await this.loadTopics()
+        this.$modal.msgSuccess('卡片草稿已保存')
+        this.dialogs.card = false
+        await this.loadCards()
         await this.loadPage()
       } finally {
         this.saving = false
       }
     },
-    handlePublishTopic(row) {
-      this.$modal.confirm('确认发布该专题修订？').then(async() => {
-        await publishExploreTopic(row.topicId, row.revisionId)
-        this.$modal.msgSuccess('专题已发布')
-        await this.loadTopics()
+    handlePublishCard(row) {
+      this.$modal.confirm('确认发布该卡片修订？').then(async() => {
+        await publishExploreCard(row.cardId, row.revisionId)
+        this.$modal.msgSuccess('卡片已发布')
+        await this.loadCards()
       }).catch(() => {})
     },
-    handleOfflineTopic(row) {
-      this.$modal.confirm('确认立即下线该专题？手机端将实时不再展示。').then(async() => {
-        await offlineExploreTopic(row.topicId)
-        this.$modal.msgSuccess('专题已下线')
-        await this.loadTopics()
+    handleOfflineCard(row) {
+      this.$modal.confirm('确认立即下线该卡片？手机端将实时不再展示。').then(async() => {
+        await offlineExploreCard(row.cardId)
+        this.$modal.msgSuccess('卡片已下线')
+        await this.loadCards()
       }).catch(() => {})
     },
     // ---------------- 文章 ----------------
@@ -1495,12 +1344,12 @@ export default {
     },
     // ---------------- 工具 ----------------
     async loadTargetOptions() {
-      const [articlesRes, topicsRes] = await Promise.all([
+      const [articlesRes, cardsRes] = await Promise.all([
         listExploreArticles({ status: 'PUBLISHED', pageNum: 1, pageSize: 100 }),
-        listExploreTopics({ status: 'PUBLISHED', pageNum: 1, pageSize: 100 })
+        listExploreCards({ status: 'PUBLISHED', pageNum: 1, pageSize: 100 })
       ])
       this.articleOptions = (articlesRes.data.items || []).filter(row => row.revisionStatus === 'PUBLISHED')
-      this.topicOptions = (topicsRes.data.items || []).filter(row => row.revisionStatus === 'PUBLISHED')
+      this.cardOptions = (cardsRes.data.items || []).filter(row => row.revisionStatus === 'PUBLISHED')
     },
     toTargetPayload(target) {
       if (!target || !target.type) return null
@@ -1508,8 +1357,8 @@ export default {
       if (target.type === 'ARTICLE') {
         payload.articleId = target.articleId
         payload.revisionId = target.revisionId
-      } else if (target.type === 'TOPIC') {
-        payload.topicId = target.topicId
+      } else if (target.type === 'CARD') {
+        payload.cardId = target.cardId
         payload.revisionId = target.revisionId
       } else if (target.type === 'H5') {
         payload.url = target.url
@@ -1519,7 +1368,7 @@ export default {
       }
       return payload
     },
-    topicGridStyle(component) {
+    cardGridStyle(component) {
       if ((component.style || 'ADAPTIVE_GRID') !== 'ADAPTIVE_GRID') {
         return {}
       }
@@ -1533,23 +1382,23 @@ export default {
       return item && item.cover ? [item.cover] : []
     },
     componentTypeLabel(type) {
-      const labels = { BANNER_CAROUSEL: 'Banner 轮播', TOPIC_GRID: '专题网格', ARTICLE_FEED: '文章信息流' }
+      const labels = { CARD_GRID: '卡片组件', ARTICLE_FEED: '文章信息流' }
       return labels[type] || type
     },
     targetLabel(target) {
       if (!target || !target.type) return '-'
       if (target.type === 'ARTICLE') return '文章：' + (target.articleId || '')
-      if (target.type === 'TOPIC') return '专题：' + (target.topicId || '')
+      if (target.type === 'CARD') return '卡片：' + (target.cardId || '')
       if (target.type === 'H5') return 'H5：' + (target.url || '')
       if (target.type === 'NATIVE') return '原生：' + (target.routeCode || '')
       return target.type
     },
     /**
-     * 专题跳转目标标签：空目标与 TOPIC 均为专题详情模式
+     * 卡片跳转目标标签：空目标为本卡片详情模式
      */
-    topicTargetLabel(target) {
-      if (!target || !target.type || target.type === TOPIC_DETAIL) {
-        return '专题详情'
+    cardTargetLabel(target) {
+      if (!target || !target.type || target.type === CARD_DETAIL) {
+        return '卡片详情'
       }
       return this.targetLabel(target)
     },
@@ -1674,24 +1523,24 @@ export default {
 .phone-component {
   margin-bottom: 14px;
 }
-.banner-image {
+.carousel-image {
   width: 100%;
   height: 150px;
   object-fit: cover;
   border-radius: 8px;
 }
-.topic-grid {
+.card-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
 }
-.topic-cell img {
+.card-cell img {
   width: 100%;
   aspect-ratio: 1 / 1;
   object-fit: cover;
   border-radius: 8px;
 }
-.topic-name {
+.card-name {
   font-size: 12px;
   text-align: center;
   margin-top: 4px;
@@ -1759,25 +1608,25 @@ export default {
   font-weight: 600;
   margin: 4px 0 8px;
 }
-.topic-grid.topic-style-HORIZONTAL_SCROLL {
+.card-grid.card-style-HORIZONTAL_SCROLL {
   display: flex;
   gap: 8px;
   overflow-x: auto;
   grid-template-columns: none;
   padding-bottom: 4px;
 }
-.topic-style-HORIZONTAL_SCROLL .topic-cell {
+.card-style-HORIZONTAL_SCROLL .card-cell {
   flex: 0 0 92px;
 }
-.topic-style-HORIZONTAL_SCROLL .topic-cell img {
+.card-style-HORIZONTAL_SCROLL .card-cell img {
   aspect-ratio: 3 / 4;
 }
-.topic-grid.topic-style-IMAGE_TEXT_LIST {
+.card-grid.card-style-IMAGE_TEXT_LIST {
   display: flex;
   flex-direction: column;
   grid-template-columns: none;
 }
-.topic-style-IMAGE_TEXT_LIST .topic-cell {
+.card-style-IMAGE_TEXT_LIST .card-cell {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1786,13 +1635,13 @@ export default {
   border-radius: 8px;
   padding: 6px;
 }
-.topic-style-IMAGE_TEXT_LIST .topic-cell img {
+.card-style-IMAGE_TEXT_LIST .card-cell img {
   width: 80px;
   height: 60px;
   aspect-ratio: auto;
   flex: 0 0 auto;
 }
-.topic-summary {
+.card-summary {
   font-size: 11px;
   color: #b1b3b8;
   overflow: hidden;
