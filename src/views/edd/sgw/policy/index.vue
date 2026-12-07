@@ -109,7 +109,7 @@
       <el-table-column label="修改时间" width="170" align="center">
         <template slot-scope="scope">{{ parseTime(scope.row.modifyTime) }}</template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="200" fixed="right" class-name="small-padding fixed-width">
         <template slot-scope="scope">
           <el-button
             v-hasPermi="['edd:sgw:policy:edit']"
