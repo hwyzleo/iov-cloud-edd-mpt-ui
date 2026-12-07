@@ -216,3 +216,57 @@ export function getCommDashboard(query) {
     params: query
   })
 }
+
+// ---------------- 群组管理（MKT-COMM-DSN-CR-002） ----------------
+export function listCommGroups(query) {
+  return request({
+    url: BASE + '/group/list',
+    method: 'get',
+    params: query
+  })
+}
+
+export function createCommGroup(data) {
+  return request({
+    url: BASE + '/group',
+    method: 'post',
+    data: data
+  })
+}
+
+export function updateCommGroup(groupId, data) {
+  return request({
+    url: BASE + '/group/' + groupId,
+    method: 'put',
+    data: data
+  })
+}
+
+export function banCommGroup(groupId) {
+  return request({
+    url: BASE + '/group/' + groupId + '/ban',
+    method: 'post'
+  })
+}
+
+export function unbanCommGroup(groupId) {
+  return request({
+    url: BASE + '/group/' + groupId + '/unban',
+    method: 'post'
+  })
+}
+
+export function disbandCommGroup(groupId) {
+  return request({
+    url: BASE + '/group/' + groupId + '/disband',
+    method: 'post'
+  })
+}
+
+export function listCommGroupPosts(groupId, query) {
+  return request({
+    url: BASE + '/group/' + groupId + '/posts',
+    method: 'get',
+    params: query
+  })
+}

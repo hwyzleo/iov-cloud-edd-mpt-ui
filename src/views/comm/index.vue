@@ -360,6 +360,71 @@
         <el-pagination class="pager" background layout="total, sizes, prev, pager, next" :total="wordTotal" :page-size="wordQuery.size" :current-page="wordQuery.page + 1" :page-sizes="[10, 20, 50]" @current-change="handleWordPage" @size-change="handleWordSize" />
       </el-tab-pane>
 
+      <!-- ================= 群组管理 ================= -->
+      <el-tab-pane label="群组管理" name="group">
+        <el-form :inline="true" size="small">
+          <el-form-item label="类型">
+            <el-select v-model="groupQuery.type" clearable placeholder="全部" style="width: 140px" @change="handleGroupSearch">
+              <el-option label="车友群" value="CAR_FRIEND" />
+              <el-option label="兴趣圈" value="INTEREST" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="状态">
+            <el-select v-model="groupQuery.status" clearable placeholder="全部" style="width: 140px" @change="handleGroupSearch">
+              <el-option label="正常" value="NORMAL" />
+              <el-option label="已封禁" value="BANNED" />
+              <el-option label="已解散" value="DISBANDED" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="关键词">
+            <el-input v-model="groupQuery.keyword" placeholder="名称/简介" clearable style="width: 180px" @keyup.enter.native="handleGroupSearch" />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" size="mini" icon="el-icon-search" @click="handleGroupSearch">搜索</el-button>
+            <el-button v-hasPermi="['mkt:comm:group']" type="primary" size="mini" icon="el-icon-plus" @click="openGroup()">创建群组</el-button>
+          </el-form-item>
+          <el-form-item>
+            <el-tag type="info">车友群绑定车系（EDD-MDM 只读引用）；封群后禁止新成员与新增内容，存量可查看</el-tag>
+          </el-form-item>
+        </el-form>
+        <el-table v-loading="loading" :data="groups" border size="small">
+          <el-table-column prop="name" label="群组名称" min-width="180" show-overflow-tooltip />
+          <el-table-column label="类型" width="100">
+            <template slot-scope="scope">
+              <el-tag size="mini" :type="scope.row.groupType === 'CAR_FRIEND' ? 'warning' : 'success'">{{ groupTypeLabel(scope.row.groupType) }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="加入方式" width="110">
+            <template slot-scope="scope">{{ groupJoinModeLabel(scope.row.joinMode) }}</template>
+          </el-table-column>
+          <el-table-column label="绑定车系" width="150" show-overflow-tooltip>
+            <template slot-scope="scope">{{ scope.row.vehicleSeriesName || scope.row.vehicleSeriesId || '-' }}</template>
+          </el-table-column>
+          <el-table-column label="成员" width="110">
+            <template slot-scope="scope">{{ scope.row.memberCount }} / {{ scope.row.memberLimit }}</template>
+          </el-table-column>
+          <el-table-column label="状态" width="110">
+            <template slot-scope="scope">
+              <el-tag :type="groupStatusTag(scope.row.status)" size="mini">{{ groupStatusLabel(scope.row.status) }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="ownerId" label="群主" width="120" show-overflow-tooltip />
+          <el-table-column label="创建时间" width="170">
+            <template slot-scope="scope">{{ formatTime(scope.row.createdAt) }}</template>
+          </el-table-column>
+          <el-table-column label="操作" width="260" fixed="right">
+            <template slot-scope="scope">
+              <el-button v-hasPermi="['mkt:comm:group']" type="text" size="mini" @click="openGroup(scope.row)">编辑</el-button>
+              <el-button v-hasPermi="['mkt:comm:query']" type="text" size="mini" @click="openGroupPosts(scope.row)">内容</el-button>
+              <el-button v-if="scope.row.status === 'NORMAL'" v-hasPermi="['mkt:comm:group']" type="text" size="mini" class="danger-text" @click="handleGroupBan(scope.row)">封群</el-button>
+              <el-button v-if="scope.row.status === 'BANNED'" v-hasPermi="['mkt:comm:group']" type="text" size="mini" @click="handleGroupUnban(scope.row)">解封</el-button>
+              <el-button v-if="scope.row.status !== 'DISBANDED'" v-hasPermi="['mkt:comm:group']" type="text" size="mini" class="danger-text" @click="handleGroupDisband(scope.row)">强制解散</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <el-pagination class="pager" background layout="total, sizes, prev, pager, next" :total="groupTotal" :page-size="groupQuery.size" :current-page="groupQuery.page + 1" :page-sizes="[10, 20, 50]" @current-change="handleGroupPage" @size-change="handleGroupSize" />
+      </el-tab-pane>
+
       <!-- ================= 数据看板 ================= -->
       <el-tab-pane label="数据看板" name="dashboard">
         <el-form :inline="true" size="small">
@@ -550,6 +615,87 @@
         <el-button size="small" type="primary" :loading="submitting" @click="submitWord">确定</el-button>
       </span>
     </el-dialog>
+    <!-- 群组创建/编辑 -->
+    <el-dialog :title="groupDialog.groupId ? '编辑群组' : '创建群组'" :visible.sync="groupDialog.visible" width="560px">
+      <el-form label-width="100px" size="small">
+        <el-form-item label="群组名称">
+          <el-input v-model="groupDialog.name" maxlength="64" show-word-limit />
+        </el-form-item>
+        <el-form-item label="群组类型">
+          <el-radio-group v-model="groupDialog.groupType" :disabled="!!groupDialog.groupId">
+            <el-radio label="CAR_FRIEND">车友群</el-radio>
+            <el-radio label="INTEREST">兴趣圈</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item v-if="groupDialog.groupType === 'CAR_FRIEND'" label="绑定车系">
+          <el-input v-model="groupDialog.vehicleSeriesId" maxlength="64" placeholder="EDD-MDM 车系 code" />
+        </el-form-item>
+        <el-form-item label="简介">
+          <el-input v-model="groupDialog.description" type="textarea" :rows="2" maxlength="255" show-word-limit />
+        </el-form-item>
+        <el-form-item label="封面地址">
+          <el-input v-model="groupDialog.avatar" maxlength="512" placeholder="EDD-OSS accessUrl" />
+        </el-form-item>
+        <el-form-item label="加入方式">
+          <el-select v-model="groupDialog.joinMode" style="width: 100%">
+            <el-option label="自由加入" value="FREE" />
+            <el-option label="需审核" value="REVIEW" />
+            <el-option label="邀请制（本期仅落状态）" value="INVITE" />
+            <el-option label="私密（本期仅落状态）" value="PRIVATE" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="成员上限">
+          <el-input-number v-model="groupDialog.memberLimit" :min="1" :max="5000" />
+          <div class="form-hint">缺省 500；不得小于当前成员数</div>
+        </el-form-item>
+        <el-form-item v-if="!groupDialog.groupId" label="群主用户">
+          <el-input v-model="groupDialog.ownerId" maxlength="64" placeholder="留空则默认建群运营本人" />
+        </el-form-item>
+      </el-form>
+      <span slot="footer">
+        <el-button size="small" @click="groupDialog.visible = false">取消</el-button>
+        <el-button size="small" type="primary" :loading="submitting" @click="submitGroup">确定</el-button>
+      </span>
+    </el-dialog>
+
+    <!-- 群组内容管理 -->
+    <el-dialog title="群组内容管理" :visible.sync="groupPostsDialog.visible" width="900px">
+      <el-form :inline="true" size="small">
+        <el-form-item label="帖子状态">
+          <el-select v-model="groupPostsDialog.status" clearable placeholder="全部" style="width: 150px" @change="loadGroupPosts">
+            <el-option label="待审核" value="PENDING_REVIEW" />
+            <el-option label="已发布" value="PUBLISHED" />
+            <el-option label="审核拒绝" value="REJECTED" />
+            <el-option label="已下架" value="OFFLINE" />
+            <el-option label="已删除" value="DELETED" />
+          </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-tag type="info">仅展示该群组帖子；处置复用内容管理（下架/恢复）</el-tag>
+        </el-form-item>
+      </el-form>
+      <el-table v-loading="loading" :data="groupPostsDialog.items" border size="small">
+        <el-table-column prop="postId" label="帖子标识" width="180" show-overflow-tooltip />
+        <el-table-column prop="userId" label="作者" width="110" show-overflow-tooltip />
+        <el-table-column prop="content" label="正文" min-width="220" show-overflow-tooltip />
+        <el-table-column label="状态" width="110">
+          <template slot-scope="scope">
+            <el-tag :type="postStatusTag(scope.row.status)" size="mini">{{ postStatusLabel(scope.row.status) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="创建时间" width="170">
+          <template slot-scope="scope">{{ formatTime(scope.row.createdAt) }}</template>
+        </el-table-column>
+        <el-table-column label="操作" width="140" fixed="right">
+          <template slot-scope="scope">
+            <el-button v-if="scope.row.status === 'PUBLISHED'" v-hasPermi="['mkt:comm:manage']" type="text" size="mini" @click="handleGroupPostOffline(scope.row)">下架</el-button>
+            <el-button v-if="scope.row.status === 'OFFLINE'" v-hasPermi="['mkt:comm:manage']" type="text" size="mini" @click="handleGroupPostRestore(scope.row)">恢复</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <el-pagination class="pager" background layout="total, prev, pager, next" :total="groupPostsDialog.total" :page-size="groupPostsDialog.size" :current-page="groupPostsDialog.page + 1" @current-change="handleGroupPostsPage" />
+    </el-dialog>
+
   </div>
 </template>
 
@@ -563,6 +709,8 @@ import {
   listCommBans, banCommUser, unbanCommUser,
   listCommTopics, createCommTopic, updateCommTopic, topCommTopic, banCommTopic,
   listCommSensitiveWords, createCommSensitiveWord, updateCommSensitiveWord, deleteCommSensitiveWord,
+  listCommGroups, createCommGroup, updateCommGroup, banCommGroup, unbanCommGroup,
+  disbandCommGroup, listCommGroupPosts,
   getCommDashboard
 } from '@/api/comm'
 
@@ -596,6 +744,9 @@ export default {
       wordQuery: { keyword: '', level: '', status: '', page: 0, size: 10 },
       words: [],
       wordTotal: 0,
+      groupQuery: { type: '', status: '', keyword: '', page: 0, size: 10 },
+      groups: [],
+      groupTotal: 0,
       dashboardQuery: { granularity: 'DAY', days: 30 },
       dashboard: {
         periodStart: null, periodEnd: null, postCount: 0, activeUserCount: 0,
@@ -607,7 +758,12 @@ export default {
       reportDialog: { visible: false, reportId: '', handleResult: 'OFFLINE', handleRemark: '' },
       banDialog: { visible: false, userId: '', originUserId: '', banType: 'MUTE', reason: '', endTime: null },
       topicDialog: { visible: false, topicId: '', name: '', description: '', icon: '', top: false, status: 'NORMAL' },
-      wordDialog: { visible: false, originWord: '', word: '', category: 'DEFAULT', level: 'MANUAL', status: 'ENABLED' }
+      wordDialog: { visible: false, originWord: '', word: '', category: 'DEFAULT', level: 'MANUAL', status: 'ENABLED' },
+      groupDialog: {
+        visible: false, groupId: '', name: '', groupType: 'CAR_FRIEND', vehicleSeriesId: '',
+        description: '', avatar: '', joinMode: 'FREE', memberLimit: 500, ownerId: ''
+      },
+      groupPostsDialog: { visible: false, groupId: '', status: '', items: [], total: 0, page: 0, size: 10 }
     }
   },
   created() {
@@ -622,6 +778,7 @@ export default {
       if (tab.name === 'user') this.loadBans()
       if (tab.name === 'topic') this.loadTopics()
       if (tab.name === 'sensitive') this.loadWords()
+      if (tab.name === 'group') this.loadGroups()
       if (tab.name === 'dashboard') this.loadDashboard()
     },
     // ---------------- 帖子 ----------------
@@ -1069,6 +1226,140 @@ export default {
         this.loadWords()
       })
     },
+    // ---------------- 群组管理 ----------------
+    async loadGroups() {
+      this.loading = true
+      try {
+        const params = Object.assign({}, this.groupQuery)
+        if (!params.type) delete params.type
+        if (!params.status) delete params.status
+        if (!params.keyword) delete params.keyword
+        const response = await listCommGroups(params)
+        const data = response.data || {}
+        this.groups = data.items || []
+        this.groupTotal = data.total || 0
+      } finally {
+        this.loading = false
+      }
+    },
+    handleGroupSearch() {
+      this.groupQuery.page = 0
+      this.loadGroups()
+    },
+    handleGroupPage(page) {
+      this.groupQuery.page = page - 1
+      this.loadGroups()
+    },
+    handleGroupSize(size) {
+      this.groupQuery.size = size
+      this.groupQuery.page = 0
+      this.loadGroups()
+    },
+    openGroup(row) {
+      this.groupDialog = row
+        ? {
+          visible: true, groupId: row.groupId, name: row.name, groupType: row.groupType,
+          vehicleSeriesId: row.vehicleSeriesId, description: row.description, avatar: row.avatar,
+          joinMode: row.joinMode, memberLimit: row.memberLimit, ownerId: row.ownerId
+        }
+        : {
+          visible: true, groupId: '', name: '', groupType: 'CAR_FRIEND', vehicleSeriesId: '',
+          description: '', avatar: '', joinMode: 'FREE', memberLimit: 500, ownerId: ''
+        }
+    },
+    async submitGroup() {
+      if (!this.groupDialog.name) {
+        this.$modal.msgError('请填写群组名称')
+        return
+      }
+      if (this.groupDialog.groupType === 'CAR_FRIEND' && !this.groupDialog.vehicleSeriesId) {
+        this.$modal.msgError('车友群必须绑定车系')
+        return
+      }
+      this.submitting = true
+      try {
+        const payload = {
+          name: this.groupDialog.name,
+          groupType: this.groupDialog.groupType,
+          vehicleSeriesId: this.groupDialog.groupType === 'CAR_FRIEND'
+            ? this.groupDialog.vehicleSeriesId : null,
+          description: this.groupDialog.description,
+          avatar: this.groupDialog.avatar,
+          joinMode: this.groupDialog.joinMode,
+          memberLimit: this.groupDialog.memberLimit
+        }
+        if (this.groupDialog.groupId) {
+          await updateCommGroup(this.groupDialog.groupId, payload)
+        } else {
+          payload.ownerId = this.groupDialog.ownerId || null
+          await createCommGroup(payload)
+        }
+        this.groupDialog.visible = false
+        this.$modal.msgSuccess('保存成功')
+        this.loadGroups()
+      } finally {
+        this.submitting = false
+      }
+    },
+    handleGroupBan(row) {
+      this.$modal.confirm('确认封禁群组「' + row.name + '」？封禁后禁止新成员加入与群内新增内容。').then(async() => {
+        await banCommGroup(row.groupId)
+        this.$modal.msgSuccess('操作成功')
+        this.loadGroups()
+      })
+    },
+    handleGroupUnban(row) {
+      this.$modal.confirm('确认解封群组「' + row.name + '」？').then(async() => {
+        await unbanCommGroup(row.groupId)
+        this.$modal.msgSuccess('操作成功')
+        this.loadGroups()
+      })
+    },
+    handleGroupDisband(row) {
+      this.$modal.confirm('确认强制解散群组「' + row.name + '」？将解除全部成员关系且不可恢复。').then(async() => {
+        await disbandCommGroup(row.groupId)
+        this.$modal.msgSuccess('操作成功')
+        this.loadGroups()
+      })
+    },
+    openGroupPosts(row) {
+      this.groupPostsDialog = {
+        visible: true, groupId: row.groupId, status: '', items: [], total: 0, page: 0, size: 10
+      }
+      this.loadGroupPosts()
+    },
+    async loadGroupPosts() {
+      if (!this.groupPostsDialog.groupId) return
+      this.loading = true
+      try {
+        const params = { page: this.groupPostsDialog.page, size: this.groupPostsDialog.size }
+        if (this.groupPostsDialog.status) params.status = this.groupPostsDialog.status
+        const response = await listCommGroupPosts(this.groupPostsDialog.groupId, params)
+        const data = response.data || {}
+        this.groupPostsDialog.items = data.items || []
+        this.groupPostsDialog.total = data.total || 0
+      } finally {
+        this.loading = false
+      }
+    },
+    handleGroupPostsPage(page) {
+      this.groupPostsDialog.page = page - 1
+      this.loadGroupPosts()
+    },
+    handleGroupPostOffline(row) {
+      this.$modal.confirm('确认下架帖子「' + row.postId + '」？').then(async() => {
+        await offlineCommPost(row.postId)
+        this.$modal.msgSuccess('操作成功')
+        this.loadGroupPosts()
+      })
+    },
+    handleGroupPostRestore(row) {
+      this.$modal.confirm('确认恢复帖子「' + row.postId + '」？').then(async() => {
+        await restoreCommPost(row.postId)
+        this.$modal.msgSuccess('操作成功')
+        this.loadGroupPosts()
+      })
+    },
     // ---------------- 看板 ----------------
     async loadDashboard() {
       this.loading = true
@@ -1113,6 +1404,22 @@ export default {
     },
     commentStatusTag(status) {
       const tags = { PENDING: 'warning', VISIBLE: 'success', HIDDEN: 'info', DELETED: 'danger' }
+      return tags[status] || 'info'
+    },
+    groupTypeLabel(type) {
+      const labels = { CAR_FRIEND: '车友群', INTEREST: '兴趣圈' }
+      return labels[type] || type
+    },
+    groupJoinModeLabel(mode) {
+      const labels = { FREE: '自由加入', REVIEW: '需审核', INVITE: '邀请制', PRIVATE: '私密' }
+      return labels[mode] || mode
+    },
+    groupStatusLabel(status) {
+      const labels = { NORMAL: '正常', BANNED: '已封禁', DISBANDED: '已解散' }
+      return labels[status] || status
+    },
+    groupStatusTag(status) {
+      const tags = { NORMAL: 'success', BANNED: 'danger', DISBANDED: 'info' }
       return tags[status] || 'info'
     }
   }
