@@ -29,6 +29,13 @@ export const ACCESS_MODES = [
   { value: 'ANONYMOUS', label: '匿名访问' }
 ]
 
+// 凭据要求（EDD-SGW-DSN-CR-005）：与「是否受保护」正交，仅已认证路由可要求签名
+export const CREDENTIAL_REQUIREMENTS = [
+  { value: 'TOKEN', label: '仅令牌' },
+  { value: 'SIGNATURE', label: '仅签名' },
+  { value: 'TOKEN_AND_SIGNATURE', label: '令牌 + 签名' }
+]
+
 export const RATE_DIMENSIONS = [
   { value: 'ROUTE', label: '按路由' },
   { value: 'CLIENT_TYPE', label: '按客户端类型' },
@@ -100,6 +107,26 @@ export const POLICY_TYPE_LABELS = {
 export function labelOf(options, value) {
   const item = options.find(option => option.value === value)
   return item ? item.label : value
+}
+
+export function credentialRequirementLabel(value) {
+  return labelOf(CREDENTIAL_REQUIREMENTS, value || 'TOKEN')
+}
+
+/**
+ * 归一化凭据要求：未知取值与「非已认证」访问模式一律回落 TOKEN。
+ * 后端仍会 fail-closed 拒绝未知取值，此处只保证 UI 不提交非法组合。
+ */
+export function normalizeCredentialRequirement(accessMode, requirement) {
+  if (accessMode !== 'AUTHENTICATED') {
+    return 'TOKEN'
+  }
+  return CREDENTIAL_REQUIREMENTS.some(item => item.value === requirement) ? requirement : 'TOKEN'
+}
+
+/** 仅签名策略不建立用户身份，无法校验客户端类型/scope/权限点 */
+export function isSignatureOnly(accessMode, requirement) {
+  return accessMode === 'AUTHENTICATED' && requirement === 'SIGNATURE'
 }
 
 export function statusTagType(status) {

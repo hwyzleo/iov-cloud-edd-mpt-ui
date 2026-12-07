@@ -44,6 +44,9 @@
         <el-table-column label="访问模式" width="120" align="center">
           <template slot-scope="scope">{{ accessModeLabel(scope.row.accessMode) }}</template>
         </el-table-column>
+        <el-table-column label="凭据要求" width="140" align="center">
+          <template slot-scope="scope">{{ credentialRequirementLabel(scope.row.credentialRequirement) }}</template>
+        </el-table-column>
         <el-table-column label="客户端类型" min-width="140">
           <template slot-scope="scope">{{ (scope.row.allowedClientTypes || []).join(', ') }}</template>
         </el-table-column>
@@ -114,7 +117,7 @@
 </template>
 
 <script>
-import { ACCESS_MODES, STABLE_KEYS, labelOf } from '@/views/edd/sgw/sgw-options'
+import { ACCESS_MODES, CREDENTIAL_REQUIREMENTS, STABLE_KEYS, labelOf } from '@/views/edd/sgw/sgw-options'
 
 export default {
   name: 'SgwVersionSnapshot',
@@ -155,6 +158,9 @@ export default {
     },
     accessModeLabel(mode) {
       return labelOf(ACCESS_MODES, mode)
+    },
+    credentialRequirementLabel(value) {
+      return labelOf(CREDENTIAL_REQUIREMENTS, value || 'TOKEN')
     },
     stableKeyLabel(key) {
       return labelOf(STABLE_KEYS, key)

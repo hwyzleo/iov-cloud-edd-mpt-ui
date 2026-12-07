@@ -34,8 +34,37 @@
             <el-radio v-for="item in accessModes" :key="item.value" :label="item.value">{{ item.label }}</el-radio>
           </el-radio-group>
         </el-form-item>
+        <el-form-item label="凭据要求">
+          <el-radio-group v-model="form.credentialRequirement" :disabled="anonymous">
+            <el-radio
+              v-for="item in credentialRequirements"
+              :key="item.value"
+              :label="item.value"
+            >{{ item.label }}</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-alert
+          v-if="anonymous"
+          type="info"
+          :closable="false"
+          show-icon
+          title="匿名访问策略仅支持「仅令牌」；签名要求只适用于需要认证的访问模式"
+        />
+        <el-alert
+          v-if="signatureOnly"
+          type="warning"
+          :closable="false"
+          show-icon
+          title="仅签名策略不建立用户身份，不允许声明客户端类型、scope 或权限点"
+        />
         <el-form-item label="允许客户端类型">
-          <el-select v-model="form.allowedClientTypes" multiple clearable style="width: 100%">
+          <el-select
+            v-model="form.allowedClientTypes"
+            multiple
+            clearable
+            :disabled="signatureOnly"
+            style="width: 100%"
+          >
             <el-option v-for="item in clientTypes" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
@@ -46,7 +75,7 @@
             filterable
             allow-create
             default-first-option
-            :disabled="anonymous"
+            :disabled="anonymous || signatureOnly"
             placeholder="回车创建，如 vehicle.read"
             style="width: 100%"
           >
@@ -60,7 +89,7 @@
             filterable
             allow-create
             default-first-option
-            :disabled="anonymous"
+            :disabled="anonymous || signatureOnly"
             placeholder="回车创建，如 edd:vehicle:read"
             style="width: 100%"
           >
@@ -355,11 +384,14 @@ import { getUpstreamOptions } from '@/api/edd/sgw/upstream'
 import {
   ACCESS_MODES,
   CLIENT_TYPES,
+  CREDENTIAL_REQUIREMENTS,
   FAILURE_MODES,
   MATCH_TYPES,
   RATE_DIMENSIONS,
   STABLE_KEYS,
   TARGET_TYPES,
+  isSignatureOnly,
+  normalizeCredentialRequirement,
   safeArray,
   toNumberOrNull
 } from '@/views/edd/sgw/sgw-options'
@@ -370,6 +402,7 @@ function defaultAuthForm() {
     policyName: '',
     description: '',
     accessMode: 'AUTHENTICATED',
+    credentialRequirement: 'TOKEN',
     allowedClientTypes: [],
     requiredScopes: [],
     requiredPermissions: [],
@@ -457,6 +490,7 @@ export default {
       services: [],
       directHosts: [],
       accessModes: ACCESS_MODES,
+      credentialRequirements: CREDENTIAL_REQUIREMENTS,
       clientTypes: CLIENT_TYPES,
       matchTypes: MATCH_TYPES,
       rateDimensions: RATE_DIMENSIONS,
@@ -477,6 +511,9 @@ export default {
     anonymous() {
       return this.type === 'auth' && this.form.accessMode === 'ANONYMOUS'
     },
+    signatureOnly() {
+      return this.type === 'auth' && isSignatureOnly(this.form.accessMode, this.form.credentialRequirement)
+    },
     dialogTitle() {
       const label = { auth: '认证授权策略', traffic: '流量治理策略', canary: '灰度策略' }[this.type]
       return (this.isEdit ? '修改' : '新增') + label + '草稿'
@@ -490,6 +527,11 @@ export default {
     visible(value) {
       if (value) {
         this.open()
+      }
+    },
+    'form.accessMode'(value) {
+      if (value !== 'AUTHENTICATED') {
+        this.form.credentialRequirement = 'TOKEN'
       }
     }
   },
@@ -530,6 +572,7 @@ export default {
             policyName: data.policyName,
             description: data.description,
             accessMode: data.accessMode,
+            credentialRequirement: data.credentialRequirement || 'TOKEN',
             allowedClientTypes: safeArray(data.allowedClientTypes),
             requiredScopes: safeArray(data.requiredScopes),
             requiredPermissions: safeArray(data.requiredPermissions),
@@ -605,9 +648,13 @@ export default {
           policyName: this.form.policyName,
           description: this.form.description,
           accessMode: this.form.accessMode,
-          allowedClientTypes: safeArray(this.form.allowedClientTypes),
-          requiredScopes: this.anonymous ? [] : safeArray(this.form.requiredScopes),
-          requiredPermissions: this.anonymous ? [] : safeArray(this.form.requiredPermissions),
+          credentialRequirement: normalizeCredentialRequirement(
+            this.form.accessMode,
+            this.form.credentialRequirement
+          ),
+          allowedClientTypes: this.signatureOnly ? [] : safeArray(this.form.allowedClientTypes),
+          requiredScopes: this.anonymous || this.signatureOnly ? [] : safeArray(this.form.requiredScopes),
+          requiredPermissions: this.anonymous || this.signatureOnly ? [] : safeArray(this.form.requiredPermissions),
           enabled: this.form.enabled
         }
       } else if (this.type === 'traffic') {

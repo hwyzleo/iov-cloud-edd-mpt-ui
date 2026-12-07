@@ -65,6 +65,9 @@
       <el-table-column v-if="activeType === 'auth'" label="访问模式" width="120" align="center">
         <template slot-scope="scope">{{ accessModeText(scope.row.accessMode) }}</template>
       </el-table-column>
+      <el-table-column v-if="activeType === 'auth'" label="凭据要求" width="140" align="center">
+        <template slot-scope="scope">{{ credentialRequirementText(scope.row.credentialRequirement) }}</template>
+      </el-table-column>
       <el-table-column v-if="activeType === 'auth'" label="客户端类型" min-width="140">
         <template slot-scope="scope">{{ joinText(scope.row.allowedClientTypes) }}</template>
       </el-table-column>
@@ -166,7 +169,7 @@
 <script>
 import { copyPolicy, delPolicy, listPolicy } from '@/api/edd/sgw/policy'
 import { exportPolicies } from '@/api/edd/sgw/export'
-import { ACCESS_MODES, STABLE_KEYS, labelOf } from '@/views/edd/sgw/sgw-options'
+import { ACCESS_MODES, STABLE_KEYS, credentialRequirementLabel, labelOf } from '@/views/edd/sgw/sgw-options'
 import PolicyEditor from '@/views/edd/sgw/components/PolicyEditor'
 
 export default {
@@ -274,6 +277,9 @@ export default {
     },
     accessModeText(mode) {
       return labelOf(ACCESS_MODES, mode)
+    },
+    credentialRequirementText(value) {
+      return credentialRequirementLabel(value)
     },
     stableKeyText(key) {
       return labelOf(STABLE_KEYS, key)
