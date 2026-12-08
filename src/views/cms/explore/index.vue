@@ -74,9 +74,15 @@
             <div class="component-header">
               <span class="drag-handle">⋮⋮</span>
               <strong>{{ componentTypeLabel(component.type) }}</strong>
+              <el-tag v-if="isCommunityType(component.type)" size="mini" type="warning">社区实时</el-tag>
               <el-input-number v-model="component.sortNo" :min="0" :step="10" size="mini" controls-position="right" style="width: 100px" />
               <span class="component-actions">
-                <el-button type="text" icon="el-icon-plus" @click="openSelector(component, ci)">添加条目</el-button>
+                <el-button
+                  v-if="!isCommunityType(component.type)"
+                  type="text"
+                  icon="el-icon-plus"
+                  @click="openSelector(component, ci)"
+                >添加条目</el-button>
                 <el-button type="text" icon="el-icon-top" @click="moveComponent(ci, -1)" />
                 <el-button type="text" icon="el-icon-bottom" @click="moveComponent(ci, 1)" />
                 <el-button type="text" icon="el-icon-delete" style="color: #f56c6c" @click="removeComponent(ci)" />
@@ -96,32 +102,74 @@
                 </el-select>
                 <el-input-number v-if="component.config.style === 'CAROUSEL'" v-model="component.config.intervalSeconds" :min="3" :max="10" size="mini" controls-position="right" style="width: 120px" />
               </template>
+              <template v-else-if="component.type === 'COMMUNITY_FEED'">
+                <el-select v-model="component.config.sort" size="mini" style="width: 150px">
+                  <el-option
+                    v-for="option in communityFeedSorts"
+                    :key="option.value"
+                    :label="'排序：' + option.label"
+                    :value="option.value"
+                  />
+                </el-select>
+              </template>
+              <template v-else-if="component.type === 'COMMUNITY_GROUP'">
+                <el-select v-model="component.config.groupType" size="mini" style="width: 160px">
+                  <el-option
+                    v-for="option in communityGroupTypes"
+                    :key="option.value"
+                    :label="option.label"
+                    :value="option.value"
+                  />
+                </el-select>
+                <el-select v-model="component.config.style" size="mini" style="width: 150px">
+                  <el-option
+                    v-for="option in communityGroupStyles"
+                    :key="option.value"
+                    :label="option.label"
+                    :value="option.value"
+                  />
+                </el-select>
+                <el-select
+                  v-if="component.config.style === 'ADAPTIVE_GRID'"
+                  v-model="component.config.columns"
+                  size="mini"
+                  style="width: 90px"
+                >
+                  <el-option v-for="n in communityGroupColumns" :key="n" :label="n + ' 列'" :value="n" />
+                </el-select>
+              </template>
             </div>
 
-            <div v-if="!component.items || component.items.length === 0" class="empty-items">
+            <div v-if="isCommunityType(component.type)" class="community-hint">
+              社区内容实时读取（零条目，无需添加）；内容变化无需重新发布页面；社区不可用时该区块降级为空并标记不可用。
+              <span class="community-summary">{{ componentConfigSummary(component) }}</span>
+            </div>
+            <div v-else-if="!component.items || component.items.length === 0" class="empty-items">
               暂无条目，点击「添加条目」从已发布内容中选择
             </div>
-            <div
-              v-for="(item, ii) in component.items"
-              :key="item.itemId || (item.refRevisionId + '-' + ii + '-' + ci)"
-              class="item-row"
-              draggable="true"
-              @dragstart.stop="dragItem = { ci: ci, ii: ii }"
-              @dragover.prevent
-              @drop.stop="dropItem(ci, ii)"
-            >
-              <span class="drag-handle">⋮⋮</span>
-              <span class="item-sort">#{{ item.sortNo }}</span>
-              <span class="item-title">{{ itemTitle(item) }}</span>
-              <el-tag size="mini" type="info">{{ item.itemType }}</el-tag>
-              <span class="item-ref">{{ item.refRevisionId }}</span>
-              <span class="item-time">{{ formatTime(item.startAt) }} ~ {{ formatTime(item.endAt) }}</span>
-              <span class="item-actions">
-                <el-button type="text" icon="el-icon-top" @click="moveItem(ci, ii, -1)" />
-                <el-button type="text" icon="el-icon-bottom" @click="moveItem(ci, ii, 1)" />
-                <el-button type="text" icon="el-icon-delete" style="color: #f56c6c" @click="removeItem(ci, ii)" />
-              </span>
-            </div>
+            <template v-if="!isCommunityType(component.type)">
+              <div
+                v-for="(item, ii) in component.items"
+                :key="item.itemId || (item.refRevisionId + '-' + ii + '-' + ci)"
+                class="item-row"
+                draggable="true"
+                @dragstart.stop="dragItem = { ci: ci, ii: ii }"
+                @dragover.prevent
+                @drop.stop="dropItem(ci, ii)"
+              >
+                <span class="drag-handle">⋮⋮</span>
+                <span class="item-sort">#{{ item.sortNo }}</span>
+                <span class="item-title">{{ itemTitle(item) }}</span>
+                <el-tag size="mini" type="info">{{ item.itemType }}</el-tag>
+                <span class="item-ref">{{ item.refRevisionId }}</span>
+                <span class="item-time">{{ formatTime(item.startAt) }} ~ {{ formatTime(item.endAt) }}</span>
+                <span class="item-actions">
+                  <el-button type="text" icon="el-icon-top" @click="moveItem(ci, ii, -1)" />
+                  <el-button type="text" icon="el-icon-bottom" @click="moveItem(ci, ii, 1)" />
+                  <el-button type="text" icon="el-icon-delete" style="color: #f56c6c" @click="removeItem(ci, ii)" />
+                </span>
+              </div>
+            </template>
           </div>
         </div>
 
@@ -619,6 +667,52 @@
                 </div>
               </div>
             </template>
+            <template v-else-if="component.type === 'COMMUNITY_FEED'">
+              <div v-if="component.unavailable" class="community-unavailable">
+                社区内容暂不可用（已降级为空，不影响其余区块）
+              </div>
+              <div v-else-if="!component.items || !component.items.length" class="community-unavailable">
+                暂无社区内容
+              </div>
+              <div v-for="item in component.items" :key="item.postId" class="community-post">
+                <div class="community-post-head">
+                  <img v-if="item.authorAvatarUrl" :src="item.authorAvatarUrl" class="community-avatar">
+                  <span class="community-author">{{ item.authorName || '社区用户' }}</span>
+                  <span v-if="item.groupId" class="community-group">群内</span>
+                </div>
+                <div class="community-content">{{ item.content }}</div>
+                <div v-if="articleImages(item).length" class="community-images">
+                  <img v-for="(image, imageIndex) in articleImages(item)" :key="imageIndex" :src="image.url">
+                </div>
+                <div class="community-meta">
+                  {{ formatTime(item.createdAt) }} · 赞 {{ item.likeCount }} · 评 {{ item.commentCount }}
+                </div>
+              </div>
+              <div v-if="component.hasMore" class="community-more">上拉加载更多（游标翻页）</div>
+            </template>
+            <template v-else-if="component.type === 'COMMUNITY_GROUP'">
+              <div v-if="component.unavailable" class="community-unavailable">
+                社区内容暂不可用（已降级为空，不影响其余区块）
+              </div>
+              <div v-else-if="!component.items || !component.items.length" class="community-unavailable">
+                暂无公开群组
+              </div>
+              <div
+                v-else
+                class="group-grid"
+                :class="'group-style-' + (component.style || 'ADAPTIVE_GRID')"
+                :style="groupGridStyle(component)"
+              >
+                <div v-for="item in component.items" :key="item.groupId" class="group-cell">
+                  <img v-if="item.avatar" :src="item.avatar">
+                  <div class="group-name">{{ item.name }}</div>
+                  <div class="group-meta">{{ groupTypeLabel(item.groupType) }} · {{ item.memberCount }} 人</div>
+                </div>
+              </div>
+              <div v-if="component.total" class="community-more">
+                共 {{ component.total }} 个群组（页码分页第 {{ (component.page || 0) + 1 }} 页）
+              </div>
+            </template>
           </div>
         </div>
         <div class="preview-tag">预览未发布</div>
@@ -639,6 +733,9 @@
         </el-descriptions>
         <div v-for="component in releaseDetail.components || []" :key="component.componentId" class="snapshot-component">
           <strong>{{ componentTypeLabel(component.type) }}（排序 {{ component.sortNo }}）</strong>
+          <div v-if="isCommunityType(component.type)" class="empty-items">
+            社区组件零条目：发布只固定组件与受控配置，社区内容实时读取
+          </div>
           <div v-for="item in component.items" :key="item.itemId" class="snapshot-item">
             <span>#{{ item.sortNo }}</span>
             <span>{{ itemTitle(item) }}</span>
@@ -651,7 +748,6 @@
 </template>
 
 <script>
-import ImageField from './components/ImageField'
 import ImageListField from './components/ImageListField'
 import TargetEditor from './components/TargetEditor'
 import {
@@ -691,14 +787,30 @@ import {
   isArticleListAllowed,
   buildCardSavePayload
 } from '@/utils/cms/exploreCard'
+import {
+  COMMUNITY_FEED_SORTS,
+  COMMUNITY_GROUP_TYPES,
+  COMMUNITY_GROUP_STYLES,
+  COMMUNITY_GROUP_COLUMNS,
+  isCommunityType as isCommunityComponentType,
+  componentTypeLabel as resolveComponentTypeLabel,
+  communityGroupTypeLabel,
+  buildDefaultComponentConfig,
+  normalizeCommunityConfig,
+  communityConfigSummary
+} from '@/utils/cms/exploreCommunity'
 
 export default {
   name: 'ExploreManagement',
-  components: { ImageField, ImageListField, TargetEditor },
+  components: { ImageListField, TargetEditor },
   data() {
     return {
       activeTab: 'page',
       metadata: {},
+      communityFeedSorts: COMMUNITY_FEED_SORTS,
+      communityGroupTypes: COMMUNITY_GROUP_TYPES,
+      communityGroupStyles: COMMUNITY_GROUP_STYLES,
+      communityGroupColumns: COMMUNITY_GROUP_COLUMNS,
       channels: [],
       channelCode: '',
       currentReleaseId: null,
@@ -822,7 +934,9 @@ export default {
         lockVersion: data.lockVersion || 0,
         components: (data.components || []).map(component => ({
           ...component,
-          config: component.config || {}
+          config: isCommunityComponentType(component.type)
+            ? normalizeCommunityConfig(component.type, component.config)
+            : (component.config || {})
         }))
       }
       this.currentReleaseId = (currentRes.data && currentRes.data.releaseId) || null
@@ -832,14 +946,15 @@ export default {
         this.$modal.msgError('每页最多 20 个组件')
         return
       }
-      const config = type === 'CARD_GRID'
-        ? { title: '', style: 'ADAPTIVE_GRID', columns: 4 }
-        : { title: '' }
+      if (isCommunityComponentType(type)) {
+        this.$modal.msgSuccess(
+          '已添加社区组件：内容按社区实时读取，无需添加条目，只维护受控配置')
+      }
       this.page.components.push({
         type: type,
         sortNo: (this.page.components.length + 1) * 10,
         items: [],
-        config: config,
+        config: buildDefaultComponentConfig(type),
         _localKey: 'tmp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8)
       })
     },
@@ -895,15 +1010,17 @@ export default {
           components: this.page.components.map(component => ({
             type: component.type,
             sortNo: component.sortNo,
-            config: component.config || {},
-            items: (component.items || []).map(item => ({
-              itemType: item.itemType,
-              refId: item.refId,
-              refRevisionId: item.refRevisionId,
-              sortNo: item.sortNo,
-              startAt: this.toIso(item.startAt),
-              endAt: this.toIso(item.endAt)
-            }))
+            config: this.componentConfigPayload(component),
+            items: isCommunityComponentType(component.type)
+              ? []
+              : (component.items || []).map(item => ({
+                itemType: item.itemType,
+                refId: item.refId,
+                refRevisionId: item.refRevisionId,
+                sortNo: item.sortNo,
+                startAt: this.toIso(item.startAt),
+                endAt: this.toIso(item.endAt)
+              }))
           }))
         })
         this.$modal.msgSuccess('草稿已保存')
@@ -964,6 +1081,10 @@ export default {
       }).catch(() => {})
     },
     openSelector(component, index) {
+      if (isCommunityComponentType(component.type)) {
+        this.$modal.msgError('社区组件按社区实时内容读取，不支持添加内容条目')
+        return
+      }
       this.selectorType = component.type
       this.selectorComponentIndex = index
       this.dialogs.selector = true
@@ -1382,8 +1503,35 @@ export default {
       return item && item.cover ? [item.cover] : []
     },
     componentTypeLabel(type) {
-      const labels = { CARD_GRID: '卡片组件', ARTICLE_FEED: '文章信息流' }
-      return labels[type] || type
+      return resolveComponentTypeLabel(type)
+    },
+    isCommunityType(type) {
+      return isCommunityComponentType(type)
+    },
+    componentConfigSummary(component) {
+      return communityConfigSummary(component)
+    },
+    groupTypeLabel(groupType) {
+      return communityGroupTypeLabel(groupType)
+    },
+    /**
+     * 社区群组预览网格样式（仅自适应网格生效，其余样式由 class 控制）
+     */
+    groupGridStyle(component) {
+      if ((component.style || 'ADAPTIVE_GRID') !== 'ADAPTIVE_GRID') {
+        return {}
+      }
+      const columns = component.columns || 4
+      return { gridTemplateColumns: 'repeat(' + columns + ', 1fr)' }
+    },
+    /**
+     * 提交前规范化组件配置：社区组件只保留受控配置且恒为零条目
+     */
+    componentConfigPayload(component) {
+      if (isCommunityComponentType(component.type)) {
+        return normalizeCommunityConfig(component.type, component.config)
+      }
+      return component.config || {}
     },
     targetLabel(target) {
       if (!target || !target.type) return '-'
@@ -1696,5 +1844,140 @@ export default {
   background: rgba(0, 0, 0, 0.55);
   font-size: 14px;
   font-weight: 600;
+}
+/* ====== 社区动态组件（MKT-CMS-DSN-CR-007） ====== */
+.community-hint {
+  color: #909399;
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 8px 0;
+}
+.community-summary {
+  display: inline-block;
+  margin-left: 8px;
+  color: #e6a23c;
+}
+.community-unavailable {
+  color: #909399;
+  font-size: 12px;
+  padding: 12px;
+  border: 1px dashed #4c4c4c;
+  border-radius: 8px;
+  text-align: center;
+}
+.community-post {
+  background: #1f1f1f;
+  border-radius: 8px;
+  padding: 8px;
+  margin-bottom: 8px;
+}
+.community-post-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.community-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.community-author {
+  font-size: 12px;
+  color: #d8d8d8;
+}
+.community-group {
+  font-size: 10px;
+  color: #e6a23c;
+  border: 1px solid #e6a23c;
+  border-radius: 4px;
+  padding: 0 4px;
+}
+.community-content {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #f0f0f0;
+  white-space: pre-wrap;
+  max-height: 72px;
+  overflow: hidden;
+}
+.community-images {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-top: 6px;
+}
+.community-images img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.community-meta {
+  font-size: 10px;
+  color: #9a9a9a;
+  margin-top: 6px;
+}
+.community-more {
+  font-size: 11px;
+  color: #909399;
+  text-align: center;
+  padding: 6px 0;
+}
+.group-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.group-cell img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.group-name {
+  font-size: 12px;
+  text-align: center;
+  margin-top: 4px;
+}
+.group-meta {
+  font-size: 10px;
+  color: #909399;
+  text-align: center;
+}
+.group-grid.group-style-HORIZONTAL_SCROLL {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  grid-template-columns: none;
+  padding-bottom: 4px;
+}
+.group-style-HORIZONTAL_SCROLL .group-cell {
+  flex: 0 0 92px;
+}
+.group-grid.group-style-IMAGE_TEXT_LIST {
+  display: flex;
+  flex-direction: column;
+  grid-template-columns: none;
+}
+.group-style-IMAGE_TEXT_LIST .group-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #1f1f1f;
+  border-radius: 8px;
+  padding: 6px;
+}
+.group-style-IMAGE_TEXT_LIST .group-cell img {
+  width: 48px;
+  height: 48px;
+}
+.group-style-IMAGE_TEXT_LIST .group-name {
+  text-align: left;
+  margin-top: 0;
+}
+.group-style-IMAGE_TEXT_LIST .group-meta {
+  text-align: left;
 }
 </style>
