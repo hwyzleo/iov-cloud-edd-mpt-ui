@@ -184,13 +184,25 @@
           <el-form-item label="关键词">
             <el-input v-model="contentQuery.keyword" placeholder="正文关键词" clearable style="width: 180px" @keyup.enter.native="handleContentSearch" />
           </el-form-item>
+          <el-form-item label="来源">
+            <el-select v-model="contentQuery.source" clearable placeholder="全部" style="width: 120px" @change="handleContentSearch">
+              <el-option label="用户" value="USER" />
+              <el-option label="运营" value="OPERATOR" />
+            </el-select>
+          </el-form-item>
           <el-form-item>
             <el-button type="primary" size="mini" icon="el-icon-search" @click="handleContentSearch">搜索</el-button>
+            <el-button v-hasPermi="['mkt:comm:publish']" type="primary" size="mini" icon="el-icon-edit-outline" @click="openPostEditor()">发布帖子</el-button>
           </el-form-item>
         </el-form>
         <el-table v-loading="loading" :data="contentPosts" border size="small">
           <el-table-column prop="postId" label="帖子标识" width="180" show-overflow-tooltip />
           <el-table-column prop="userId" label="作者" width="120" />
+          <el-table-column label="来源" width="90">
+            <template slot-scope="scope">
+              <el-tag :type="scope.row.source === 'OPERATOR' ? 'warning' : 'info'" size="mini">{{ scope.row.source === 'OPERATOR' ? '运营' : '用户' }}</el-tag>
+            </template>
+          </el-table-column>
           <el-table-column prop="content" label="正文" min-width="240" show-overflow-tooltip />
           <el-table-column label="状态" width="110">
             <template slot-scope="scope">
@@ -202,6 +214,7 @@
           </el-table-column>
           <el-table-column label="操作" width="200" fixed="right">
             <template slot-scope="scope">
+              <el-button v-if="scope.row.status === 'PUBLISHED' && scope.row.source === 'OPERATOR'" v-hasPermi="['mkt:comm:publish']" type="text" size="mini" @click="openPostEditor(scope.row)">编辑</el-button>
               <el-button v-if="scope.row.status === 'PUBLISHED'" v-hasPermi="['mkt:comm:manage']" type="text" size="mini" @click="handlePostOffline(scope.row)">下架</el-button>
               <el-button v-if="scope.row.status === 'OFFLINE'" v-hasPermi="['mkt:comm:manage']" type="text" size="mini" @click="handlePostRestore(scope.row)">恢复</el-button>
               <el-button v-if="scope.row.status !== 'DELETED'" v-hasPermi="['mkt:comm:manage']" type="text" size="mini" class="danger-text" @click="handlePostForceDelete(scope.row)">强制删除</el-button>
@@ -560,6 +573,74 @@
       </span>
     </el-dialog>
 
+    <!-- 运营发帖 / 编辑（MKT-COMM-DSN-CR-006 US-037） -->
+    <el-dialog :title="postEditor.isEdit ? '编辑运营帖子' : '发布帖子'" :visible.sync="postEditor.visible" width="720px">
+      <el-alert
+        type="info"
+        :closable="false"
+        show-icon
+        title="运营发帖免审直发；作者必须为真实社区账号（昵称/头像取自 CIAM，不可手写）"
+        style="margin-bottom: 12px"
+      />
+      <el-form label-width="96px" size="small">
+        <el-form-item label="作者账号" required>
+          <el-select
+            v-model="postEditor.authorUserId"
+            filterable
+            remote
+            clearable
+            :remote-method="searchAuthorAccounts"
+            :loading="authorLoading"
+            :disabled="postEditor.isEdit"
+            placeholder="输入 userId 或昵称搜索社区账号"
+            style="width: 100%"
+            @change="handleAuthorChange"
+          >
+            <el-option
+              v-for="item in authorOptions"
+              :key="item.userId"
+              :label="(item.nickname || item.userId) + '（' + item.userId + '）'"
+              :value="item.userId"
+            />
+          </el-select>
+          <div v-if="postEditor.authorUserId" class="form-hint">
+            已选作者：{{ postEditor.authorName || '（无昵称）' }} / {{ postEditor.authorUserId }}
+            <span v-if="postEditor.authorAvatarUrl"> · {{ postEditor.authorAvatarUrl }}</span>
+          </div>
+        </el-form-item>
+        <el-form-item label="正文">
+          <el-input
+            v-model="postEditor.content"
+            type="textarea"
+            :rows="5"
+            maxlength="500"
+            show-word-limit
+            placeholder="支持 #话题# 与 @userId；正文与图片不可同时为空"
+          />
+        </el-form-item>
+        <el-form-item label="图片地址">
+          <div v-for="(url, index) in postEditor.images" :key="index" class="editor-image-row">
+            <el-input v-model="postEditor.images[index]" maxlength="512" placeholder="EDD-OSS accessUrl" />
+            <el-button type="text" size="mini" class="danger-text" @click="removeEditorImage(index)">删除</el-button>
+          </div>
+          <el-button v-if="postEditor.images.length < 9" type="text" size="mini" icon="el-icon-plus" @click="addEditorImage">添加图片</el-button>
+          <div class="form-hint">从 EDD-OSS 素材库复制 accessUrl；信息流最多展示前 9 张，详情展示全部</div>
+        </el-form-item>
+        <el-form-item label="所属群组">
+          <el-select v-model="postEditor.groupId" clearable filterable :disabled="postEditor.isEdit" placeholder="不选为全局帖子（运营无需是群成员）" style="width: 100%">
+            <el-option v-for="item in groupOptions" :key="item.groupId" :label="item.name + '（' + item.groupId + '）'" :value="item.groupId" />
+          </el-select>
+        </el-form-item>
+        <el-form-item v-if="!postEditor.isEdit" label="转发原帖">
+          <el-input v-model="postEditor.repostOfPostId" maxlength="64" placeholder="可选：填写被转发原帖 postId" />
+        </el-form-item>
+      </el-form>
+      <span slot="footer">
+        <el-button size="small" @click="postEditor.visible = false">取消</el-button>
+        <el-button size="small" type="primary" :loading="submitting" @click="submitPostEditor">确定</el-button>
+      </span>
+    </el-dialog>
+
     <!-- 话题 -->
     <el-dialog :title="topicDialog.topicId ? '编辑话题' : '新增话题'" :visible.sync="topicDialog.visible" width="480px">
       <el-form label-width="90px" size="small">
@@ -702,7 +783,7 @@
 <script>
 import {
   listCommPostReviews, getCommPost, reviewCommPost, batchReviewCommPosts,
-  offlineCommPost, restoreCommPost, forceDeleteCommPost,
+  offlineCommPost, restoreCommPost, forceDeleteCommPost, createCommPost, updateCommPost,
   listCommCommentReviews, reviewCommComment, offlineCommComment, restoreCommComment,
   forceDeleteCommComment,
   listCommReports, handleCommReport,
@@ -713,6 +794,7 @@ import {
   disbandCommGroup, listCommGroupPosts,
   getCommDashboard
 } from '@/api/comm'
+import { listAccount } from '@/api/customer/account/info'
 
 export default {
   name: 'CommManage',
@@ -729,7 +811,7 @@ export default {
       commentQuery: { status: 'PENDING', keyword: '', page: 0, size: 10 },
       comments: [],
       commentTotal: 0,
-      contentQuery: { status: 'PUBLISHED', keyword: '', page: 0, size: 10 },
+      contentQuery: { status: 'PUBLISHED', source: '', keyword: '', page: 0, size: 10 },
       contentPosts: [],
       contentTotal: 0,
       reportQuery: { status: 'PENDING', targetType: '', page: 0, size: 10 },
@@ -754,6 +836,13 @@ export default {
         reportCount: 0, approvedCount: 0, rejectedCount: 0, approvalRate: 0, trend: []
       },
       postDetail: { visible: false, post: null, comments: { items: [], total: 0 }},
+      postEditor: {
+        visible: false, isEdit: false, postId: '', authorUserId: '', authorName: '', authorAvatarUrl: '',
+        content: '', images: [], groupId: '', repostOfPostId: ''
+      },
+      authorOptions: [],
+      authorLoading: false,
+      groupOptions: [],
       reviewDialog: { visible: false, mode: 'single', postId: '', approved: true, reason: '' },
       reportDialog: { visible: false, reportId: '', handleResult: 'OFFLINE', handleRemark: '' },
       banDialog: { visible: false, userId: '', originUserId: '', banType: 'MUTE', reason: '', endTime: null },
@@ -1001,6 +1090,7 @@ export default {
         const params = Object.assign({}, this.contentQuery)
         if (!params.keyword) delete params.keyword
         if (!params.status) delete params.status
+        if (!params.source) delete params.source
         const response = await listCommPostReviews(params)
         const data = response.data || {}
         this.contentPosts = data.items || []
@@ -1021,6 +1111,108 @@ export default {
       this.contentQuery.size = size
       this.contentQuery.page = 0
       this.loadContentPosts()
+    },
+    openPostEditor(row) {
+      this.postEditor = row
+        ? {
+          visible: true, isEdit: true, postId: row.postId,
+          authorUserId: row.userId, authorName: row.authorName || '',
+          authorAvatarUrl: row.authorAvatarUrl || '',
+          content: row.content || '', images: (row.images || []).slice(),
+          groupId: row.groupId || '', repostOfPostId: row.repostOfPostId || ''
+        }
+        : {
+          visible: true, isEdit: false, postId: '',
+          authorUserId: '', authorName: '', authorAvatarUrl: '',
+          content: '', images: [], groupId: '', repostOfPostId: ''
+        }
+      this.authorOptions = []
+      this.loadEditorGroups()
+      if (this.postEditor.authorUserId) {
+        this.authorOptions = [{
+          userId: this.postEditor.authorUserId,
+          nickname: this.postEditor.authorName
+        }]
+      }
+    },
+    async searchAuthorAccounts(keyword) {
+      if (!keyword) {
+        this.authorOptions = []
+        return
+      }
+      this.authorLoading = true
+      try {
+        // CIAM 账号查询对 userId/nickname 为 AND 关系，此处按输入形态单字段查询，命中为空再换另一字段
+        const preferUserId = /^[0-9A-Za-z_-]+$/.test(keyword)
+        const query = async(field) => {
+          const params = { pageNum: 1, pageSize: 20 }
+          params[field] = keyword
+          const response = await listAccount(params)
+          const data = response.data || response
+          return data.rows || data.items || []
+        }
+        let rows = await query(preferUserId ? 'userId' : 'nickname')
+        if (rows.length === 0) {
+          rows = await query(preferUserId ? 'nickname' : 'userId')
+        }
+        this.authorOptions = rows
+          .map(item => ({ userId: item.userId, nickname: item.nickname }))
+          .filter(item => !!item.userId)
+      } finally {
+        this.authorLoading = false
+      }
+    },
+    handleAuthorChange(userId) {
+      const hit = this.authorOptions.find(item => item.userId === userId)
+      this.postEditor.authorName = hit ? hit.nickname : ''
+    },
+    addEditorImage() {
+      this.postEditor.images.push('')
+    },
+    removeEditorImage(index) {
+      this.postEditor.images.splice(index, 1)
+    },
+    async loadEditorGroups() {
+      if (this.groupOptions.length > 0) return
+      try {
+        const response = await listCommGroups({ status: 'NORMAL', page: 0, size: 50 })
+        const data = response.data || {}
+        this.groupOptions = data.items || []
+      } catch (e) {
+        this.groupOptions = []
+      }
+    },
+    async submitPostEditor() {
+      const editor = this.postEditor
+      if (!editor.authorUserId) {
+        this.$modal.msgError('请选择作者账号（必须是真实社区账号）')
+        return
+      }
+      const images = (editor.images || []).map(url => (url || '').trim()).filter(url => !!url)
+      if (!(editor.content || '').trim() && images.length === 0 && !(editor.repostOfPostId || '').trim()) {
+        this.$modal.msgError('正文、图片与转发至少填写一项')
+        return
+      }
+      this.submitting = true
+      try {
+        const payload = {
+          authorUserId: editor.authorUserId,
+          content: editor.content || '',
+          images: images
+        }
+        if (editor.isEdit) {
+          await updateCommPost(editor.postId, payload)
+        } else {
+          payload.groupId = editor.groupId || ''
+          payload.repostOfPostId = editor.repostOfPostId || ''
+          await createCommPost(payload)
+        }
+        editor.visible = false
+        this.$modal.msgSuccess(editor.isEdit ? '保存成功' : '发布成功（免审直发）')
+        this.loadContentPosts()
+      } finally {
+        this.submitting = false
+      }
     },
     // ---------------- 用户处置 ----------------
     async loadBans() {
@@ -1484,5 +1676,11 @@ export default {
   margin-top: 4px;
   color: #e6a23c;
   font-size: 12px;
+}
+.editor-image-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
 }
 </style>

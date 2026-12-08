@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 
 // MKT-COMM 社区管理（MPT）
-// 权限点：mkt:comm:query / review / report / manage / user / topic / sensitive
+// 权限点：mkt:comm:query / review / report / manage / user / topic / sensitive / publish
 const BASE = '/mkt-comm/api/mpt/comm/v1'
 
 // ---------------- 帖子审核 ----------------
@@ -54,6 +54,24 @@ export function forceDeleteCommPost(postId) {
   return request({
     url: BASE + '/post/' + postId + '/force-delete',
     method: 'post'
+  })
+}
+
+// ---------------- 运营发帖（MKT-COMM-DSN-CR-006 US-037） ----------------
+export function createCommPost(data) {
+  return request({
+    url: BASE + '/post',
+    method: 'post',
+    data: data
+  })
+}
+
+// 运营编辑自己发布的帖子（仅正文/图片，保持已发布）
+export function updateCommPost(postId, data) {
+  return request({
+    url: BASE + '/post/' + postId,
+    method: 'put',
+    data: data
   })
 }
 
