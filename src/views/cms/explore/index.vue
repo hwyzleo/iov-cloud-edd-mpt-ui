@@ -285,8 +285,12 @@
           <el-table-column label="跳转目标" width="220">
             <template slot-scope="scope">{{ cardTargetLabel(scope.row.target) }}</template>
           </el-table-column>
-          <el-table-column prop="revisionStatus" label="修订状态" width="110" />
-          <el-table-column prop="status" label="根状态" width="100" />
+          <el-table-column label="修订状态" width="110">
+            <template slot-scope="scope">{{ revisionStatusLabel(scope.row.revisionStatus) }}</template>
+          </el-table-column>
+          <el-table-column label="根状态" width="100">
+            <template slot-scope="scope">{{ contentStatusLabel(scope.row.status) }}</template>
+          </el-table-column>
           <el-table-column label="操作" width="220">
             <template slot-scope="scope">
               <el-button v-hasPermi="['mkt:cms:explore:edit']" type="text" size="mini" @click="openCard(scope.row)">修改</el-button>
@@ -340,11 +344,17 @@
             </template>
           </el-table-column>
           <el-table-column prop="title" label="标题" />
-          <el-table-column prop="sourceType" label="来源" width="140" />
+          <el-table-column label="来源" width="140">
+            <template slot-scope="scope">{{ sourceTypeLabel(scope.row.sourceType) }}</template>
+          </el-table-column>
           <el-table-column prop="summary" label="摘要" show-overflow-tooltip />
           <el-table-column prop="revisionNo" label="修订号" width="90" />
-          <el-table-column prop="revisionStatus" label="修订状态" width="110" />
-          <el-table-column prop="status" label="根状态" width="100" />
+          <el-table-column label="修订状态" width="110">
+            <template slot-scope="scope">{{ revisionStatusLabel(scope.row.revisionStatus) }}</template>
+          </el-table-column>
+          <el-table-column label="根状态" width="100">
+            <template slot-scope="scope">{{ contentStatusLabel(scope.row.status) }}</template>
+          </el-table-column>
           <el-table-column label="操作" width="220">
             <template slot-scope="scope">
               <el-button v-hasPermi="['mkt:cms:explore:edit']" type="text" size="mini" @click="openArticle(scope.row)">修改</el-button>
@@ -404,7 +414,9 @@
         <el-table v-loading="loading.release" :data="releaseRows" size="small" border>
           <el-table-column prop="pageVersion" label="版本" width="80" />
           <el-table-column prop="releaseId" label="发布版本标识" min-width="200" />
-          <el-table-column prop="status" label="状态" width="110" />
+          <el-table-column label="状态" width="110">
+            <template slot-scope="scope">{{ releaseStatusLabel(scope.row.status) }}</template>
+          </el-table-column>
           <el-table-column prop="effectiveAt" label="生效时间" width="180" />
           <el-table-column prop="expireAt" label="到期时间" width="180" />
           <el-table-column prop="publishedAt" label="发布时间" width="180" />
@@ -727,7 +739,7 @@
         <el-descriptions :column="2" border size="small">
           <el-descriptions-item label="发布版本">{{ releaseDetail.releaseId }}</el-descriptions-item>
           <el-descriptions-item label="版本号">{{ releaseDetail.pageVersion }}</el-descriptions-item>
-          <el-descriptions-item label="状态">{{ releaseDetail.status }}</el-descriptions-item>
+          <el-descriptions-item label="状态">{{ releaseStatusLabel(releaseDetail.status) }}</el-descriptions-item>
           <el-descriptions-item label="发布时间">{{ releaseDetail.publishedAt }}</el-descriptions-item>
           <el-descriptions-item label="生效时间">{{ releaseDetail.effectiveAt }}</el-descriptions-item>
           <el-descriptions-item label="到期时间">{{ releaseDetail.expireAt }}</el-descriptions-item>
@@ -784,11 +796,18 @@ import {
 } from '@/api/cms/explore'
 import {
   CARD_DETAIL,
+  cardModeLabel,
   normalizeCardImages,
   normalizeCardTarget,
   isArticleListAllowed,
   buildCardSavePayload
 } from '@/utils/cms/exploreCard'
+import {
+  revisionStatusLabel as resolveRevisionStatusLabel,
+  contentStatusLabel as resolveContentStatusLabel,
+  releaseStatusLabel as resolveReleaseStatusLabel,
+  sourceTypeLabel as resolveSourceTypeLabel
+} from '@/utils/cms/exploreContent'
 import {
   COMMUNITY_FEED_SORTS,
   COMMUNITY_GROUP_TYPES,
@@ -1185,6 +1204,18 @@ export default {
       if (status === 'DISABLED') return '停用'
       return status || '-'
     },
+    revisionStatusLabel(status) {
+      return resolveRevisionStatusLabel(status)
+    },
+    contentStatusLabel(status) {
+      return resolveContentStatusLabel(status)
+    },
+    releaseStatusLabel(status) {
+      return resolveReleaseStatusLabel(status)
+    },
+    sourceTypeLabel(sourceType) {
+      return resolveSourceTypeLabel(sourceType)
+    },
     newRequestId() {
       const random = Math.random().toString(36).slice(2, 10)
       return ('chreq-' + Date.now().toString(36) + '-' + random).slice(0, 64)
@@ -1542,18 +1573,20 @@ export default {
     },
     targetLabel(target) {
       if (!target || !target.type) return '-'
-      if (target.type === 'ARTICLE') return '文章：' + (target.articleId || '')
-      if (target.type === 'CARD') return '卡片：' + (target.cardId || '')
-      if (target.type === 'H5') return 'H5：' + (target.url || '')
-      if (target.type === 'NATIVE') return '原生：' + (target.routeCode || '')
-      return target.type
+      const label = cardModeLabel(target.type)
+      if (target.type === 'ARTICLE') return label + '：' + (target.articleId || target.refId || '')
+      if (target.type === 'CARD') return label + '：' + (target.cardId || target.refId || '')
+      if (target.type === 'ACTIVITY') return label + '：' + (target.activityId || target.refId || '')
+      if (target.type === 'H5') return label + '：' + (target.url || '')
+      if (target.type === 'NATIVE') return label + '：' + (target.routeCode || '')
+      return label
     },
     /**
      * 卡片跳转目标标签：空目标为本卡片详情模式
      */
     cardTargetLabel(target) {
       if (!target || !target.type || target.type === CARD_DETAIL) {
-        return '卡片详情'
+        return cardModeLabel(CARD_DETAIL)
       }
       return this.targetLabel(target)
     },

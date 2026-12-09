@@ -62,7 +62,7 @@
       </el-form-item>
     </template>
 
-    <el-form-item v-if="target.type === 'SELF' || target.type === 'CARD_DETAIL'" label="卡片详情">
+    <el-form-item v-if="target.type === 'CARD_DETAIL'" label="卡片详情">
       <span class="card-detail-tip">
         卡片点击后打开本卡片详情页（封面/图集 + 名称 + 摘要 + 文章列表），无需选择目标卡片。
       </span>
@@ -95,6 +95,8 @@
 </template>
 
 <script>
+import { CARD_DETAIL, cardModeLabel } from '@/utils/cms/exploreCard'
+
 export default {
   name: 'ExploreTargetEditor',
   props: {
@@ -145,7 +147,7 @@ export default {
       const types = this.metadata.configurableTargetTypes ||
         this.metadata.targetTypes ||
         ['ARTICLE', 'CARD', 'ACTIVITY', 'H5', 'NATIVE']
-      return this.selfDetail ? ['SELF'].concat(types) : types
+      return this.selfDetail ? [CARD_DETAIL].concat(types) : types
     }
   },
   watch: {
@@ -159,7 +161,7 @@ export default {
   },
   methods: {
     emptyTarget() {
-      return { type: this.selfDetail ? 'SELF' : '', articleId: '', cardId: '', activityId: '', revisionId: '', url: '', routeCode: '', params: {}}
+      return { type: this.selfDetail ? CARD_DETAIL : '', articleId: '', cardId: '', activityId: '', revisionId: '', url: '', routeCode: '', params: {}}
     },
     syncFromValue(value) {
       if (!value || !value.type) {
@@ -238,7 +240,7 @@ export default {
     },
     emit() {
       this.collectParams()
-      if (!this.target.type || this.target.type === 'SELF' || this.target.type === 'CARD_DETAIL') {
+      if (!this.target.type || this.target.type === CARD_DETAIL) {
         this.$emit('input', null)
         return
       }
@@ -260,15 +262,7 @@ export default {
       this.$emit('input', payload)
     },
     targetTypeLabel(type) {
-      const labels = {
-        SELF: '卡片详情（本卡片）',
-        ARTICLE: '文章详情',
-        CARD: '卡片详情（其他卡片）',
-        ACTIVITY: '活动详情',
-        H5: 'H5 页面',
-        NATIVE: '原生页面'
-      }
-      return labels[type] || type
+      return cardModeLabel(type)
     }
   }
 }
