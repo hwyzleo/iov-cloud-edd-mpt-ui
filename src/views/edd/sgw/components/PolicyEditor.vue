@@ -35,7 +35,7 @@
           </el-radio-group>
         </el-form-item>
         <el-form-item label="凭据要求">
-          <el-radio-group v-model="form.credentialRequirement" :disabled="anonymous">
+          <el-radio-group v-model="form.credentialRequirement" :disabled="!isAuthenticated">
             <el-radio
               v-for="item in credentialRequirements"
               :key="item.value"
@@ -57,13 +57,20 @@
           title="匿名访问不校验任何凭据；如需仅 APP 签名，请将访问模式改为「需要凭据」"
         />
         <el-alert
+          v-if="optional"
+          type="info"
+          :closable="false"
+          show-icon
+          title="可选认证：请求不带令牌时按匿名处理（下游收到 X-Identity-Source=DECLARED）；带令牌必须验签成功，失败返回 401 且不降级匿名；仅适用于内容型双向语义路由"
+        />
+        <el-alert
           v-if="signatureOnly"
           type="warning"
           :closable="false"
           show-icon
           title="仅签名策略不建立用户身份，不允许声明客户端类型、scope 或权限点"
         />
-        <el-form-item label="允许客户端类型">
+        <el-form-item label="允许客户端类型" prop="allowedClientTypes">
           <el-select
             v-model="form.allowedClientTypes"
             multiple
@@ -81,7 +88,7 @@
             filterable
             allow-create
             default-first-option
-            :disabled="anonymous || signatureOnly"
+            :disabled="authorizationRulesDisabled"
             placeholder="回车创建，如 vehicle.read"
             style="width: 100%"
           >
@@ -95,7 +102,7 @@
             filterable
             allow-create
             default-first-option
-            :disabled="anonymous || signatureOnly"
+            :disabled="authorizationRulesDisabled"
             placeholder="回车创建，如 edd:vehicle:read"
             style="width: 100%"
           >
@@ -108,6 +115,13 @@
           :closable="false"
           show-icon
           title="匿名访问策略不允许声明 scope 或权限点要求"
+        />
+        <el-alert
+          v-if="optional"
+          type="info"
+          :closable="false"
+          show-icon
+          title="可选认证策略不允许声明 scope 或权限点要求，且必须指定允许的客户端类型"
         />
       </template>
 
@@ -396,6 +410,8 @@ import {
   RATE_DIMENSIONS,
   STABLE_KEYS,
   TARGET_TYPES,
+  allowsAuthorizationRules,
+  isOptional,
   isSignatureOnly,
   normalizeCredentialRequirement,
   safeArray,
@@ -506,7 +522,8 @@ export default {
       safeMethods: ['GET', 'HEAD', 'OPTIONS'],
       rules: {
         policyCode: [{ required: true, message: '策略编码不能为空', trigger: 'blur' }],
-        policyName: [{ required: true, message: '策略名称不能为空', trigger: 'blur' }]
+        policyName: [{ required: true, message: '策略名称不能为空', trigger: 'blur' }],
+        allowedClientTypes: [{ validator: this.validateAllowedClientTypes, trigger: 'change' }]
       }
     }
   },
@@ -516,6 +533,16 @@ export default {
     },
     anonymous() {
       return this.type === 'auth' && this.form.accessMode === 'ANONYMOUS'
+    },
+    optional() {
+      return this.type === 'auth' && isOptional(this.form.accessMode)
+    },
+    isAuthenticated() {
+      return this.type === 'auth' && this.form.accessMode === 'AUTHENTICATED'
+    },
+    authorizationRulesDisabled() {
+      // 匿名 / 可选认证的授权由下游判定；仅签名不建立身份，无法校验 scope/权限点
+      return this.type === 'auth' && (!allowsAuthorizationRules(this.form.accessMode) || this.signatureOnly)
     },
     signatureOnly() {
       return this.type === 'auth' && isSignatureOnly(this.form.accessMode, this.form.credentialRequirement)
@@ -542,6 +569,13 @@ export default {
     }
   },
   methods: {
+    validateAllowedClientTypes(rule, value, callback) {
+      if (this.type === 'auth' && this.optional && safeArray(value).length === 0) {
+        callback(new Error('可选认证必须选择允许的客户端类型'))
+        return
+      }
+      callback()
+    },
     open() {
       if (this.type === 'auth') {
         this.form = defaultAuthForm()
@@ -659,8 +693,8 @@ export default {
             this.form.credentialRequirement
           ),
           allowedClientTypes: this.signatureOnly ? [] : safeArray(this.form.allowedClientTypes),
-          requiredScopes: this.anonymous || this.signatureOnly ? [] : safeArray(this.form.requiredScopes),
-          requiredPermissions: this.anonymous || this.signatureOnly ? [] : safeArray(this.form.requiredPermissions),
+          requiredScopes: this.authorizationRulesDisabled ? [] : safeArray(this.form.requiredScopes),
+          requiredPermissions: this.authorizationRulesDisabled ? [] : safeArray(this.form.requiredPermissions),
           enabled: this.form.enabled
         }
       } else if (this.type === 'traffic') {

@@ -24,9 +24,12 @@ export const TARGET_TYPES = [
   { value: 'HTTPS', label: 'HTTPS 直连' }
 ]
 
+// EDD-SGW-DSN-CR-006：新增「可选认证（OPTIONAL）」——同一路由无 Bearer 走匿名语义，
+// 带 Bearer 必须验签成功（失败 401 不降级），仅适用于内容型双向语义路由。
 export const ACCESS_MODES = [
   { value: 'AUTHENTICATED', label: '需要凭据' },
-  { value: 'ANONYMOUS', label: '匿名访问' }
+  { value: 'ANONYMOUS', label: '匿名访问' },
+  { value: 'OPTIONAL', label: '匿名或已登录（可选认证）' }
 ]
 
 // 凭据要求（EDD-SGW-DSN-CR-005）：与「是否受保护」正交，仅已认证路由可要求签名
@@ -127,6 +130,19 @@ export function normalizeCredentialRequirement(accessMode, requirement) {
 /** 仅签名策略不建立用户身份，无法校验客户端类型/scope/权限点 */
 export function isSignatureOnly(accessMode, requirement) {
   return accessMode === 'AUTHENTICATED' && requirement === 'SIGNATURE'
+}
+
+/** 可选认证（EDD-SGW-DSN-CR-006）：无令牌按匿名处理，带令牌必须验签成功 */
+export function isOptional(accessMode) {
+  return accessMode === 'OPTIONAL'
+}
+
+/**
+ * 是否允许声明 scope 或权限点：仅「需要凭据」具备网关侧授权语义；
+ * 匿名与可选认证的授权由下游按身份自行判定。
+ */
+export function allowsAuthorizationRules(accessMode) {
+  return accessMode === 'AUTHENTICATED'
 }
 
 export function statusTagType(status) {
