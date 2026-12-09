@@ -18,6 +18,7 @@ test('跳转类型标签：卡片详情默认', () => {
   assert.equal(cardModeLabel('CARD'), '卡片详情（其他卡片）')
   assert.equal(cardModeLabel('H5'), 'H5 页面')
   assert.equal(cardModeLabel('NATIVE'), '原生页面')
+  assert.equal(cardModeLabel('ACTIVITY'), '活动详情')
 })
 
 test('卡片四种展示样式常量', () => {
@@ -27,6 +28,10 @@ test('卡片四种展示样式常量', () => {
 test('回显：空目标归一为本卡片详情', () => {
   assert.deepEqual(normalizeCardTarget(null), { type: CARD_DETAIL })
   assert.deepEqual(normalizeCardTarget({}), { type: CARD_DETAIL })
+  assert.deepEqual(normalizeCardTarget({ type: 'ACTIVITY', activityId: 'act_1' }),
+    { type: 'ACTIVITY', activityId: 'act_1' })
+  assert.deepEqual(normalizeCardTarget({ type: 'ACTIVITY', refId: 'act_2' }),
+    { type: 'ACTIVITY', activityId: 'act_2' })
 })
 
 test('回显：文章详情、其他卡片与 H5 目标保持字段', () => {
@@ -41,11 +46,14 @@ test('回显：文章详情、其他卡片与 H5 目标保持字段', () => {
 test('提交：本卡片详情提交空 target，其余模式按判别字段提交', () => {
   assert.equal(buildCardTargetPayload({ type: CARD_DETAIL }), null)
   assert.equal(buildCardTargetPayload(null), null)
+  assert.deepEqual(buildCardTargetPayload({ type: 'ACTIVITY', activityId: 'act_1' }),
+    { type: 'ACTIVITY', activityId: 'act_1' })
+  assert.equal(buildCardTargetPayload({ type: 'UNKNOWN_TYPE' }), null)
   assert.deepEqual(buildCardTargetPayload({ type: 'ARTICLE', articleId: 'at_1', revisionId: 'arv_1' }),
     { type: 'ARTICLE', articleId: 'at_1', revisionId: 'arv_1' })
   assert.deepEqual(buildCardTargetPayload({ type: 'CARD', cardId: 'cd_1', revisionId: 'cr_1' }),
     { type: 'CARD', cardId: 'cd_1', revisionId: 'cr_1' })
-  assert.deepEqual(buildCardTargetPayload({ type: 'NATIVE', routeCode: 'articleDetail', params: { id: '1' } }),
+  assert.deepEqual(buildCardTargetPayload({ type: 'NATIVE', routeCode: 'articleDetail', params: { id: '1' }}),
     { type: 'NATIVE', routeCode: 'articleDetail', params: { id: '1' }})
 })
 

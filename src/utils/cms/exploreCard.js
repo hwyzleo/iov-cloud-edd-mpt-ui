@@ -9,12 +9,13 @@
 
 export const CARD_DETAIL = 'CARD_DETAIL'
 
-export const CARD_MODES = ['CARD_DETAIL', 'ARTICLE', 'CARD', 'H5', 'NATIVE']
+export const CARD_MODES = ['CARD_DETAIL', 'ARTICLE', 'CARD', 'ACTIVITY', 'H5', 'NATIVE']
 
 export const CARD_MODE_LABELS = {
   CARD_DETAIL: '卡片详情（本卡片）',
   ARTICLE: '文章详情',
   CARD: '卡片详情（其他卡片）',
+  ACTIVITY: '活动详情',
   H5: 'H5 页面',
   NATIVE: '原生页面'
 }
@@ -62,10 +63,17 @@ export function normalizeCardTarget(target) {
       revisionId: target.revisionId || ''
     }
   }
+  if (target.type === 'ACTIVITY') {
+    return { type: 'ACTIVITY', activityId: target.activityId || target.refId || '' }
+  }
   if (target.type === 'H5') {
     return { type: 'H5', url: target.url || '' }
   }
-  return { type: 'NATIVE', routeCode: target.routeCode || '', params: target.params || {}}
+  if (target.type === 'NATIVE') {
+    return { type: 'NATIVE', routeCode: target.routeCode || '', params: target.params || {}}
+  }
+  // 未知类型不再默认为 NATIVE（会导致后端按原生路由校验失败），回退为卡片详情并保留原文
+  return { type: CARD_DETAIL }
 }
 
 /**
@@ -94,10 +102,17 @@ export function buildCardTargetPayload(target) {
   if (target.type === 'CARD') {
     return { type: 'CARD', cardId: target.cardId, revisionId: target.revisionId }
   }
+  if (target.type === 'ACTIVITY') {
+    return { type: 'ACTIVITY', activityId: target.activityId }
+  }
   if (target.type === 'H5') {
     return { type: 'H5', url: target.url }
   }
-  return { type: 'NATIVE', routeCode: target.routeCode, params: target.params || {}}
+  if (target.type === 'NATIVE') {
+    return { type: 'NATIVE', routeCode: target.routeCode, params: target.params || {}}
+  }
+  // 未知类型不得伪装成 NATIVE（后端会按原生路由白名单校验并拒绝）
+  return null
 }
 
 /**
