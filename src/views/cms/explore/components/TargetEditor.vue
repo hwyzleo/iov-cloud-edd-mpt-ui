@@ -43,6 +43,25 @@
       </el-form-item>
     </template>
 
+    <template v-if="target.type === 'ACTIVITY'">
+      <el-form-item label="目标活动">
+        <el-select
+          v-model="activityKey"
+          filterable
+          placeholder="仅已发布且未下线的活动"
+          style="width: 100%"
+          @change="handleActivityChange"
+        >
+          <el-option
+            v-for="activity in activities"
+            :key="activity.activityId"
+            :label="(activity.title || activity.activityId) + ' · ' + (activity.regionText || '-')"
+            :value="activity.activityId"
+          />
+        </el-select>
+      </el-form-item>
+    </template>
+
     <el-form-item v-if="target.type === 'SELF' || target.type === 'CARD_DETAIL'" label="卡片详情">
       <span class="card-detail-tip">
         卡片点击后打开本卡片详情页（封面/图集 + 名称 + 摘要 + 文章列表），无需选择目标卡片。
@@ -91,6 +110,10 @@ export default {
       type: Array,
       default: () => []
     },
+    activities: {
+      type: Array,
+      default: () => []
+    },
     metadata: {
       type: Object,
       default: () => ({})
@@ -112,12 +135,16 @@ export default {
       target: this.emptyTarget(),
       articleKey: '',
       cardKey: '',
+      activityKey: '',
       paramRows: []
     }
   },
   computed: {
     targetTypes() {
-      const types = this.metadata.targetTypes || ['ARTICLE', 'CARD', 'H5', 'NATIVE']
+      // 仅可配置目标：排除服务端只读生成的 POST / GROUP（MKT-CMS-DSN-CR-007 §20.2）
+      const types = this.metadata.configurableTargetTypes ||
+        this.metadata.targetTypes ||
+        ['ARTICLE', 'CARD', 'ACTIVITY', 'H5', 'NATIVE']
       return this.selfDetail ? ['SELF'].concat(types) : types
     }
   },
@@ -132,13 +159,14 @@ export default {
   },
   methods: {
     emptyTarget() {
-      return { type: this.selfDetail ? 'SELF' : '', articleId: '', cardId: '', revisionId: '', url: '', routeCode: '', params: {}}
+      return { type: this.selfDetail ? 'SELF' : '', articleId: '', cardId: '', activityId: '', revisionId: '', url: '', routeCode: '', params: {}}
     },
     syncFromValue(value) {
       if (!value || !value.type) {
         this.target = this.emptyTarget()
         this.articleKey = ''
         this.cardKey = ''
+        this.activityKey = ''
         this.paramRows = []
         return
       }
@@ -146,6 +174,7 @@ export default {
         type: value.type,
         articleId: value.articleId || (value.type === 'ARTICLE' ? value.refId : '') || '',
         cardId: value.cardId || (value.type === 'CARD' ? value.refId : '') || '',
+        activityId: value.activityId || (value.type === 'ACTIVITY' ? value.refId : '') || '',
         revisionId: value.revisionId || '',
         url: value.url || '',
         routeCode: value.routeCode || '',
@@ -155,6 +184,7 @@ export default {
         ? this.target.articleId + '::' + this.target.revisionId : ''
       this.cardKey = this.target.cardId && this.target.revisionId
         ? this.target.cardId + '::' + this.target.revisionId : ''
+      this.activityKey = this.target.activityId || ''
       this.paramRows = Object.keys(this.target.params || {}).map(key => ({
         key: key,
         value: this.target.params[key]
@@ -163,9 +193,11 @@ export default {
     handleTypeChange() {
       this.articleKey = ''
       this.cardKey = ''
+      this.activityKey = ''
       this.paramRows = []
       this.target.articleId = ''
       this.target.cardId = ''
+      this.target.activityId = ''
       this.target.revisionId = ''
       this.target.url = ''
       this.target.routeCode = ''
@@ -182,6 +214,10 @@ export default {
       const parts = (value || '').split('::')
       this.target.cardId = parts[0] || ''
       this.target.revisionId = parts[1] || ''
+      this.emit()
+    },
+    handleActivityChange(value) {
+      this.target.activityId = value || ''
       this.emit()
     },
     addParam() {
@@ -213,6 +249,8 @@ export default {
       } else if (this.target.type === 'CARD') {
         payload.cardId = this.target.cardId
         payload.revisionId = this.target.revisionId
+      } else if (this.target.type === 'ACTIVITY') {
+        payload.activityId = this.target.activityId
       } else if (this.target.type === 'H5') {
         payload.url = this.target.url
       } else if (this.target.type === 'NATIVE') {
@@ -226,6 +264,7 @@ export default {
         SELF: '卡片详情（本卡片）',
         ARTICLE: '文章详情',
         CARD: '卡片详情（其他卡片）',
+        ACTIVITY: '活动详情',
         H5: 'H5 页面',
         NATIVE: '原生页面'
       }

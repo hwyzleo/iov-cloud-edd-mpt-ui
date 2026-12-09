@@ -482,6 +482,7 @@
           v-model="cardForm.target"
           :articles="articleOptions"
           :cards="cardOptions"
+          :activities="activityOptions"
           :metadata="metadata"
           self-detail
           optional
@@ -750,6 +751,7 @@
 <script>
 import ImageListField from './components/ImageListField'
 import TargetEditor from './components/TargetEditor'
+import { listActivities } from '@/api/cms/activity'
 import {
   getExploreMetadata,
   listExploreChannels,
@@ -833,6 +835,7 @@ export default {
       selectorComponentIndex: -1,
       articleOptions: [],
       cardOptions: [],
+      activityOptions: [],
       pageState: {
         article: { total: 0 },
         release: { total: 0 }
@@ -1465,12 +1468,14 @@ export default {
     },
     // ---------------- 工具 ----------------
     async loadTargetOptions() {
-      const [articlesRes, cardsRes] = await Promise.all([
+      const [articlesRes, cardsRes, activitiesRes] = await Promise.all([
         listExploreArticles({ status: 'PUBLISHED', pageNum: 1, pageSize: 100 }),
-        listExploreCards({ status: 'PUBLISHED', pageNum: 1, pageSize: 100 })
+        listExploreCards({ status: 'PUBLISHED', pageNum: 1, pageSize: 100 }),
+        listActivities({ status: 'PUBLISHED', pageNum: 1, pageSize: 100 })
       ])
       this.articleOptions = (articlesRes.data.items || []).filter(row => row.revisionStatus === 'PUBLISHED')
       this.cardOptions = (cardsRes.data.items || []).filter(row => row.revisionStatus === 'PUBLISHED')
+      this.activityOptions = (activitiesRes.data.items || []).filter(row => row.status === 'PUBLISHED')
     },
     toTargetPayload(target) {
       if (!target || !target.type) return null
@@ -1481,6 +1486,8 @@ export default {
       } else if (target.type === 'CARD') {
         payload.cardId = target.cardId
         payload.revisionId = target.revisionId
+      } else if (target.type === 'ACTIVITY') {
+        payload.activityId = target.activityId
       } else if (target.type === 'H5') {
         payload.url = target.url
       } else if (target.type === 'NATIVE') {
