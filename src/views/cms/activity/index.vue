@@ -58,12 +58,10 @@
           <el-tag :type="phaseTag(scope.row.phase)" size="mini">{{ phaseLabel(scope.row.phase) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="发布状态" width="110">
+      <el-table-column label="发布状态" width="140">
         <template slot-scope="scope">
-          <el-tag :type="scope.row.status === 'PUBLISHED' ? 'success' : 'info'" size="mini">
-            {{ scope.row.status === 'PUBLISHED' ? '已发布' : (scope.row.status ? '已下线' : '未发布') }}
-          </el-tag>
-          <el-tag v-if="scope.row.hasUnpublishedChanges" type="warning" size="mini">未发布变更</el-tag>
+          <el-tag :type="publishStateTag(scope.row)" size="mini">{{ publishStateLabel(scope.row) }}</el-tag>
+          <el-tag v-if="hasPendingChanges(scope.row)" type="warning" size="mini">未发布变更</el-tag>
         </template>
       </el-table-column>
       <el-table-column label="互动" width="120">
@@ -154,11 +152,19 @@
           <div class="hint">第 1 张为封面；最多 {{ metadata.maxImages || 9 }} 张，仅支持 JPEG/PNG/WebP。</div>
         </el-form-item>
         <el-form-item label="活动内容" required>
+          <div class="body-image-tool">
+            <image-field :value="null" :allowed-hosts="assetHosts" @input="insertBodyImage" />
+            <span class="hint">上传成功后自动插入正文光标处；也可直接编辑 HTML。</span>
+          </div>
           <el-input
+            ref="bodyInput"
             v-model="form.body"
             type="textarea"
             :rows="10"
             placeholder="安全 HTML，可插入受控 <img>；保存后服务端会清洗并回显实际正文"
+            @click.native="rememberCursor"
+            @keyup.native="rememberCursor"
+            @blur="rememberCursor"
           />
           <div class="hint">
             支持段落、标题、加粗/斜体/下划线、列表、安全链接与受控图片；保存后以服务端清洗结果为准。
@@ -194,6 +200,7 @@
 
 <script>
 import ImageListField from '../explore/components/ImageListField'
+import ImageField from '../explore/components/ImageField'
 import {
   listActivities,
   getActivity,
@@ -206,7 +213,7 @@ import {
 
 export default {
   name: 'CmsActivity',
-  components: { ImageListField },
+  components: { ImageListField, ImageField },
   data() {
     return {
       loading: false,
@@ -219,7 +226,8 @@ export default {
       dialogs: { form: false, preview: false },
       form: this.emptyForm(),
       editing: null,
-      preview: null
+      preview: null,
+      bodyCursor: 0
     }
   },
   computed: {
@@ -388,6 +396,51 @@ export default {
     newRequestId() {
       return 'act-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10)
     },
+    publishStateOf(row) {
+      if (row.publishState) {
+        return row.publishState
+      }
+      // 兼容旧数据（无 publishState）：以是否存在当前发布修订为准
+      if (!row.published) {
+        return 'UNPUBLISHED'
+      }
+      return row.status === 'OFFLINE' ? 'OFFLINE' : 'PUBLISHED'
+    },
+    publishStateLabel(row) {
+      return { UNPUBLISHED: '未发布', PUBLISHED: '已发布', OFFLINE: '已下线' }[this.publishStateOf(row)]
+    },
+    publishStateTag(row) {
+      return { UNPUBLISHED: 'info', PUBLISHED: 'success', OFFLINE: 'danger' }[this.publishStateOf(row)]
+    },
+    isPublished(row) {
+      return this.publishStateOf(row) === 'PUBLISHED'
+    },
+    hasPendingChanges(row) {
+      return !!row.published && !!row.hasUnpublishedChanges
+    },
+    rememberCursor(event) {
+      this.bodyCursor = (event && event.target && event.target.selectionStart) || 0
+    },
+    insertBodyImage(image) {
+      if (!image || !image.url) {
+        return
+      }
+      const snippet = '<p><img src="' + image.url + '" alt="活动图片"></p>'
+      const body = this.form.body || ''
+      const position = Math.min(this.bodyCursor || body.length, body.length)
+      this.form.body = body.slice(0, position) + snippet + body.slice(position)
+      this.$nextTick(() => {
+        const textarea = this.$refs.bodyInput && this.$refs.bodyInput.$refs
+          ? this.$refs.bodyInput.$refs.textarea
+          : null
+        if (textarea) {
+          const cursor = position + snippet.length
+          textarea.focus()
+          textarea.setSelectionRange(cursor, cursor)
+          this.bodyCursor = cursor
+        }
+      })
+    },
     phaseLabel(phase) {
       return { UPCOMING: '未开始', ONGOING: '进行中', ENDED: '已结束' }[phase] || '-'
     },
@@ -421,6 +474,13 @@ export default {
   color: #909399;
   font-size: 12px;
   line-height: 1.6;
+}
+
+.body-image-tool {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
 }
 
 .preview-cover {
