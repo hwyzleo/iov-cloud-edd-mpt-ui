@@ -78,19 +78,40 @@
               <el-option label="已删除" value="DELETED" />
             </el-select>
           </el-form-item>
+          <el-form-item label="来源">
+            <el-select v-model="commentQuery.bizType" clearable placeholder="全部" style="width: 120px" @change="handleCommentSearch">
+              <el-option label="帖子" value="POST" />
+              <el-option label="活动" value="ACTIVITY" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="所属对象">
+            <el-input v-model="commentQuery.bizId" placeholder="帖子/活动标识" clearable style="width: 180px" @keyup.enter.native="handleCommentSearch" />
+          </el-form-item>
           <el-form-item label="关键词">
-            <el-input v-model="commentQuery.keyword" placeholder="评论关键词" clearable style="width: 180px" @keyup.enter.native="handleCommentSearch" />
+            <el-input v-model="commentQuery.keyword" placeholder="评论关键词" clearable style="width: 160px" @keyup.enter.native="handleCommentSearch" />
           </el-form-item>
           <el-form-item>
             <el-button type="primary" size="mini" icon="el-icon-search" @click="handleCommentSearch">搜索</el-button>
+            <el-button v-hasPermi="['mkt:comm:review']" type="success" size="mini" icon="el-icon-check" :disabled="selectedComments.length === 0" @click="handleCommentBatchReview(true)">批量通过</el-button>
+            <el-button v-hasPermi="['mkt:comm:review']" type="danger" size="mini" icon="el-icon-close" :disabled="selectedComments.length === 0" @click="handleCommentBatchReview(false)">批量拒绝</el-button>
           </el-form-item>
           <el-form-item>
-            <el-tag type="info">评论默认后审：命中转人工敏感词的评论进入待审队列</el-tag>
+            <el-tag type="info">帖子评论后审（命中转人工才待审）；活动评论先审后发，不支持批量时请逐条处理</el-tag>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading" :data="comments" border size="small">
+        <el-table v-loading="loading" :data="comments" border size="small" @selection-change="handleCommentSelection">
+          <el-table-column type="selection" width="46" />
           <el-table-column prop="commentId" label="评论标识" width="180" show-overflow-tooltip />
-          <el-table-column prop="postId" label="帖子标识" width="180" show-overflow-tooltip />
+          <el-table-column label="来源" width="90">
+            <template slot-scope="scope">
+              <el-tag :type="scope.row.bizType === 'ACTIVITY' ? 'warning' : 'info'" size="mini">{{ commentSourceLabel(scope.row.bizType) }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="所属对象" width="200" show-overflow-tooltip>
+            <template slot-scope="scope">
+              <span>{{ scope.row.bizType === 'ACTIVITY' ? '活动 · ' + scope.row.bizId : (scope.row.postId || scope.row.bizId) }}</span>
+            </template>
+          </el-table-column>
           <el-table-column prop="userId" label="评论人" width="120" />
           <el-table-column prop="content" label="内容" min-width="240" show-overflow-tooltip />
           <el-table-column label="楼中楼" width="110">
@@ -784,8 +805,8 @@
 import {
   listCommPostReviews, getCommPost, reviewCommPost, batchReviewCommPosts,
   offlineCommPost, restoreCommPost, forceDeleteCommPost, createCommPost, updateCommPost,
-  listCommCommentReviews, reviewCommComment, offlineCommComment, restoreCommComment,
-  forceDeleteCommComment,
+  listCommCommentReviews, reviewCommComment, batchReviewCommComments,
+  offlineCommComment, restoreCommComment, forceDeleteCommComment,
   listCommReports, handleCommReport,
   listCommBans, banCommUser, unbanCommUser,
   listCommTopics, createCommTopic, updateCommTopic, topCommTopic, banCommTopic,
@@ -808,7 +829,8 @@ export default {
       posts: [],
       postTotal: 0,
       selectedPosts: [],
-      commentQuery: { status: 'PENDING', keyword: '', page: 0, size: 10 },
+      commentQuery: { status: 'PENDING', bizType: '', bizId: '', keyword: '', page: 0, size: 10 },
+      selectedComments: [],
       comments: [],
       commentTotal: 0,
       contentQuery: { status: 'PUBLISHED', source: '', keyword: '', page: 0, size: 10 },
@@ -983,6 +1005,8 @@ export default {
         const params = Object.assign({}, this.commentQuery)
         if (!params.keyword) delete params.keyword
         if (!params.status) delete params.status
+        if (!params.bizType) delete params.bizType
+        if (!params.bizId) delete params.bizId
         const response = await listCommCommentReviews(params)
         const data = response.data || {}
         this.comments = data.items || []
@@ -1003,6 +1027,26 @@ export default {
       this.commentQuery.size = size
       this.commentQuery.page = 0
       this.loadComments()
+    },
+    handleCommentSelection(rows) {
+      this.selectedComments = rows
+    },
+    commentSourceLabel(bizType) {
+      return bizType === 'ACTIVITY' ? '活动' : '帖子'
+    },
+    handleCommentBatchReview(approved) {
+      const label = approved ? '通过' : '拒绝'
+      const count = this.selectedComments.length
+      this.$modal.confirm('确认' + label + '选中的 ' + count + ' 条评论？').then(async() => {
+        const result = await batchReviewCommComments({
+          commentIds: this.selectedComments.map(item => item.commentId),
+          approved: approved
+        })
+        const data = result.data || {}
+        this.$modal.msgSuccess('批量审核完成：成功 ' + (data.success || 0) + '，失败 ' + (data.failed || 0))
+        this.selectedComments = []
+        this.loadComments()
+      })
     },
     handleCommentReview(row, approved) {
       const label = approved ? '通过' : '拒绝'

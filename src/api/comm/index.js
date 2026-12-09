@@ -92,6 +92,14 @@ export function reviewCommComment(commentId, data) {
   })
 }
 
+export function batchReviewCommComments(data) {
+  return request({
+    url: BASE + '/comment/review/batch',
+    method: 'post',
+    data: data
+  })
+}
+
 export function offlineCommComment(commentId) {
   return request({
     url: BASE + '/comment/' + commentId + '/offline',
