@@ -798,8 +798,8 @@
         <el-form-item label="简介">
           <el-input v-model="groupDialog.description" type="textarea" :rows="2" maxlength="255" show-word-limit />
         </el-form-item>
-        <el-form-item label="封面地址">
-          <el-input v-model="groupDialog.avatar" maxlength="512" placeholder="EDD-OSS accessUrl" />
+        <el-form-item label="群组封面">
+          <comm-image-upload :value="groupAvatarImages" :limit="1" @input="handleGroupAvatarChange" />
         </el-form-item>
         <el-form-item label="加入方式">
           <el-select v-model="groupDialog.joinMode" style="width: 100%">
@@ -973,6 +973,10 @@ export default {
     activityImages() {
       const images = (this.activityRevision && this.activityRevision.images) || []
       return images.map(item => (item && item.url) || '').filter(url => !!url)
+    },
+    // 群组封面单图：复用 CommImageUpload（EDD-OSS 直传），组件值为数组，群组字段为单个 accessUrl
+    groupAvatarImages() {
+      return this.groupDialog.avatar ? [this.groupDialog.avatar] : []
     }
   },
   methods: {
@@ -1661,6 +1665,9 @@ export default {
           visible: true, groupId: '', name: '', groupType: 'CAR_FRIEND', vehicleSeriesId: '',
           description: '', avatar: '', joinMode: 'FREE', memberLimit: 500, ownerId: ''
         }
+    },
+    handleGroupAvatarChange(urls) {
+      this.groupDialog.avatar = (urls && urls[0]) || ''
     },
     async submitGroup() {
       if (!this.groupDialog.name) {
