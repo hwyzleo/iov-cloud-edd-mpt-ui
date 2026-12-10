@@ -354,92 +354,6 @@
         </el-table>
       </el-tab-pane>
 
-      <!-- ================= 文章 ================= -->
-      <el-tab-pane label="文章" name="article">
-        <el-form :inline="true" size="small">
-          <el-form-item label="来源">
-            <el-select v-model="query.article.sourceType" clearable placeholder="全部" style="width: 150px" @change="loadArticles">
-              <el-option label="官方文章" value="OFFICIAL" />
-              <el-option label="用户内容引用" value="UGC_REFERENCE" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="状态">
-            <el-select v-model="query.article.status" clearable placeholder="全部" style="width: 120px" @change="loadArticles">
-              <el-option label="已发布" value="PUBLISHED" />
-              <el-option label="已下线" value="OFFLINE" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="标题">
-            <el-input v-model="query.article.title" clearable placeholder="模糊匹配" @keyup.enter.native="loadArticles" />
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" size="mini" icon="el-icon-search" @click="loadArticles">搜索</el-button>
-            <el-button v-hasPermi="['mkt:cms:explore:add']" type="success" size="mini" icon="el-icon-plus" @click="openArticle()">新增文章</el-button>
-          </el-form-item>
-        </el-form>
-        <el-table v-loading="loading.article" :data="articleRows" size="small" border>
-          <el-table-column label="封面" width="110">
-            <template slot-scope="scope">
-              <img v-if="scope.row.cover" :src="scope.row.cover.url" class="thumb">
-            </template>
-          </el-table-column>
-          <el-table-column prop="title" label="标题" />
-          <el-table-column label="来源" width="140">
-            <template slot-scope="scope">{{ sourceTypeLabel(scope.row.sourceType) }}</template>
-          </el-table-column>
-          <el-table-column prop="summary" label="摘要" show-overflow-tooltip />
-          <el-table-column prop="revisionNo" label="修订号" width="90" />
-          <el-table-column label="修订状态" width="110">
-            <template slot-scope="scope">{{ revisionStatusLabel(scope.row.revisionStatus) }}</template>
-          </el-table-column>
-          <el-table-column label="根状态" width="100">
-            <template slot-scope="scope">{{ publishStateLabel(scope.row) }}</template>
-          </el-table-column>
-          <el-table-column label="操作" width="300">
-            <template slot-scope="scope">
-              <el-button v-hasPermi="['mkt:cms:explore:edit']" type="text" size="mini" @click="openArticle(scope.row)">修改</el-button>
-              <el-button
-                v-if="rowActions(scope.row).publish"
-                v-hasPermi="['mkt:cms:explore:publish']"
-                type="text"
-                size="mini"
-                @click="handlePublishArticle(scope.row)"
-              >发布</el-button>
-              <el-button
-                v-if="rowActions(scope.row).online"
-                v-hasPermi="['mkt:cms:explore:publish']"
-                type="text"
-                size="mini"
-                @click="handleOnlineArticle(scope.row)"
-              >上线</el-button>
-              <el-button
-                v-if="rowActions(scope.row).offline"
-                v-hasPermi="['mkt:cms:explore:offline']"
-                type="text"
-                size="mini"
-                style="color: #f56c6c"
-                @click="handleOfflineArticle(scope.row)"
-              >下线</el-button>
-              <el-button
-                v-if="rowActions(scope.row).remove"
-                v-hasPermi="['mkt:cms:explore:edit']"
-                type="text"
-                size="mini"
-                style="color: #f56c6c"
-                @click="handleDeleteArticle(scope.row)"
-              >删除</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-        <pagination
-          v-show="pageState.article.total > 0"
-          :total="pageState.article.total"
-          :page.sync="query.article.pageNum"
-          :limit.sync="query.article.pageSize"
-          @pagination="loadArticles"
-        />
-      </el-tab-pane>
-
       <!-- ================= 发布记录 ================= -->
       <el-tab-pane label="发布记录" name="release">
         <el-form :inline="true" size="small">
@@ -600,45 +514,6 @@
       <span slot="footer">
         <el-button size="small" @click="dialogs.card = false">取消</el-button>
         <el-button size="small" type="primary" :loading="saving" @click="submitCard">保存草稿</el-button>
-      </span>
-    </el-dialog>
-
-    <!-- ================= 文章编辑 ================= -->
-    <el-dialog :title="articleForm.articleId ? '修改文章' : '新增文章'" :visible.sync="dialogs.article" width="760px" append-to-body>
-      <el-form :model="articleForm" label-width="110px" size="small">
-        <el-form-item label="来源类型">
-          <el-radio-group v-model="articleForm.sourceType" :disabled="!!articleForm.articleId">
-            <el-radio label="OFFICIAL">官方文章</el-radio>
-            <el-radio label="UGC_REFERENCE">用户内容引用</el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item label="标题"><el-input v-model="articleForm.title" maxlength="255" /></el-form-item>
-        <el-form-item label="摘要"><el-input v-model="articleForm.summary" type="textarea" :rows="2" maxlength="1024" /></el-form-item>
-        <el-form-item label="文章图片">
-          <image-list-field v-model="articleForm.images" :max="9" :allowed-hosts="metadata.assetHosts || []" />
-        </el-form-item>
-        <el-form-item label="作者显示名"><el-input v-model="articleForm.authorName" maxlength="128" /></el-form-item>
-        <el-form-item label="作者头像 URL"><el-input v-model="articleForm.authorAvatarUrl" /></el-form-item>
-        <el-form-item label="展示时间">
-          <el-date-picker v-model="articleForm.displayAt" type="datetime" placeholder="默认当前时间" style="width: 100%" />
-        </el-form-item>
-        <template v-if="articleForm.sourceType === 'OFFICIAL'">
-          <el-form-item label="安全 HTML 正文">
-            <el-input v-model="articleForm.body" type="textarea" :rows="10" placeholder="允许段落、标题、强调、列表、安全链接与受控图片；脚本/iframe/SVG 等会被清洗" />
-          </el-form-item>
-        </template>
-        <template v-else>
-          <el-form-item label="来源内容标识"><el-input v-model="articleForm.sourceContentId" maxlength="128" /></el-form-item>
-          <el-form-item label="原生路由">
-            <el-select v-model="articleForm.nativeRouteCode" filterable style="width: 100%">
-              <el-option v-for="code in metadata.nativeRouteCodes || []" :key="code" :label="code" :value="code" />
-            </el-select>
-          </el-form-item>
-        </template>
-      </el-form>
-      <span slot="footer">
-        <el-button size="small" @click="dialogs.article = false">取消</el-button>
-        <el-button size="small" type="primary" :loading="saving" @click="submitArticle">保存草稿</el-button>
       </span>
     </el-dialog>
 
@@ -856,12 +731,6 @@ import {
   deleteExploreChannel,
   publishExploreChannel,
   listExploreArticles,
-  getExploreArticle,
-  createExploreArticle,
-  updateExploreArticle,
-  publishExploreArticle,
-  offlineExploreArticle,
-  deleteExploreArticle,
   listExploreCards,
   getExploreCard,
   createExploreCard,
@@ -891,8 +760,7 @@ import {
   revisionStatusLabel as resolveRevisionStatusLabel,
   publishStateLabel as resolvePublishStateLabel,
   contentRowActions,
-  releaseStatusLabel as resolveReleaseStatusLabel,
-  sourceTypeLabel as resolveSourceTypeLabel
+  releaseStatusLabel as resolveReleaseStatusLabel
 } from '@/utils/cms/exploreContent'
 import {
   COMMUNITY_FEED_SORTS,
@@ -935,14 +803,12 @@ export default {
       loading: {
         channel: false,
         card: false,
-        article: false,
         release: false,
         selector: false
       },
       saving: false,
       channelRows: [],
       cardRows: [],
-      articleRows: [],
       releaseRows: [],
       selectorRows: [],
       selectorType: '',
@@ -951,18 +817,15 @@ export default {
       cardOptions: [],
       activityOptions: [],
       pageState: {
-        article: { total: 0 },
         release: { total: 0 }
       },
       query: {
         card: { status: '', keyword: '' },
-        article: { sourceType: '', status: '', title: '', pageNum: 1, pageSize: 10 },
         release: { status: '', pageNum: 1, pageSize: 10 }
       },
       dialogs: {
         channel: false,
         card: false,
-        article: false,
         selector: false,
         publish: false,
         preview: false,
@@ -970,7 +833,6 @@ export default {
       },
       channelForm: {},
       cardForm: this.emptyCard(),
-      articleForm: this.emptyArticle(),
       cardArticlePick: '',
       publishForm: {
         requestId: '',
@@ -1021,7 +883,6 @@ export default {
       const name = tab.name
       if (name === 'channel') this.loadChannels()
       if (name === 'card') this.loadCards()
-      if (name === 'article') this.loadArticles()
       if (name === 'release') this.loadReleases()
     },
     handleChannelChange() {
@@ -1315,9 +1176,6 @@ export default {
     releaseStatusLabel(status) {
       return resolveReleaseStatusLabel(status)
     },
-    sourceTypeLabel(sourceType) {
-      return resolveSourceTypeLabel(sourceType)
-    },
     newRequestId() {
       const random = Math.random().toString(36).slice(2, 10)
       return ('chreq-' + Date.now().toString(36) + '-' + random).slice(0, 64)
@@ -1478,120 +1336,6 @@ export default {
         this.$modal.msgSuccess('卡片已上线')
         await this.loadCards()
       }).catch(() => {})
-    },
-    // ---------------- 文章 ----------------
-    async loadArticles() {
-      this.loading.article = true
-      try {
-        const res = await listExploreArticles({
-          sourceType: this.query.article.sourceType,
-          status: this.query.article.status,
-          title: this.query.article.title,
-          pageNum: this.query.article.pageNum,
-          pageSize: this.query.article.pageSize
-        })
-        this.articleRows = res.data.items || []
-        this.pageState.article.total = res.data.total || 0
-      } finally {
-        this.loading.article = false
-      }
-    },
-    emptyArticle() {
-      return {
-        articleId: null,
-        sourceType: 'OFFICIAL',
-        title: '',
-        summary: '',
-        images: [],
-        authorName: '',
-        authorAvatarUrl: '',
-        displayAt: null,
-        body: '',
-        sourceContentId: '',
-        nativeRouteCode: '',
-        lockVersion: null
-      }
-    },
-    async openArticle(row) {
-      if (!row) {
-        this.articleForm = this.emptyArticle()
-      } else {
-        const res = await getExploreArticle(row.articleId)
-        const detail = res.data || {}
-        this.articleForm = {
-          articleId: detail.articleId,
-          sourceType: detail.sourceType,
-          title: detail.title,
-          summary: detail.summary,
-          images: detail.images && detail.images.length ? detail.images : (detail.cover ? [detail.cover] : []),
-          authorName: detail.authorName,
-          authorAvatarUrl: detail.authorAvatarUrl,
-          displayAt: detail.displayAt ? new Date(detail.displayAt) : null,
-          body: detail.body || '',
-          sourceContentId: detail.sourceContentId || '',
-          nativeRouteCode: detail.nativeRouteCode || '',
-          lockVersion: detail.lockVersion
-        }
-      }
-      this.dialogs.article = true
-    },
-    async submitArticle() {
-      this.saving = true
-      try {
-        const payload = {
-          sourceType: this.articleForm.sourceType,
-          title: this.articleForm.title,
-          summary: this.articleForm.summary,
-          images: this.articleForm.images,
-          authorName: this.articleForm.authorName,
-          authorAvatarUrl: this.articleForm.authorAvatarUrl,
-          displayAt: this.toIso(this.articleForm.displayAt),
-          body: this.articleForm.sourceType === 'OFFICIAL' ? this.articleForm.body : null,
-          sourceContentId: this.articleForm.sourceType === 'UGC_REFERENCE' ? this.articleForm.sourceContentId : null,
-          nativeRouteCode: this.articleForm.sourceType === 'UGC_REFERENCE' ? this.articleForm.nativeRouteCode : null,
-          lockVersion: this.articleForm.lockVersion
-        }
-        if (this.articleForm.articleId) {
-          await updateExploreArticle(this.articleForm.articleId, payload)
-        } else {
-          await createExploreArticle(payload)
-        }
-        this.$modal.msgSuccess('文章草稿已保存')
-        this.dialogs.article = false
-        await this.loadArticles()
-        await this.loadPage()
-      } finally {
-        this.saving = false
-      }
-    },
-    handlePublishArticle(row) {
-      this.$modal.confirm('确认发布该文章修订？').then(async() => {
-        await publishExploreArticle(row.articleId, row.revisionId)
-        this.$modal.msgSuccess('文章已发布')
-        await this.loadArticles()
-      }).catch(() => {})
-    },
-    handleOfflineArticle(row) {
-      this.$modal.confirm('确认立即下线该文章？手机端将实时不再展示。').then(async() => {
-        await offlineExploreArticle(row.articleId)
-        this.$modal.msgSuccess('文章已下线')
-        await this.loadArticles()
-      }).catch(() => {})
-    },
-    handleOnlineArticle(row) {
-      this.$modal.confirm('确认将该文章恢复上线？将直接上线当前发布修订，不新建修订。').then(async() => {
-        await publishExploreArticle(row.articleId, row.currentRevisionId)
-        this.$modal.msgSuccess('文章已上线')
-        await this.loadArticles()
-      }).catch(() => {})
-    },
-    handleDeleteArticle(row) {
-      this.$modal.confirm('确认删除该文章？仅未被页面或卡片引用时可删除，删除后修订与图片一并清理且不可恢复。')
-        .then(async() => {
-          await deleteExploreArticle(row.articleId, row.lockVersion)
-          this.$modal.msgSuccess('文章已删除')
-          await this.loadArticles()
-        }).catch(() => {})
     },
     // ---------------- 发布记录 ----------------
     async loadReleases() {
