@@ -45,7 +45,7 @@
       </el-form-item>
       <el-form-item label="受控参数">
         <div v-for="(row, index) in paramRows" :key="index" class="param-row">
-          <el-select v-model="row.key" filterable placeholder="参数键" style="width: 45%">
+          <el-select v-model="row.key" filterable placeholder="参数键" style="width: 45%" @change="collectParams">
             <el-option v-for="key in metadata.nativeParamKeys || []" :key="key" :label="key" :value="key" />
           </el-select>
           <el-input v-model="row.value" placeholder="参数值" style="width: 45%; margin-left: 6px" @input="collectParams" />

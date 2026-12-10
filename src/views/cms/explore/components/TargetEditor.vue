@@ -70,22 +70,22 @@
 
     <template v-if="target.type === 'H5'">
       <el-form-item label="H5 地址">
-        <el-input v-model="target.url" placeholder="必须为白名单 origin 的绝对 HTTPS 地址" />
+        <el-input v-model="target.url" placeholder="必须为白名单 origin 的绝对 HTTPS 地址" @input="emit" />
       </el-form-item>
     </template>
 
     <template v-if="target.type === 'NATIVE'">
       <el-form-item label="原生路由">
-        <el-select v-model="target.routeCode" filterable placeholder="元数据下发的 routeCode" style="width: 100%">
+        <el-select v-model="target.routeCode" filterable placeholder="元数据下发的 routeCode" style="width: 100%" @change="emit">
           <el-option v-for="code in metadata.nativeRouteCodes || []" :key="code" :label="code" :value="code" />
         </el-select>
       </el-form-item>
       <el-form-item label="受控参数">
         <div v-for="(row, index) in paramRows" :key="index" class="param-row">
-          <el-select v-model="row.key" filterable placeholder="参数键" style="width: 45%">
+          <el-select v-model="row.key" filterable placeholder="参数键" style="width: 45%" @change="emit">
             <el-option v-for="key in metadata.nativeParamKeys || []" :key="key" :label="key" :value="key" />
           </el-select>
-          <el-input v-model="row.value" placeholder="参数值" style="width: 45%; margin-left: 6px" />
+          <el-input v-model="row.value" placeholder="参数值" style="width: 45%; margin-left: 6px" @input="emit" />
           <el-button type="text" icon="el-icon-delete" @click="removeParam(index)" />
         </div>
         <el-button type="text" icon="el-icon-plus" @click="addParam">添加参数</el-button>
@@ -227,7 +227,7 @@ export default {
     },
     removeParam(index) {
       this.paramRows.splice(index, 1)
-      this.collectParams()
+      this.emit()
     },
     collectParams() {
       const params = {}
