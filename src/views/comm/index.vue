@@ -707,13 +707,8 @@
             placeholder="支持 #话题# 与 @userId；正文与图片不可同时为空"
           />
         </el-form-item>
-        <el-form-item label="图片地址">
-          <div v-for="(url, index) in postEditor.images" :key="index" class="editor-image-row">
-            <el-input v-model="postEditor.images[index]" maxlength="512" placeholder="EDD-OSS accessUrl" />
-            <el-button type="text" size="mini" class="danger-text" @click="removeEditorImage(index)">删除</el-button>
-          </div>
-          <el-button v-if="postEditor.images.length < 9" type="text" size="mini" icon="el-icon-plus" @click="addEditorImage">添加图片</el-button>
-          <div class="form-hint">从 EDD-OSS 素材库复制 accessUrl；信息流最多展示前 9 张，详情展示全部</div>
+        <el-form-item label="图片">
+          <comm-image-upload v-model="postEditor.images" :limit="9" />
         </el-form-item>
         <el-form-item label="所属群组">
           <el-select v-model="postEditor.groupId" clearable filterable :disabled="postEditor.isEdit" placeholder="不选为全局帖子（运营无需是群成员）" style="width: 100%">
@@ -885,6 +880,7 @@ import {
 } from '@/api/comm'
 import { listAccount, getAccount } from '@/api/customer/account/info'
 import { getActivity } from '@/api/cms/activity'
+import CommImageUpload from './components/CommImageUpload'
 import {
   commentTargetId,
   commentTargetText as formatCommentTarget,
@@ -902,6 +898,7 @@ import {
 
 export default {
   name: 'CommManage',
+  components: { CommImageUpload },
   data() {
     return {
       activeTab: 'postReview',
@@ -1377,12 +1374,6 @@ export default {
     handleAuthorChange(userId) {
       const hit = this.authorOptions.find(item => item.userId === userId)
       this.postEditor.authorName = hit ? hit.nickname : ''
-    },
-    addEditorImage() {
-      this.postEditor.images.push('')
-    },
-    removeEditorImage(index) {
-      this.postEditor.images.splice(index, 1)
     },
     async loadEditorGroups() {
       if (this.groupOptions.length > 0) return
@@ -1920,11 +1911,5 @@ export default {
   margin-top: 4px;
   color: #e6a23c;
   font-size: 12px;
-}
-.editor-image-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
 }
 </style>

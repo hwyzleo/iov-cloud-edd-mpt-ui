@@ -75,6 +75,23 @@ export function updateCommPost(postId, data) {
   })
 }
 
+// ---------------- 发帖图片上传（EDD-OSS 直传） ----------------
+// 页面上直接选图上传：申请预签名 PUT → 浏览器直传 COS → 完成确认取 accessUrl
+export function generateCommImage(data) {
+  return request({
+    url: BASE + '/image/uploads',
+    method: 'post',
+    data: data
+  })
+}
+
+export function completeCommImage(objectId) {
+  return request({
+    url: BASE + '/image/uploads/' + objectId + '/complete',
+    method: 'post'
+  })
+}
+
 // ---------------- 评论审核 ----------------
 export function listCommCommentReviews(query) {
   return request({
