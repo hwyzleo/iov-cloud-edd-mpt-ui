@@ -107,12 +107,17 @@
               <el-tag :type="scope.row.bizType === 'ACTIVITY' ? 'warning' : 'info'" size="mini">{{ commentSourceLabel(scope.row.bizType) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="所属对象" width="200" show-overflow-tooltip>
+          <el-table-column label="所属对象" width="210" show-overflow-tooltip>
             <template slot-scope="scope">
-              <span>{{ scope.row.bizType === 'ACTIVITY' ? '活动 · ' + scope.row.bizId : (scope.row.postId || scope.row.bizId) }}</span>
+              <span class="link-text" title="点击查看所属对象内容" @click="openCommentTarget(scope.row)">{{ commentTargetText(scope.row) }}</span>
             </template>
           </el-table-column>
-          <el-table-column prop="userId" label="评论人" width="120" />
+          <el-table-column label="评论人" width="190" show-overflow-tooltip>
+            <template slot-scope="scope">
+              <span v-if="scope.row.userId" class="link-text" title="点击查看评论人账号信息" @click="openUserProfile(scope.row.userId)">{{ commentAuthorText(scope.row) }}</span>
+              <span v-else>-</span>
+            </template>
+          </el-table-column>
           <el-table-column prop="content" label="内容" min-width="240" show-overflow-tooltip />
           <el-table-column label="楼中楼" width="110">
             <template slot-scope="scope">{{ scope.row.rootId === '0' ? '一级' : '回复' }}</template>
@@ -507,7 +512,7 @@
     <el-dialog title="帖子详情" :visible.sync="postDetail.visible" width="720px">
       <div v-if="postDetail.post">
         <p><strong>帖子标识：</strong>{{ postDetail.post.postId }}</p>
-        <p><strong>作者：</strong>{{ postDetail.post.userId }}</p>
+        <p><strong>作者：</strong>{{ postDetail.post.authorName ? postDetail.post.authorName + '（' + postDetail.post.userId + '）' : postDetail.post.userId }}</p>
         <p><strong>状态：</strong>{{ postStatusLabel(postDetail.post.status) }}
           <el-tag v-if="postDetail.post.sensitiveHit" type="warning" size="mini" class="gap-left">命中敏感词</el-tag>
         </p>
@@ -531,6 +536,69 @@
           </el-table-column>
         </el-table>
       </div>
+    </el-dialog>
+
+    <!-- 活动详情（评论所属对象为活动时查看，内容来自 mkt-cms） -->
+    <el-dialog title="活动详情" :visible.sync="activityDetail.visible" width="720px">
+      <div v-loading="activityDetail.loading" class="detail-body">
+        <template v-if="activityDetail.activity">
+          <p><strong>活动标识：</strong>{{ activityDetail.activity.activityId }}</p>
+          <p><strong>活动标题：</strong>{{ activityDetail.activity.title || '-' }}</p>
+          <p><strong>摘要：</strong>{{ activityDetail.activity.summary || '-' }}</p>
+          <p><strong>地区：</strong>{{ activityDetail.activity.regionText || '-' }}</p>
+          <p><strong>活动时间：</strong>{{ formatTime(activityDetail.activity.startAt) }} ~ {{ formatTime(activityDetail.activity.endAt) }}</p>
+          <p><strong>状态：</strong>
+            <el-tag :type="activityPublishStateTag(activityDetail.activity)" size="mini">{{ activityPublishStateLabel(activityDetail.activity) }}</el-tag>
+            <el-tag type="info" size="mini" class="gap-left">{{ activityPhaseLabel(activityDetail.activity.phase) }}</el-tag>
+            <el-tag v-if="activityDetail.activity.hasUnpublishedChanges" type="warning" size="mini" class="gap-left">存在未发布变更</el-tag>
+          </p>
+          <p><strong>互动开关：</strong>{{ activityRevision ? (activityRevision.commentable ? '评论开启' : '评论关闭') : '-' }} / {{ activityRevision ? (activityRevision.likeable ? '点赞开启' : '点赞关闭') : '-' }}</p>
+          <p><strong>互动：</strong>
+            <span v-if="activityDetail.activity.interactionsUnavailable">社区服务暂不可用</span>
+            <span v-else>赞 {{ activityDetail.activity.likeCount == null ? 0 : activityDetail.activity.likeCount }} / 评 {{ activityDetail.activity.commentCount == null ? 0 : activityDetail.activity.commentCount }}</span>
+          </p>
+          <p><strong>正文：</strong></p>
+          <!-- eslint-disable-next-line vue/no-v-html -->
+          <div v-if="activityBody" class="activity-body" v-html="activityBody" />
+          <div v-else class="detail-empty-text">-</div>
+          <p><strong>图片：</strong></p>
+          <div v-if="activityImages.length > 0" class="detail-images">
+            <img v-for="(image, index) in activityImages" :key="index" :src="image" class="detail-thumb" alt="">
+          </div>
+          <div v-else class="detail-empty-text">-</div>
+        </template>
+        <el-empty v-else-if="!activityDetail.loading" :description="activityDetail.error || '未查询到活动内容'" />
+      </div>
+      <span slot="footer">
+        <el-button size="small" @click="activityDetail.visible = false">关闭</el-button>
+      </span>
+    </el-dialog>
+
+    <!-- 评论人账号信息（CIAM） -->
+    <el-dialog title="评论人账号信息" :visible.sync="userProfileDialog.visible" width="560px">
+      <div v-loading="userProfileDialog.loading" class="detail-body">
+        <template v-if="userProfileDialog.detail">
+          <p><strong>用户标识：</strong>{{ userProfileDialog.detail.userId }}</p>
+          <p><strong>昵称：</strong>{{ userProfileDialog.detail.nickname || '-' }}</p>
+          <p><strong>账号状态：</strong>
+            <el-tag :type="userStatusTag(userProfileDialog.detail.userStatus)" size="mini">{{ userStatusLabel(userProfileDialog.detail.userStatus) }}</el-tag>
+          </p>
+          <p><strong>性别：</strong>{{ genderLabel(userProfileDialog.detail.gender) }}</p>
+          <p><strong>登录标识：</strong>{{ identityTypeLabel(userProfileDialog.detail.identityType) }}
+            <span v-if="userProfileDialog.detail.identityValue"> · {{ userProfileDialog.detail.identityValue }}</span>
+          </p>
+          <p><strong>注册来源：</strong>{{ registerSourceLabel(userProfileDialog.detail.registerSource) }}</p>
+          <p><strong>注册渠道：</strong>{{ userProfileDialog.detail.registerChannel || '-' }}</p>
+          <p><strong>注册时间：</strong>{{ formatTime(userProfileDialog.detail.createTime) }}</p>
+          <p><strong>最近登录：</strong>{{ formatTime(userProfileDialog.detail.lastLoginTime) }}</p>
+          <p><strong>备注：</strong>{{ userProfileDialog.detail.description || '-' }}</p>
+          <div class="form-hint">昵称/头像以 CIAM 账号信息为准；评论区展示昵称仅在账号可解析时显示</div>
+        </template>
+        <el-empty v-else-if="!userProfileDialog.loading" :description="userProfileDialog.error || '未查询到账号信息'" />
+      </div>
+      <span slot="footer">
+        <el-button size="small" @click="userProfileDialog.visible = false">关闭</el-button>
+      </span>
     </el-dialog>
 
     <!-- 审核 -->
@@ -815,7 +883,22 @@ import {
   disbandCommGroup, listCommGroupPosts,
   getCommDashboard
 } from '@/api/comm'
-import { listAccount } from '@/api/customer/account/info'
+import { listAccount, getAccount } from '@/api/customer/account/info'
+import { getActivity } from '@/api/cms/activity'
+import {
+  commentTargetId,
+  commentTargetText as formatCommentTarget,
+  commentAuthorText as formatCommentAuthor,
+  userStatusLabel as formatUserStatusLabel,
+  userStatusTag as formatUserStatusTag,
+  registerSourceLabel as formatRegisterSourceLabel,
+  genderLabel as formatGenderLabel,
+  identityTypeLabel as formatIdentityTypeLabel,
+  activityPublishStateLabel as formatActivityPublishStateLabel,
+  activityPublishStateTag as formatActivityPublishStateTag,
+  activityPhaseLabel as formatActivityPhaseLabel,
+  activityDisplayRevision
+} from '@/utils/comm/commentReview'
 
 export default {
   name: 'CommManage',
@@ -868,6 +951,8 @@ export default {
       reviewDialog: { visible: false, mode: 'single', postId: '', approved: true, reason: '' },
       reportDialog: { visible: false, reportId: '', handleResult: 'OFFLINE', handleRemark: '' },
       banDialog: { visible: false, userId: '', originUserId: '', banType: 'MUTE', reason: '', endTime: null },
+      activityDetail: { visible: false, loading: false, activity: null, error: '' },
+      userProfileDialog: { visible: false, loading: false, detail: null, error: '' },
       topicDialog: { visible: false, topicId: '', name: '', description: '', icon: '', top: false, status: 'NORMAL' },
       wordDialog: { visible: false, originWord: '', word: '', category: 'DEFAULT', level: 'MANUAL', status: 'ENABLED' },
       groupDialog: {
@@ -879,6 +964,19 @@ export default {
   },
   created() {
     this.loadPosts()
+  },
+  computed: {
+    // 活动正文/开关的展示修订：已发布优先，从未发布时回退草稿（与活动管理页一致）
+    activityRevision() {
+      return activityDisplayRevision(this.activityDetail.activity)
+    },
+    activityBody() {
+      return (this.activityRevision && this.activityRevision.body) || ''
+    },
+    activityImages() {
+      const images = (this.activityRevision && this.activityRevision.images) || []
+      return images.map(item => (item && item.url) || '').filter(url => !!url)
+    }
   },
   methods: {
     handleTabClick(tab) {
@@ -1033,6 +1131,76 @@ export default {
     },
     commentSourceLabel(bizType) {
       return bizType === 'ACTIVITY' ? '活动' : '帖子'
+    },
+    commentTargetText(row) {
+      return formatCommentTarget(row)
+    },
+    commentAuthorText(row) {
+      return formatCommentAuthor(row)
+    },
+    userStatusLabel(status) {
+      return formatUserStatusLabel(status)
+    },
+    userStatusTag(status) {
+      return formatUserStatusTag(status)
+    },
+    registerSourceLabel(source) {
+      return formatRegisterSourceLabel(source)
+    },
+    genderLabel(gender) {
+      return formatGenderLabel(gender)
+    },
+    identityTypeLabel(identityType) {
+      return formatIdentityTypeLabel(identityType)
+    },
+    activityPublishStateLabel(activity) {
+      return formatActivityPublishStateLabel(activity)
+    },
+    activityPublishStateTag(activity) {
+      return formatActivityPublishStateTag(activity)
+    },
+    activityPhaseLabel(phase) {
+      return formatActivityPhaseLabel(phase)
+    },
+    // 点击所属对象：帖子走 comm 帖子详情，活动走 cms 活动详情
+    async openCommentTarget(row) {
+      const targetId = commentTargetId(row)
+      if (!targetId) {
+        this.$modal.msgWarning('该评论缺少所属对象标识')
+        return
+      }
+      if (row.bizType === 'ACTIVITY') {
+        await this.openActivityDetail(targetId)
+        return
+      }
+      try {
+        await this.openPostDetail(targetId)
+      } catch (e) {
+        // 请求拦截器已提示（帖子不存在/无权限），此处吞掉未处理拒绝
+      }
+    },
+    async openActivityDetail(activityId) {
+      this.activityDetail = { visible: true, loading: true, activity: null, error: '' }
+      try {
+        const response = await getActivity(activityId)
+        this.activityDetail.activity = response.data || null
+      } catch (e) {
+        this.activityDetail.error = '活动内容不可查看（需内容管理·活动查询权限）或活动不存在'
+      } finally {
+        this.activityDetail.loading = false
+      }
+    },
+    async openUserProfile(userId) {
+      if (!userId) return
+      this.userProfileDialog = { visible: true, loading: true, detail: null, error: '' }
+      try {
+        const response = await getAccount(userId)
+        this.userProfileDialog.detail = response.data || null
+      } catch (e) {
+        this.userProfileDialog.error = '账号信息不可查看或账号不存在'
+      } finally {
+        this.userProfileDialog.loading = false
+      }
     },
     handleCommentBatchReview(approved) {
       const label = approved ? '通过' : '拒绝'
@@ -1695,6 +1863,38 @@ export default {
   object-fit: cover;
   border-radius: 4px;
   border: 1px solid #ebeef5;
+}
+.link-text {
+  color: #409eff;
+  cursor: pointer;
+}
+.link-text:hover {
+  text-decoration: underline;
+}
+.detail-body {
+  min-height: 60px;
+}
+.detail-body p {
+  margin: 0 0 8px;
+  line-height: 20px;
+  word-break: break-all;
+}
+.detail-empty-text {
+  color: #909399;
+  font-size: 13px;
+}
+.activity-body {
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 8px 12px;
+  border: 1px solid #ebeef5;
+  border-radius: 4px;
+  background: #fafafa;
+  font-size: 13px;
+  line-height: 20px;
+}
+.activity-body >>> img {
+  max-width: 100%;
 }
 .metric-row {
   margin-bottom: 12px;
