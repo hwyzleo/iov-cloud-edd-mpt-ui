@@ -99,6 +99,15 @@ export function offlineExploreArticle(articleId) {
   })
 }
 
+// 删除未被页面或卡片引用的文章（被引用时后端返回 105009，只能下线保留历史）
+export function deleteExploreArticle(articleId, lockVersion) {
+  return request({
+    url: BASE + '/articles/' + articleId,
+    method: 'delete',
+    params: { lockVersion: lockVersion }
+  })
+}
+
 // ---------------- 卡片 ----------------
 export function listExploreCards(query) {
   return request({

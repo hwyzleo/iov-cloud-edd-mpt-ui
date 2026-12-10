@@ -322,24 +322,31 @@
             <template slot-scope="scope">{{ revisionStatusLabel(scope.row.revisionStatus) }}</template>
           </el-table-column>
           <el-table-column label="根状态" width="100">
-            <template slot-scope="scope">{{ contentStatusLabel(scope.row.status) }}</template>
+            <template slot-scope="scope">{{ publishStateLabel(scope.row) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="220">
+          <el-table-column label="操作" width="260">
             <template slot-scope="scope">
               <el-button v-hasPermi="['mkt:cms:explore:edit']" type="text" size="mini" @click="openCard(scope.row)">修改</el-button>
               <el-button
+                v-if="rowActions(scope.row).publish"
                 v-hasPermi="['mkt:cms:explore:publish']"
                 type="text"
                 size="mini"
-                :disabled="scope.row.revisionStatus !== 'DRAFT'"
                 @click="handlePublishCard(scope.row)"
               >发布</el-button>
               <el-button
+                v-if="rowActions(scope.row).online"
+                v-hasPermi="['mkt:cms:explore:publish']"
+                type="text"
+                size="mini"
+                @click="handleOnlineCard(scope.row)"
+              >上线</el-button>
+              <el-button
+                v-if="rowActions(scope.row).offline"
                 v-hasPermi="['mkt:cms:explore:offline']"
                 type="text"
                 size="mini"
                 style="color: #f56c6c"
-                :disabled="scope.row.status === 'OFFLINE'"
                 @click="handleOfflineCard(scope.row)"
               >下线</el-button>
             </template>
@@ -386,26 +393,41 @@
             <template slot-scope="scope">{{ revisionStatusLabel(scope.row.revisionStatus) }}</template>
           </el-table-column>
           <el-table-column label="根状态" width="100">
-            <template slot-scope="scope">{{ contentStatusLabel(scope.row.status) }}</template>
+            <template slot-scope="scope">{{ publishStateLabel(scope.row) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="220">
+          <el-table-column label="操作" width="300">
             <template slot-scope="scope">
               <el-button v-hasPermi="['mkt:cms:explore:edit']" type="text" size="mini" @click="openArticle(scope.row)">修改</el-button>
               <el-button
+                v-if="rowActions(scope.row).publish"
                 v-hasPermi="['mkt:cms:explore:publish']"
                 type="text"
                 size="mini"
-                :disabled="scope.row.revisionStatus !== 'DRAFT'"
                 @click="handlePublishArticle(scope.row)"
               >发布</el-button>
               <el-button
+                v-if="rowActions(scope.row).online"
+                v-hasPermi="['mkt:cms:explore:publish']"
+                type="text"
+                size="mini"
+                @click="handleOnlineArticle(scope.row)"
+              >上线</el-button>
+              <el-button
+                v-if="rowActions(scope.row).offline"
                 v-hasPermi="['mkt:cms:explore:offline']"
                 type="text"
                 size="mini"
                 style="color: #f56c6c"
-                :disabled="scope.row.status === 'OFFLINE'"
                 @click="handleOfflineArticle(scope.row)"
               >下线</el-button>
+              <el-button
+                v-if="rowActions(scope.row).remove"
+                v-hasPermi="['mkt:cms:explore:edit']"
+                type="text"
+                size="mini"
+                style="color: #f56c6c"
+                @click="handleDeleteArticle(scope.row)"
+              >删除</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -839,6 +861,7 @@ import {
   updateExploreArticle,
   publishExploreArticle,
   offlineExploreArticle,
+  deleteExploreArticle,
   listExploreCards,
   getExploreCard,
   createExploreCard,
@@ -866,7 +889,8 @@ import {
 } from '@/utils/cms/exploreCard'
 import {
   revisionStatusLabel as resolveRevisionStatusLabel,
-  contentStatusLabel as resolveContentStatusLabel,
+  publishStateLabel as resolvePublishStateLabel,
+  contentRowActions,
   releaseStatusLabel as resolveReleaseStatusLabel,
   sourceTypeLabel as resolveSourceTypeLabel
 } from '@/utils/cms/exploreContent'
@@ -1282,8 +1306,11 @@ export default {
     revisionStatusLabel(status) {
       return resolveRevisionStatusLabel(status)
     },
-    contentStatusLabel(status) {
-      return resolveContentStatusLabel(status)
+    publishStateLabel(row) {
+      return resolvePublishStateLabel(row)
+    },
+    rowActions(row) {
+      return contentRowActions(row)
     },
     releaseStatusLabel(status) {
       return resolveReleaseStatusLabel(status)
@@ -1445,6 +1472,13 @@ export default {
         await this.loadCards()
       }).catch(() => {})
     },
+    handleOnlineCard(row) {
+      this.$modal.confirm('确认将该卡片恢复上线？将直接上线当前发布修订，不新建修订。').then(async() => {
+        await publishExploreCard(row.cardId, row.currentRevisionId)
+        this.$modal.msgSuccess('卡片已上线')
+        await this.loadCards()
+      }).catch(() => {})
+    },
     // ---------------- 文章 ----------------
     async loadArticles() {
       this.loading.article = true
@@ -1543,6 +1577,21 @@ export default {
         this.$modal.msgSuccess('文章已下线')
         await this.loadArticles()
       }).catch(() => {})
+    },
+    handleOnlineArticle(row) {
+      this.$modal.confirm('确认将该文章恢复上线？将直接上线当前发布修订，不新建修订。').then(async() => {
+        await publishExploreArticle(row.articleId, row.currentRevisionId)
+        this.$modal.msgSuccess('文章已上线')
+        await this.loadArticles()
+      }).catch(() => {})
+    },
+    handleDeleteArticle(row) {
+      this.$modal.confirm('确认删除该文章？仅未被页面或卡片引用时可删除，删除后修订与图片一并清理且不可恢复。')
+        .then(async() => {
+          await deleteExploreArticle(row.articleId, row.lockVersion)
+          this.$modal.msgSuccess('文章已删除')
+          await this.loadArticles()
+        }).catch(() => {})
     },
     // ---------------- 发布记录 ----------------
     async loadReleases() {
