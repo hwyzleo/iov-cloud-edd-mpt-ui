@@ -74,11 +74,11 @@
             <div class="component-header">
               <span class="drag-handle">⋮⋮</span>
               <strong>{{ componentTypeLabel(component.type) }}</strong>
-              <el-tag v-if="isCommunityType(component.type)" size="mini" type="warning">社区实时</el-tag>
+              <el-tag v-if="isZeroItemType(component.type)" size="mini" type="warning">{{ liveTagLabel(component.type) }}</el-tag>
               <el-input-number v-model="component.sortNo" :min="0" :step="10" size="mini" controls-position="right" style="width: 100px" />
               <span class="component-actions">
                 <el-button
-                  v-if="!isCommunityType(component.type)"
+                  v-if="!isZeroItemType(component.type)"
                   type="text"
                   icon="el-icon-plus"
                   @click="openSelector(component, ci)"
@@ -138,16 +138,49 @@
                   <el-option v-for="n in communityGroupColumns" :key="n" :label="n + ' 列'" :value="n" />
                 </el-select>
               </template>
+              <template v-else-if="component.type === 'ACTIVITY_FEED'">
+                <el-select v-model="component.config.style" size="mini" style="width: 150px">
+                  <el-option
+                    v-for="option in activityFeedStyles"
+                    :key="option.value"
+                    :label="option.label"
+                    :value="option.value"
+                  />
+                </el-select>
+                <el-select
+                  v-if="component.config.style === 'ADAPTIVE_GRID'"
+                  v-model="component.config.columns"
+                  size="mini"
+                  style="width: 90px"
+                >
+                  <el-option v-for="n in activityFeedColumns" :key="n" :label="n + ' 列'" :value="n" />
+                </el-select>
+                <el-input-number
+                  v-model="component.config.maxItems"
+                  :min="1"
+                  :max="activityFeedMaxItemsMax"
+                  size="mini"
+                  controls-position="right"
+                  style="width: 140px"
+                />
+                <span class="config-hint">首屏条数</span>
+              </template>
             </div>
 
-            <div v-if="isCommunityType(component.type)" class="community-hint">
-              社区内容实时读取（零条目，无需添加）；内容变化无需重新发布页面；社区不可用时该区块降级为空并标记不可用。
+            <div v-if="isZeroItemType(component.type)" class="community-hint">
+              <span v-if="isActivityFeed(component.type)">
+                活动内容实时读取（零条目，无需添加）；活动上下线与开始/结束无需重新发布页面；
+                互动计数不可用时显示「-」并标记。
+              </span>
+              <span v-else>
+                社区内容实时读取（零条目，无需添加）；内容变化无需重新发布页面；社区不可用时该区块降级为空并标记不可用。
+              </span>
               <span class="community-summary">{{ componentConfigSummary(component) }}</span>
             </div>
             <div v-else-if="!component.items || component.items.length === 0" class="empty-items">
               暂无条目，点击「添加条目」从已发布内容中选择
             </div>
-            <template v-if="!isCommunityType(component.type)">
+            <template v-if="!isZeroItemType(component.type)">
               <div
                 v-for="(item, ii) in component.items"
                 :key="item.itemId || (item.refRevisionId + '-' + ii + '-' + ci)"
@@ -680,6 +713,35 @@
                 </div>
               </div>
             </template>
+            <template v-else-if="component.type === 'ACTIVITY_FEED'">
+              <div v-if="!component.items || !component.items.length" class="community-unavailable">
+                暂无活动
+              </div>
+              <div
+                v-else
+                class="activity-list"
+                :class="'activity-style-' + (component.style || 'ADAPTIVE_GRID')"
+                :style="cardGridStyle(component)"
+              >
+                <div v-for="item in component.items" :key="item.activityId" class="activity-cell">
+                  <img v-if="item.cover && item.cover.url" :src="item.cover.url">
+                  <div class="activity-info">
+                    <div class="activity-title">{{ item.title }}</div>
+                    <div v-if="item.summary" class="activity-summary">{{ item.summary }}</div>
+                    <div class="activity-meta">
+                      {{ item.regionText || '-' }} · {{ activityPhaseLabel(item.phase) }}
+                    </div>
+                    <div class="activity-meta">
+                      赞 {{ interactionCountText(item.likeCount, item.interactionsUnavailable) }}
+                      · 评 {{ interactionCountText(item.commentCount, item.interactionsUnavailable) }}
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div v-if="component.total !== undefined" class="community-more">
+                共 {{ component.total }} 个活动（页码分页第 {{ (component.page || 0) + 1 }} 页）
+              </div>
+            </template>
             <template v-else-if="component.type === 'COMMUNITY_FEED'">
               <div v-if="component.unavailable" class="community-unavailable">
                 社区内容暂不可用（已降级为空，不影响其余区块）
@@ -746,8 +808,8 @@
         </el-descriptions>
         <div v-for="component in releaseDetail.components || []" :key="component.componentId" class="snapshot-component">
           <strong>{{ componentTypeLabel(component.type) }}（排序 {{ component.sortNo }}）</strong>
-          <div v-if="isCommunityType(component.type)" class="empty-items">
-            社区组件零条目：发布只固定组件与受控配置，社区内容实时读取
+          <div v-if="isZeroItemType(component.type)" class="empty-items">
+            {{ componentTypeLabel(component.type) }}为零条目动态组件：发布只固定组件与受控配置，内容实时读取
           </div>
           <div v-for="item in component.items" :key="item.itemId" class="snapshot-item">
             <span>#{{ item.sortNo }}</span>
@@ -813,7 +875,13 @@ import {
   COMMUNITY_GROUP_TYPES,
   COMMUNITY_GROUP_STYLES,
   COMMUNITY_GROUP_COLUMNS,
+  ACTIVITY_FEED,
+  ACTIVITY_FEED_STYLES,
+  ACTIVITY_FEED_COLUMNS,
+  ACTIVITY_FEED_MAX_ITEMS_MAX,
   isCommunityType as isCommunityComponentType,
+  isActivityFeedType as isActivityFeedComponentType,
+  isZeroItemType as isZeroItemComponentType,
   componentTypeLabel as resolveComponentTypeLabel,
   communityGroupTypeLabel,
   buildDefaultComponentConfig,
@@ -832,6 +900,9 @@ export default {
       communityGroupTypes: COMMUNITY_GROUP_TYPES,
       communityGroupStyles: COMMUNITY_GROUP_STYLES,
       communityGroupColumns: COMMUNITY_GROUP_COLUMNS,
+      activityFeedStyles: ACTIVITY_FEED_STYLES,
+      activityFeedColumns: ACTIVITY_FEED_COLUMNS,
+      activityFeedMaxItemsMax: ACTIVITY_FEED_MAX_ITEMS_MAX,
       channels: [],
       channelCode: '',
       currentReleaseId: null,
@@ -956,7 +1027,7 @@ export default {
         lockVersion: data.lockVersion || 0,
         components: (data.components || []).map(component => ({
           ...component,
-          config: isCommunityComponentType(component.type)
+          config: isZeroItemComponentType(component.type)
             ? normalizeCommunityConfig(component.type, component.config)
             : (component.config || {})
         }))
@@ -971,6 +1042,10 @@ export default {
       if (isCommunityComponentType(type)) {
         this.$modal.msgSuccess(
           '已添加社区组件：内容按社区实时读取，无需添加条目，只维护受控配置')
+      }
+      if (isActivityFeedComponentType(type)) {
+        this.$modal.msgSuccess(
+          '已添加活动列表组件：活动按 CMS 实时读取，无需添加条目，只维护受控配置')
       }
       this.page.components.push({
         type: type,
@@ -1033,7 +1108,7 @@ export default {
             type: component.type,
             sortNo: component.sortNo,
             config: this.componentConfigPayload(component),
-            items: isCommunityComponentType(component.type)
+            items: isZeroItemComponentType(component.type)
               ? []
               : (component.items || []).map(item => ({
                 itemType: item.itemType,
@@ -1103,8 +1178,8 @@ export default {
       }).catch(() => {})
     },
     openSelector(component, index) {
-      if (isCommunityComponentType(component.type)) {
-        this.$modal.msgError('社区组件按社区实时内容读取，不支持添加内容条目')
+      if (isZeroItemComponentType(component.type)) {
+        this.$modal.msgError(this.componentTypeLabel(component.type) + '按实时内容读取，不支持添加内容条目')
         return
       }
       this.selectorType = component.type
@@ -1546,6 +1621,28 @@ export default {
     isCommunityType(type) {
       return isCommunityComponentType(type)
     },
+    isActivityFeed(type) {
+      return isActivityFeedComponentType(type)
+    },
+    isZeroItemType(type) {
+      return isZeroItemComponentType(type)
+    },
+    liveTagLabel(type) {
+      return type === ACTIVITY_FEED ? '活动实时' : '社区实时'
+    },
+    activityPhaseLabel(phase) {
+      if (phase === 'UPCOMING') return '未开始'
+      if (phase === 'ONGOING') return '进行中'
+      if (phase === 'ENDED') return '已结束'
+      return phase || '-'
+    },
+    /**
+     * 互动计数展示：不可用时显示「-」，不展示伪 0
+     */
+    interactionCountText(count, unavailable) {
+      if (unavailable || count === null || count === undefined) return '-'
+      return count
+    },
     componentConfigSummary(component) {
       return communityConfigSummary(component)
     },
@@ -1566,7 +1663,7 @@ export default {
      * 提交前规范化组件配置：社区组件只保留受控配置且恒为零条目
      */
     componentConfigPayload(component) {
-      if (isCommunityComponentType(component.type)) {
+      if (isZeroItemComponentType(component.type)) {
         return normalizeCommunityConfig(component.type, component.config)
       }
       return component.config || {}
@@ -2019,5 +2116,67 @@ export default {
 }
 .group-style-IMAGE_TEXT_LIST .group-meta {
   text-align: left;
+}
+.config-hint {
+  font-size: 11px;
+  color: #909399;
+}
+.activity-list {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.activity-cell {
+  background: #1f1f1f;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.activity-cell img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+.activity-info {
+  padding: 6px;
+}
+.activity-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #f2f2f2;
+}
+.activity-summary {
+  font-size: 11px;
+  color: #c0c4cc;
+  margin-top: 2px;
+}
+.activity-meta {
+  font-size: 10px;
+  color: #9a9a9a;
+  margin-top: 4px;
+}
+.activity-list.activity-style-HORIZONTAL_SCROLL {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  grid-template-columns: none;
+  padding-bottom: 4px;
+}
+.activity-style-HORIZONTAL_SCROLL .activity-cell {
+  flex: 0 0 140px;
+}
+.activity-list.activity-style-IMAGE_TEXT_LIST {
+  display: flex;
+  flex-direction: column;
+  grid-template-columns: none;
+}
+.activity-style-IMAGE_TEXT_LIST .activity-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.activity-style-IMAGE_TEXT_LIST .activity-cell img {
+  width: 84px;
+  height: 84px;
+  aspect-ratio: auto;
 }
 </style>
