@@ -103,7 +103,7 @@
           icon="el-icon-plus"
           size="mini"
           @click="handleAdd"
-          v-hasPermi="['user:account:account:add']"
+          v-hasPermi="['user:account:create', 'user:account:account:add']"
         >新增
         </el-button>
       </el-col>
@@ -115,7 +115,7 @@
           size="mini"
           :disabled="single"
           @click="handleUpdate"
-          v-hasPermi="['user:account:account:edit']"
+          v-hasPermi="['user:account:update', 'user:account:account:edit']"
         >修改
         </el-button>
       </el-col>
@@ -144,6 +144,17 @@
       <el-table-column label="账号类型" prop="identityType" width="100" align="center">
         <template slot-scope="scope">
           <span>{{ getIdentityTypeLabel(scope.row.identityType) }}</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="头像" width="70" align="center">
+        <template slot-scope="scope">
+          <el-avatar
+            v-if="scope.row.avatarUrl"
+            :size="32"
+            :src="scope.row.avatarUrl"
+            fit="cover"
+          />
+          <span v-else>-</span>
         </template>
       </el-table-column>
       <el-table-column label="账号" prop="identityValue" width="195"/>
@@ -183,7 +194,7 @@
             type="text"
             icon="el-icon-edit"
             @click="handleUpdate(scope.row)"
-            v-hasPermi="['user:account:account:edit']"
+            v-hasPermi="['user:account:update', 'user:account:account:edit']"
           >修改
           </el-button>
           <el-button
@@ -193,7 +204,7 @@
             icon="el-icon-delete-solid"
             style="margin-left: 8px;"
             @click="handleDelete(scope.row)"
-            v-hasPermi="['user:account:account:remove']"
+            v-hasPermi="['user:account:delete', 'user:account:account:remove']"
           >物理删除
           </el-button>
         </template>
@@ -220,14 +231,14 @@
       <el-form ref="form" :model="form" :rules="rules" label-width="100px">
         <el-form-item label="账号类型" prop="identityType">
           <el-select v-model="form.identityType" placeholder="请选择账号类型" style="width: 100%" :disabled="!!form.userId">
-            <el-option label="手机号" value="MOBILE" />
-            <el-option label="邮箱" value="EMAIL" />
+            <el-option label="手机号" value="mobile" />
+            <el-option label="邮箱" value="email" />
           </el-select>
         </el-form-item>
-        <el-form-item v-if="form.identityType === 'MOBILE'" label="手机号" prop="mobile" :required="form.identityType === 'MOBILE'">
+        <el-form-item v-if="form.identityType === 'mobile'" label="手机号" prop="mobile" :required="form.identityType === 'mobile'">
           <el-input v-model="form.mobile" placeholder="请输入手机号" :disabled="!!form.userId"/>
         </el-form-item>
-        <el-form-item v-if="form.identityType === 'EMAIL'" label="邮箱" prop="email" :required="form.identityType === 'EMAIL'">
+        <el-form-item v-if="form.identityType === 'email'" label="邮箱" prop="email" :required="form.identityType === 'email'">
           <el-input v-model="form.email" placeholder="请输入邮箱" :disabled="!!form.userId"/>
         </el-form-item>
         <el-form-item v-if="!form.userId" label="密码" prop="password">
@@ -235,6 +246,30 @@
         </el-form-item>
         <el-form-item label="昵称" prop="nickname">
           <el-input v-model="form.nickname" placeholder="请输入昵称"/>
+        </el-form-item>
+        <el-form-item label="头像" prop="avatarUrl">
+          <div class="account-avatar-uploader" v-hasPermi="['user:account:avatar:upload', 'user:account:account:edit']">
+            <el-avatar
+              :size="64"
+              :src="avatarPreview || form.avatarUrl"
+              icon="el-icon-user-solid"
+              fit="cover"
+            />
+            <div class="account-avatar-actions">
+              <input
+                ref="avatarInput"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                style="display: none"
+                @change="handleAvatarChange"
+              >
+              <el-button size="mini" plain type="primary" :loading="avatarUploading" @click="chooseAvatar">
+                {{ avatarPreview ? '重新选择' : '选择图片' }}
+              </el-button>
+              <el-button v-if="avatarPreview" size="mini" type="text" @click="clearAvatar">取消选择</el-button>
+            </div>
+          </div>
+          <div class="account-avatar-tip">支持 JPG/PNG/WebP、不超过 10 MiB；新增账号保存成功后自动上传</div>
         </el-form-item>
         <el-form-item label="性别" prop="gender">
           <el-select v-model="form.gender" placeholder="请选择性别" style="width: 100%">
@@ -261,8 +296,16 @@ import {
   getAccount,
   addAccount,
   updateAccount,
-  delAccount
+  delAccount,
+  requestAccountAvatarUpload,
+  completeAccountAvatarUpload
 } from "@/api/customer/account/info";
+import {
+  describeAvatarFailure,
+  normalizeIdentityType,
+  uploadAccountAvatar,
+  validateAccountAvatarFile
+} from "./accountAvatar";
 import {getBrand} from "@/api/mdm/brand";
 import PushStatusDrawer from "@/views/customer/account/components/PushStatusDrawer";
 
@@ -314,6 +357,10 @@ export default {
       },
       // 表单参数
       form: {},
+      // 头像上传（SEC-CIAM-DSN-CR-012）：选择文件后随保存一起提交
+      avatarFile: null,
+      avatarPreview: "",
+      avatarUploading: false,
       // 表单校验
       rules: {
         identityType: [
@@ -321,7 +368,7 @@ export default {
         ],
         mobile: [
           { validator: (rule, value, callback) => {
-              if (this.form.identityType === 'MOBILE') {
+              if (this.form.identityType === 'mobile') {
                 if (!value) {
                   callback(new Error("手机号不能为空"))
                 } else if (!/^1[3-9]\d{9}$/.test(value)) {
@@ -336,7 +383,7 @@ export default {
         ],
         email: [
           { validator: (rule, value, callback) => {
-              if (this.form.identityType === 'EMAIL') {
+              if (this.form.identityType === 'email') {
                 if (!value) {
                   callback(new Error("邮箱不能为空"))
                 } else if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(value)) {
@@ -358,7 +405,7 @@ export default {
   },
   watch: {
     'form.identityType'(val) {
-      this.$refs.form.validateField(val === 'MOBILE' ? 'mobile' : 'email')
+      this.$refs.form.validateField(val === 'mobile' ? 'mobile' : 'email')
     }
   },
   methods: {
@@ -477,13 +524,16 @@ export default {
     },
     // 表单重置
     reset() {
+      this.clearAvatar();
       this.form = {
         userId: undefined,
-        identityType: 'MOBILE',
+        identityType: 'mobile',
         mobile: undefined,
+        email: undefined,
         nickname: undefined,
         gender: undefined,
-        remark: undefined
+        remark: undefined,
+        avatarUrl: undefined
       };
       this.resetForm("form");
     },
@@ -522,16 +572,18 @@ export default {
         return
       }
       getAccount(userId).then(response => {
-        const data = response.data
-        const identityType = data.identityType || 'MOBILE'
+        const data = response.data || {}
+        // 历史数据可能为大写 MOBILE/EMAIL，统一按域标签值回填（SEC-CIAM-DSN-CR-012 缺陷修复）
+        const identityType = normalizeIdentityType(data.identityType)
         this.form = {
           userId: data.userId,
           identityType: identityType,
-          mobile: identityType === 'MOBILE' ? data.identityValue : undefined,
-          email: identityType === 'EMAIL' ? data.identityValue : undefined,
+          mobile: identityType === 'mobile' ? data.identityValue : undefined,
+          email: identityType === 'email' ? data.identityValue : undefined,
           nickname: data.nickname,
           gender: data.gender,
-          remark: data.description
+          remark: data.description,
+          avatarUrl: data.avatarUrl
         };
         this.open = true;
       });
@@ -544,27 +596,75 @@ export default {
         if (valid) {
           // 根据身份类型清理不需要的字段
           const submitData = { ...form }
-          if (submitData.identityType === 'MOBILE') {
+          if (submitData.identityType === 'mobile') {
             submitData.email = undefined
-          } else if (submitData.identityType === 'EMAIL') {
+          } else if (submitData.identityType === 'email') {
             submitData.mobile = undefined
           }
 
           if (submitData.userId != undefined) {
-            updateAccount(submitData).then(response => {
+            updateAccount(submitData).then(() => {
               this.$modal.msgSuccess("修改成功");
+              const userId = submitData.userId
               this.open = false;
-              this.getList();
+              return this.uploadPendingAvatar(userId).then(() => this.getList())
             });
           } else {
             addAccount(submitData).then(response => {
+              const userId = (response && response.data) || ''
               this.$modal.msgSuccess("新增成功");
               this.open = false;
-              this.getList();
+              // 新增为两段式：先建账号取得 userId，再上传头像（SEC-CIAM-DSN-CR-012 §17.7）
+              return this.uploadPendingAvatar(userId).then(() => this.getList())
             });
           }
         }
       });
+    },
+    // ---- 头像上传（SEC-CIAM-DSN-CR-012：申请 → 直传 COS → 完成确认）----
+    chooseAvatar() {
+      if (this.avatarUploading) return
+      if (this.$refs.avatarInput) this.$refs.avatarInput.click()
+    },
+    handleAvatarChange(event) {
+      const file = event.target && event.target.files ? event.target.files[0] : null
+      // 允许重复选择同一文件
+      if (event.target) event.target.value = ''
+      if (!file) return
+      const check = validateAccountAvatarFile(file)
+      if (!check.ok) {
+        this.$modal.msgError(check.message)
+        return
+      }
+      if (this.avatarPreview) URL.revokeObjectURL(this.avatarPreview)
+      this.avatarFile = file
+      this.avatarPreview = URL.createObjectURL(file)
+    },
+    clearAvatar() {
+      if (this.avatarPreview) URL.revokeObjectURL(this.avatarPreview)
+      this.avatarFile = null
+      this.avatarPreview = ''
+    },
+    /** 保存成功后上传待提交头像；失败不回滚账号，仅提示重试 */
+    uploadPendingAvatar(userId) {
+      if (!this.avatarFile) return Promise.resolve()
+      this.avatarUploading = true
+      return uploadAccountAvatar({
+        userId: userId,
+        file: this.avatarFile,
+        requestTicket: requestAccountAvatarUpload,
+        completeUpload: completeAccountAvatarUpload
+      }).then(() => {
+        this.$modal.msgSuccess("头像上传成功")
+      }).catch(error => {
+        const failure = describeAvatarFailure(error && error.stage, error)
+        if (!failure.alreadyNotified) {
+          this.$modal.msgError("账号已保存，头像上传失败：" + failure.message)
+        }
+      }).finally(() => {
+        this.avatarUploading = false
+        this.clearAvatar()
+      })
     },
     /** 物理删除按钮操作 */
     handleDelete(row) {
@@ -586,3 +686,20 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.account-avatar-uploader {
+  display: flex;
+  align-items: center;
+}
+
+.account-avatar-actions {
+  margin-left: 12px;
+}
+
+.account-avatar-tip {
+  color: #909399;
+  font-size: 12px;
+  line-height: 18px;
+}
+</style>
