@@ -447,7 +447,9 @@
               <el-tag :type="groupStatusTag(scope.row.status)" size="mini">{{ groupStatusLabel(scope.row.status) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="ownerId" label="群主" width="120" show-overflow-tooltip />
+          <el-table-column label="群主" width="150" show-overflow-tooltip>
+            <template slot-scope="scope">{{ ownerText(scope.row) }}</template>
+          </el-table-column>
           <el-table-column label="创建时间" width="170">
             <template slot-scope="scope">{{ formatTime(scope.row.createdAt) }}</template>
           </el-table-column>
@@ -814,7 +816,24 @@
           <div class="form-hint">缺省 500；不得小于当前成员数</div>
         </el-form-item>
         <el-form-item v-if="!groupDialog.groupId" label="群主用户">
-          <el-input v-model="groupDialog.ownerId" maxlength="64" placeholder="留空则默认建群运营本人" />
+          <el-select
+            v-model="groupDialog.ownerId"
+            filterable
+            remote
+            clearable
+            :remote-method="searchOwnerAccounts"
+            :loading="ownerLoading"
+            placeholder="输入 userId 或昵称搜索社区账号"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="item in ownerOptions"
+              :key="item.userId"
+              :label="(item.nickname || item.userId) + '（' + item.userId + '）'"
+              :value="item.userId"
+            />
+          </el-select>
+          <div class="form-hint">留空则默认建群运营本人；群主必须是真实社区账号（昵称/头像取自 CIAM，不可手写）</div>
         </el-form-item>
       </el-form>
       <span slot="footer">
@@ -944,6 +963,8 @@ export default {
       },
       authorOptions: [],
       authorLoading: false,
+      ownerOptions: [],
+      ownerLoading: false,
       groupOptions: [],
       reviewDialog: { visible: false, mode: 'single', postId: '', approved: true, reason: '' },
       reportDialog: { visible: false, reportId: '', handleResult: 'OFFLINE', handleRemark: '' },
@@ -1355,25 +1376,45 @@ export default {
       }
       this.authorLoading = true
       try {
-        // CIAM 账号查询对 userId/nickname 为 AND 关系，此处按输入形态单字段查询，命中为空再换另一字段
-        const preferUserId = /^[0-9A-Za-z_-]+$/.test(keyword)
-        const query = async(field) => {
-          const params = { pageNum: 1, pageSize: 20 }
-          params[field] = keyword
-          const response = await listAccount(params)
-          const data = response.data || response
-          return data.rows || data.items || []
-        }
-        let rows = await query(preferUserId ? 'userId' : 'nickname')
-        if (rows.length === 0) {
-          rows = await query(preferUserId ? 'nickname' : 'userId')
-        }
+        const rows = await this.queryAccounts(keyword)
         this.authorOptions = rows
           .map(item => ({ userId: item.userId, nickname: item.nickname }))
           .filter(item => !!item.userId)
       } finally {
         this.authorLoading = false
       }
+    },
+    // 群主账号远程搜索：与运营发帖作者一致，只能选真实 CIAM 社区账号，避免手写错位 userId
+    async searchOwnerAccounts(keyword) {
+      if (!keyword) {
+        this.ownerOptions = []
+        return
+      }
+      this.ownerLoading = true
+      try {
+        const rows = await this.queryAccounts(keyword)
+        this.ownerOptions = rows
+          .map(item => ({ userId: item.userId, nickname: item.nickname }))
+          .filter(item => !!item.userId)
+      } finally {
+        this.ownerLoading = false
+      }
+    },
+    // CIAM 账号查询对 userId/nickname 为 AND 关系，此处按输入形态单字段查询，命中为空再换另一字段
+    async queryAccounts(keyword) {
+      const preferUserId = /^[0-9A-Za-z_-]+$/.test(keyword)
+      const query = async(field) => {
+        const params = { pageNum: 1, pageSize: 20 }
+        params[field] = keyword
+        const response = await listAccount(params)
+        const data = response.data || response
+        return data.rows || data.items || []
+      }
+      let rows = await query(preferUserId ? 'userId' : 'nickname')
+      if (rows.length === 0) {
+        rows = await query(preferUserId ? 'nickname' : 'userId')
+      }
+      return rows
     },
     handleAuthorChange(userId) {
       const hit = this.authorOptions.find(item => item.userId === userId)
@@ -1655,6 +1696,7 @@ export default {
       this.loadGroups()
     },
     openGroup(row) {
+      this.ownerOptions = []
       this.groupDialog = row
         ? {
           visible: true, groupId: row.groupId, name: row.name, groupType: row.groupType,
@@ -1823,6 +1865,11 @@ export default {
     groupStatusTag(status) {
       const tags = { NORMAL: 'success', BANNED: 'danger', DISBANDED: 'info' }
       return tags[status] || 'info'
+    },
+    // 群主展示：昵称（userId）；CIAM 不可用或旧数据缺昵称时回退 userId
+    ownerText(row) {
+      if (!row || !row.ownerId) return '-'
+      return row.ownerName ? row.ownerName + '（' + row.ownerId + '）' : row.ownerId
     }
   }
 }
