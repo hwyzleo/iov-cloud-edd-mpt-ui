@@ -32,9 +32,9 @@ pipeline {
         // 注：Jenkins 的 choice 参数不支持默认值字段，第一项即默认值
         choice(
             name: 'APP_MEMORY_LIMIT',
-            choices: ['512m', '768m', '1024m', '256m', '1536m'],
+            choices: ['128m', '192m', '256m', '512m', '1024m'],
             description: '''容器内存上限（docker run --memory），同时用作 memory-swap 以禁用 swap。
-本项目为 nginx 静态站点容器，512m 已相当宽裕：
+本项目为 nginx 静态站点容器，128m 已相当宽裕：
 静态资源由宿主内核 page cache 承载，不占用容器 RSS，除非存在超大文件下载或异常内存增长。
 若因内存不足被 OOMKilled，请上调该值。'''
         )
