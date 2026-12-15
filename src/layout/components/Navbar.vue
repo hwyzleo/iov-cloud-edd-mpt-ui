@@ -9,7 +9,7 @@
       <template v-if="device!=='mobile'">
         <search id="header-search" class="right-menu-item" />
 
-        <el-tooltip content="租户切换" effect="dark" placement="bottom">
+        <el-tooltip :content="$t('navbar.tenantSwitch')" effect="dark" placement="bottom">
           <el-dropdown class="right-menu-item hover-effect" trigger="click">
             <div class="tenant-trigger">
               <svg-icon icon-class="international" class-name="right-menu-icon" />
@@ -17,13 +17,12 @@
               <i class="el-icon-arrow-down el-icon--right" />
             </div>
             <el-dropdown-menu slot="dropdown">
-              <el-dropdown-item>租户A</el-dropdown-item>
-              <el-dropdown-item>租户B</el-dropdown-item>
+              <el-dropdown-item>{{ $t('navbar.tenantSwitch') }}</el-dropdown-item>
             </el-dropdown-menu>
           </el-dropdown>
         </el-tooltip>
 
-        <el-tooltip content="告警通知" effect="dark" placement="bottom">
+        <el-tooltip :content="$t('navbar.alarmNotice')" effect="dark" placement="bottom">
           <div class="right-menu-item hover-effect">
             <el-badge :value="3" class="alarm-badge">
               <svg-icon icon-class="bell" class-name="right-menu-icon" />
@@ -33,11 +32,23 @@
 
         <screenfull id="screenfull" class="right-menu-item hover-effect" />
 
-        <el-tooltip content="布局大小" effect="dark" placement="bottom">
+        <el-tooltip :content="$t('navbar.layoutSize')" effect="dark" placement="bottom">
           <size-select id="size-select" class="right-menu-item hover-effect" />
         </el-tooltip>
 
       </template>
+
+      <el-dropdown class="right-menu-item hover-effect language-dropdown" trigger="click" @command="handleSetLang">
+        <div class="language-trigger">
+          <svg-icon icon-class="international" class-name="right-menu-icon" />
+          <span class="language-name">{{ langLabel }}</span>
+          <i class="el-icon-arrow-down el-icon--right" />
+        </div>
+        <el-dropdown-menu slot="dropdown">
+          <el-dropdown-item command="zh-CN" :disabled="lang === 'zh-CN'">{{ $t('navbar.zhCN') }}</el-dropdown-item>
+          <el-dropdown-item command="en-US" :disabled="lang === 'en-US'">{{ $t('navbar.enUS') }}</el-dropdown-item>
+        </el-dropdown-menu>
+      </el-dropdown>
 
       <el-dropdown class="avatar-container right-menu-item hover-effect" trigger="click">
         <div class="avatar-wrapper">
@@ -46,13 +57,13 @@
         </div>
         <el-dropdown-menu slot="dropdown">
           <router-link to="/user/profile">
-            <el-dropdown-item>个人中心</el-dropdown-item>
+            <el-dropdown-item>{{ $t('navbar.profile') }}</el-dropdown-item>
           </router-link>
           <el-dropdown-item @click.native="setting = true">
-            <span>布局设置</span>
+            <span>{{ $t('navbar.layoutSetting') }}</span>
           </el-dropdown-item>
           <el-dropdown-item divided @click.native="logout">
-            <span>退出登录</span>
+            <span>{{ $t('navbar.logout') }}</span>
           </el-dropdown-item>
         </el-dropdown-menu>
       </el-dropdown>
@@ -87,8 +98,12 @@ export default {
     ...mapGetters([
       'sidebar',
       'avatar',
-      'device'
+      'device',
+      'lang'
     ]),
+    langLabel() {
+      return this.lang === 'en-US' ? this.$t('navbar.enUS') : this.$t('navbar.zhCN')
+    },
     setting: {
       get() {
         return this.$store.state.settings.showSettings
@@ -107,13 +122,17 @@ export default {
     }
   },
   methods: {
+    handleSetLang(lang) {
+      if (lang === this.lang) return
+      this.$store.dispatch('lang/changeLang', lang)
+    },
     toggleSideBar() {
       this.$store.dispatch('app/toggleSideBar')
     },
     async logout() {
-      this.$confirm('确定注销并退出系统吗？', '提示', {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
+      this.$confirm(this.$t('navbar.logoutConfirm'), this.$t('common.tip'), {
+        confirmButtonText: this.$t('common.confirm'),
+        cancelButtonText: this.$t('common.cancel'),
         type: 'warning'
       }).then(() => {
         this.$store.dispatch('LogOut').then(() => {

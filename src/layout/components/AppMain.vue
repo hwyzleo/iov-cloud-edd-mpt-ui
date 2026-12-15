@@ -20,7 +20,8 @@ export default {
       return this.$store.state.tagsView.cachedViews
     },
     key() {
-      return this.$route.path
+      // EDD-MPT-DSN-CR-003：切换语言时重挂载页面以重新加载字典与文案
+      return this.$route.path + '-' + this.$store.state.lang.lang
     }
   }
 }

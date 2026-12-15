@@ -149,6 +149,9 @@
         <el-form-item label="数据标签" prop="dictLabel">
           <el-input v-model="form.dictLabel" placeholder="请输入数据标签" />
         </el-form-item>
+        <el-form-item label="标签英文" prop="dictLabelEn">
+          <el-input v-model="form.dictLabelEn" placeholder="请输入字典标签英文" />
+        </el-form-item>
         <el-form-item label="数据键值" prop="dictValue">
           <el-input v-model="form.dictValue" placeholder="请输入数据键值" />
         </el-form-item>

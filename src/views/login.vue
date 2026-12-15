@@ -1,13 +1,17 @@
 <template>
   <div class="login">
     <el-form ref="loginForm" :model="loginForm" :rules="loginRules" class="login-form">
-      <h3 class="title">IOV后台管理系统</h3>
+      <h3 class="title">{{ $t('app.title') }}</h3>
+      <div class="login-lang-switch">
+        <el-button type="text" size="mini" :disabled="$store.state.lang.lang === 'zh-CN'" @click="switchLang('zh-CN')">{{ $t('navbar.zhCN') }}</el-button>
+        <el-button type="text" size="mini" :disabled="$store.state.lang.lang === 'en-US'" @click="switchLang('en-US')">{{ $t('navbar.enUS') }}</el-button>
+      </div>
       <el-form-item prop="username">
         <el-input
           v-model="loginForm.username"
           type="text"
           auto-complete="off"
-          placeholder="账号"
+          :placeholder="$t('login.username')"
         >
           <svg-icon slot="prefix" icon-class="user" class="el-input__icon input-icon" />
         </el-input>
@@ -17,7 +21,7 @@
           v-model="loginForm.password"
           type="password"
           auto-complete="off"
-          placeholder="密码"
+          :placeholder="$t('login.password')"
           @keyup.enter.native="handleLogin"
         >
           <svg-icon slot="prefix" icon-class="password" class="el-input__icon input-icon" />
@@ -27,7 +31,7 @@
         <el-input
           v-model="loginForm.code"
           auto-complete="off"
-          placeholder="验证码"
+          :placeholder="$t('login.captcha')"
           style="width: 63%"
           @keyup.enter.native="handleLogin"
         >
@@ -37,7 +41,7 @@
           <img :src="codeUrl" @click="getCode" class="login-code-img"/>
         </div>
       </el-form-item>
-      <el-checkbox v-model="loginForm.rememberMe" style="margin:0px 0px 25px 0px;">记住密码</el-checkbox>
+      <el-checkbox v-model="loginForm.rememberMe" style="margin:0px 0px 25px 0px;">{{ $t('login.rememberMe') }}</el-checkbox>
       <el-form-item style="width:100%;">
         <el-button
           :loading="loading"
@@ -46,11 +50,11 @@
           style="width:100%;"
           @click.native.prevent="handleLogin"
         >
-          <span v-if="!loading">登 录</span>
-          <span v-else>登 录 中...</span>
+          <span v-if="!loading">{{ $t('login.submit') }}</span>
+          <span v-else>{{ $t('login.submitting') }}</span>
         </el-button>
         <div style="float: right;" v-if="register">
-          <router-link class="link-type" :to="'/register'">立即注册</router-link>
+          <router-link class="link-type" :to="'/register'">{{ $t('login.registerLink') }}</router-link>
         </div>
       </el-form-item>
       <el-form-item style="width:100%;margin-top:-10px;">
@@ -60,7 +64,7 @@
           icon="el-icon-key"
           @click.native.prevent="handleSsoLogin"
         >
-          EIAM 单点登录
+          {{ $t('login.ssoLogin') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -90,12 +94,12 @@ export default {
       },
       loginRules: {
         username: [
-          { required: true, trigger: "blur", message: "请输入您的账号" }
+          { required: true, trigger: "blur", message: this.$t('login.usernameRequired') }
         ],
         password: [
-          { required: true, trigger: "blur", message: "请输入您的密码" }
+          { required: true, trigger: "blur", message: this.$t('login.passwordRequired') }
         ],
-        code: [{ required: true, trigger: "change", message: "请输入验证码" }]
+        code: [{ required: true, trigger: "change", message: this.$t('login.captchaRequired') }]
       },
       loading: false,
       // 验证码开关
@@ -118,6 +122,9 @@ export default {
     this.getCookie();
   },
   methods: {
+    switchLang(lang) {
+      this.$store.dispatch('lang/changeLang', lang)
+    },
     /** EIAM 单点登录：跳转授权端点，未登录时由 EIAM 展示登录页 */
     handleSsoLogin() {
       const state = Math.random().toString(36).slice(2) + Date.now().toString(36);

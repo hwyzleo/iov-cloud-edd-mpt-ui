@@ -70,6 +70,15 @@ export function changeUserStatus(userId, status) {
   })
 }
 
+// 保存账号语言偏好（EDD-MPT-DSN-CR-003）
+export function updateUserLang(lang) {
+  return request({
+    url: '/system/user/profile/lang',
+    method: 'put',
+    data: { lang: lang }
+  })
+}
+
 // 查询用户个人信息
 export function getUserProfile() {
   return request({

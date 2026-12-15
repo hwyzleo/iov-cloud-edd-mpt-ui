@@ -59,7 +59,7 @@ const user = {
     },
 
     // 获取用户信息
-    GetInfo({ commit, state }) {
+    GetInfo({ commit, state, dispatch }) {
       return new Promise((resolve, reject) => {
         getInfo().then(res => {
           const user = res.user
@@ -73,6 +73,10 @@ const user = {
           commit('SET_ID', user.userId)
           commit('SET_NAME', user.userName)
           commit('SET_AVATAR', avatar)
+          // EDD-MPT-DSN-CR-003：应用账号语言偏好（getInfo 下发）
+          if (user.lang) {
+            dispatch('lang/applyAccountLang', user.lang, { root: true })
+          }
           resolve(res)
         }).catch(error => {
           reject(error)
