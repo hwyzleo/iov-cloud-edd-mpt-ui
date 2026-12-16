@@ -18,7 +18,7 @@
         >
           <el-col :span="24">
             <el-form-item
-              label="选项名"
+              :label="$t('ui.option_name')"
               prop="label"
             >
               <el-input
@@ -30,7 +30,7 @@
           </el-col>
           <el-col :span="24">
             <el-form-item
-              label="选项值"
+              :label="$t('ui.option_value')"
               prop="value"
             >
               <el-input

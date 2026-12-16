@@ -41,19 +41,19 @@
             <el-input v-model="activeData.label" placeholder="请输入标题" />
           </el-form-item>
           <el-form-item v-if="activeData.placeholder!==undefined" label="占位提示">
-            <el-input v-model="activeData.placeholder" placeholder="请输入占位提示" />
+            <el-input v-model="activeData.placeholder" :placeholder="$t('ui.please_enter_placeholder')" />
           </el-form-item>
           <el-form-item v-if="activeData['start-placeholder']!==undefined" label="开始占位">
-            <el-input v-model="activeData['start-placeholder']" placeholder="请输入占位提示" />
+            <el-input v-model="activeData['start-placeholder']" :placeholder="$t('ui.please_enter_placeholder')" />
           </el-form-item>
           <el-form-item v-if="activeData['end-placeholder']!==undefined" label="结束占位">
-            <el-input v-model="activeData['end-placeholder']" placeholder="请输入占位提示" />
+            <el-input v-model="activeData['end-placeholder']" :placeholder="$t('ui.please_enter_placeholder')" />
           </el-form-item>
           <el-form-item v-if="activeData.span!==undefined" label="表单栅格">
             <el-slider v-model="activeData.span" :max="24" :min="1" :marks="{12:''}" @change="spanChange" />
           </el-form-item>
-          <el-form-item v-if="activeData.layout==='rowFormItem'" label="栅格间隔">
-            <el-input-number v-model="activeData.gutter" :min="0" placeholder="栅格间隔" />
+          <el-form-item v-if="activeData.layout==='rowFormItem'" :label="$t('ui.grid_gap')">
+            <el-input-number v-model="activeData.gutter" :min="0" :placeholder="$t('ui.grid_gap')" />
           </el-form-item>
           <el-form-item v-if="activeData.layout==='rowFormItem'" label="布局模式">
             <el-radio-group v-model="activeData.type">
@@ -78,7 +78,7 @@
               <el-radio-button label="bottom" />
             </el-radio-group>
           </el-form-item>
-          <el-form-item v-if="activeData.labelWidth!==undefined" label="标签宽度">
+          <el-form-item v-if="activeData.labelWidth!==undefined" :label="$t('ui.label_width')">
             <el-input v-model.number="activeData.labelWidth" type="number" placeholder="请输入标签宽度" />
           </el-form-item>
           <el-form-item v-if="activeData.style&&activeData.style.width!==undefined" label="组件宽度">
@@ -91,19 +91,19 @@
               @input="onDefaultValueInput"
             />
           </el-form-item>
-          <el-form-item v-if="activeData.tag==='el-checkbox-group'" label="至少应选">
+          <el-form-item v-if="activeData.tag==='el-checkbox-group'" :label="$t('ui.at_least')">
             <el-input-number
               :value="activeData.min"
               :min="0"
-              placeholder="至少应选"
+              :placeholder="$t('ui.at_least')"
               @input="$set(activeData, 'min', $event?$event:undefined)"
             />
           </el-form-item>
-          <el-form-item v-if="activeData.tag==='el-checkbox-group'" label="最多可选">
+          <el-form-item v-if="activeData.tag==='el-checkbox-group'" :label="$t('ui.at_most')">
             <el-input-number
               :value="activeData.max"
               :min="0"
-              placeholder="最多可选"
+              :placeholder="$t('ui.at_most')"
               @input="$set(activeData, 'max', $event?$event:undefined)"
             />
           </el-form-item>
@@ -130,23 +130,23 @@
           <el-form-item v-if="activeData.tag === 'el-cascader'" label="选项分隔符">
             <el-input v-model="activeData.separator" placeholder="请输入选项分隔符" />
           </el-form-item>
-          <el-form-item v-if="activeData.autosize !== undefined" label="最小行数">
-            <el-input-number v-model="activeData.autosize.minRows" :min="1" placeholder="最小行数" />
+          <el-form-item v-if="activeData.autosize !== undefined" :label="$t('ui.min_rows')">
+            <el-input-number v-model="activeData.autosize.minRows" :min="1" :placeholder="$t('ui.min_rows')" />
           </el-form-item>
-          <el-form-item v-if="activeData.autosize !== undefined" label="最大行数">
-            <el-input-number v-model="activeData.autosize.maxRows" :min="1" placeholder="最大行数" />
+          <el-form-item v-if="activeData.autosize !== undefined" :label="$t('ui.max_rows')">
+            <el-input-number v-model="activeData.autosize.maxRows" :min="1" :placeholder="$t('ui.max_rows')" />
           </el-form-item>
-          <el-form-item v-if="activeData.min !== undefined" label="最小值">
-            <el-input-number v-model="activeData.min" placeholder="最小值" />
+          <el-form-item v-if="activeData.min !== undefined" :label="$t('ui.min_value')">
+            <el-input-number v-model="activeData.min" :placeholder="$t('ui.min_value')" />
           </el-form-item>
-          <el-form-item v-if="activeData.max !== undefined" label="最大值">
-            <el-input-number v-model="activeData.max" placeholder="最大值" />
+          <el-form-item v-if="activeData.max !== undefined" :label="$t('ui.max_value')">
+            <el-input-number v-model="activeData.max" :placeholder="$t('ui.max_value')" />
           </el-form-item>
           <el-form-item v-if="activeData.step !== undefined" label="步长">
             <el-input-number v-model="activeData.step" placeholder="步数" />
           </el-form-item>
-          <el-form-item v-if="activeData.tag === 'el-input-number'" label="精度">
-            <el-input-number v-model="activeData.precision" :min="0" placeholder="精度" />
+          <el-form-item v-if="activeData.tag === 'el-input-number'" :label="$t('ui.precision')">
+            <el-input-number v-model="activeData.precision" :min="0" :placeholder="$t('ui.precision')" />
           </el-form-item>
           <el-form-item v-if="activeData.tag === 'el-input-number'" label="按钮位置">
             <el-radio-group v-model="activeData['controls-position']">
@@ -271,7 +271,7 @@
             />
           </el-form-item>
           <template v-if="['el-checkbox-group', 'el-radio-group', 'el-select'].indexOf(activeData.tag) > -1">
-            <el-divider>选项</el-divider>
+            <el-divider>{{ $t('ui.options') }}</el-divider>
             <draggable
               :list="activeData.options"
               :animation="340"
@@ -282,9 +282,9 @@
                 <div class="select-line-icon option-drag">
                   <i class="el-icon-s-operation" />
                 </div>
-                <el-input v-model="item.label" placeholder="选项名" size="small" />
+                <el-input v-model="item.label" :placeholder="$t('ui.option_name')" size="small" />
                 <el-input
-                  placeholder="选项值"
+                  :placeholder="$t('ui.option_value')"
                   size="small"
                   :value="item.value"
                   @input="setOptionValue(item, $event)"
@@ -308,7 +308,7 @@
           </template>
 
           <template v-if="['el-cascader'].indexOf(activeData.tag) > -1">
-            <el-divider>选项</el-divider>
+            <el-divider>{{ $t('ui.options') }}</el-divider>
             <el-form-item label="数据类型">
               <el-radio-group v-model="activeData.dataType" size="small">
                 <el-radio-button label="dynamic">
@@ -431,7 +431,7 @@
           <el-form-item v-if="activeData.tag === 'el-input-number'" label="严格步数">
             <el-switch v-model="activeData['step-strictly']" />
           </el-form-item>
-          <el-form-item v-if="activeData.tag === 'el-cascader'" label="是否多选">
+          <el-form-item v-if="activeData.tag === 'el-cascader'" :label="$t('ui.multiple')">
             <el-switch v-model="activeData.props.props.multiple" />
           </el-form-item>
           <el-form-item v-if="activeData.tag === 'el-cascader'" label="展示全路径">
@@ -461,7 +461,7 @@
           <el-form-item v-if="activeData.tag === 'el-select'" label="是否可搜索">
             <el-switch v-model="activeData.filterable" />
           </el-form-item>
-          <el-form-item v-if="activeData.tag === 'el-select'" label="是否多选">
+          <el-form-item v-if="activeData.tag === 'el-select'" :label="$t('ui.multiple')">
             <el-switch v-model="activeData.multiple" @change="multipleChange" />
           </el-form-item>
           <el-form-item v-if="activeData.required !== undefined" label="是否必填">
@@ -547,11 +547,11 @@
               </el-radio-button>
             </el-radio-group>
           </el-form-item>
-          <el-form-item label="标签宽度">
-            <el-input-number v-model="formConf.labelWidth" placeholder="标签宽度" />
+          <el-form-item :label="$t('ui.label_width')">
+            <el-input-number v-model="formConf.labelWidth" :placeholder="$t('ui.label_width')" />
           </el-form-item>
-          <el-form-item label="栅格间隔">
-            <el-input-number v-model="formConf.gutter" :min="0" placeholder="栅格间隔" />
+          <el-form-item :label="$t('ui.grid_gap')">
+            <el-input-number v-model="formConf.gutter" :min="0" :placeholder="$t('ui.grid_gap')" />
           </el-form-item>
           <el-form-item label="禁用表单">
             <el-switch v-model="formConf.disabled" />

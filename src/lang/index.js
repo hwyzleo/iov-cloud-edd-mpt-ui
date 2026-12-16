@@ -28,13 +28,18 @@ function applyElementLocale(locale) {
 applyElementLocale(DEFAULT_LOCALE)
 elementLocale.use(reactiveElementLang)
 
+// Element UI 组件内置文案（el.pagination.* 等）需合并进 vue-i18n 语言包：
+// Vue.use(Element, { i18n }) 会把 Element 文案统一委托给 vue-i18n 解析
+const zhMessages = Object.assign({}, zh, elementZhCN)
+const enMessages = Object.assign({}, en, elementEnUS)
+
 export const i18n = new VueI18n({
   locale: DEFAULT_LOCALE,
   fallbackLocale: DEFAULT_LOCALE,
   silentTranslationWarn: true,
   messages: {
-    'zh-CN': zh,
-    'en-US': en
+    'zh-CN': zhMessages,
+    'en-US': enMessages
   }
 })
 

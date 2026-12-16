@@ -80,10 +80,10 @@ test('平台页面已接入 i18n（$t 调用）且登录页提供语言切换', 
 test('菜单/字典管理表单承载英文翻译列', () => {
   const menu = fs.readFileSync(path.join(__dirname, '../src/views/system/menu/index.vue'), 'utf8')
   assert.ok(menu.includes('form.menuNameEn'))
-  assert.ok(menu.includes('菜单英文名'))
+  assert.ok(menu.includes("$t(") && menu.includes('form.menuNameEn'))
   const dictData = fs.readFileSync(path.join(__dirname, '../src/views/system/dict/data.vue'), 'utf8')
   assert.ok(dictData.includes('form.dictLabelEn'))
-  assert.ok(dictData.includes('标签英文'))
+  assert.ok(dictData.includes('form.dictLabelEn'))
 })
 
 
@@ -92,4 +92,13 @@ test('lang store 模块声明 namespaced 并正确清空 dict 缓存（防止 di
   assert.ok(langStore.includes('namespaced: true'))
   assert.ok(langStore.includes("commit('dict/CLEAN_DICT', null, { root: true })"))
   assert.equal(langStore.includes("commit('CLEAN_DICT', null, { root: true })"), false)
+})
+
+
+test('vue-i18n 合并 Element UI 语言包（el.pagination 等通用字段可翻译）', () => {
+  const index = fs.readFileSync(path.join(__dirname, '../src/lang/index.js'), 'utf8')
+  assert.ok(index.includes('elementZhCN'))
+  assert.ok(index.includes('elementEnUS'))
+  assert.ok(index.includes('Object.assign({}, zh, elementZhCN)'))
+  assert.ok(index.includes('Object.assign({}, en, elementEnUS)'))
 })

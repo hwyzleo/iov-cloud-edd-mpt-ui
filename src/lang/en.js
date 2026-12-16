@@ -1,3 +1,4 @@
+import ui from './en-ui.js'
 export default {
   app: {
     title: 'IOV Admin Portal'
@@ -311,5 +312,6 @@ export default {
     build: {
       title: 'Form Builder'
     }
-  }
+  },
+  ui
 }

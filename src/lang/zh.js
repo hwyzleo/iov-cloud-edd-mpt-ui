@@ -1,3 +1,4 @@
+import ui from './zh-ui.js'
 export default {
   app: {
     title: 'IOV后台管理系统'
@@ -311,5 +312,6 @@ export default {
     build: {
       title: '表单构建'
     }
-  }
+  },
+  ui
 }
