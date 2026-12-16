@@ -42,6 +42,7 @@ function walkLocal(routes, fn) {
 }
 
 const lang = {
+  namespaced: true,
   state: {
     lang: initI18nLocale()
   },
@@ -74,7 +75,7 @@ const lang = {
           updateUserLang(newLang).catch(() => {})
         }
         // 清空字典缓存，当前页面通过 AppMain router-view key 重挂载后重新拉取字典
-        commit('CLEAN_DICT', null, { root: true })
+        commit('dict/CLEAN_DICT', null, { root: true })
         // 重新拉取路由并回写标题（不重复 addRoutes，避免路由重复注册）
         getRouters().then((res) => {
           const serverRoutes = (res && res.data) || []

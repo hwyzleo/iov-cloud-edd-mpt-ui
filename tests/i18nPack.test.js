@@ -85,3 +85,11 @@ test('菜单/字典管理表单承载英文翻译列', () => {
   assert.ok(dictData.includes('form.dictLabelEn'))
   assert.ok(dictData.includes('标签英文'))
 })
+
+
+test('lang store 模块声明 namespaced 并正确清空 dict 缓存（防止 dispatch 静默失效）', () => {
+  const langStore = fs.readFileSync(path.join(__dirname, '../src/store/modules/lang.js'), 'utf8')
+  assert.ok(langStore.includes('namespaced: true'))
+  assert.ok(langStore.includes("commit('dict/CLEAN_DICT', null, { root: true })"))
+  assert.equal(langStore.includes("commit('CLEAN_DICT', null, { root: true })"), false)
+})
