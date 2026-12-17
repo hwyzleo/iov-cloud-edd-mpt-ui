@@ -1,7 +1,7 @@
 {
   "name": "mpt",
   "version": "3.6.5",
-  "description": "IOV管理系统",
+  "description": "后台管理系统",
   "author": "若依",
   "license": "MIT",
   "scripts": {
