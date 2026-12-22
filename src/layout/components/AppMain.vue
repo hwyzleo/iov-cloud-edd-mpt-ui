@@ -21,7 +21,8 @@ export default {
     },
     key() {
       // EDD-MPT-DSN-CR-003：切换语言时重挂载页面以重新加载字典与文案
-      return this.$route.path + '-' + this.$store.state.lang.lang
+      // EDD-MPT-DSN-CR-004：切换时区时重挂载页面以重新格式化全局时间（不做整页 reload）
+      return this.$route.path + '-' + this.$store.state.lang.lang + '-' + this.$store.state.timezone.timezone
     }
   }
 }

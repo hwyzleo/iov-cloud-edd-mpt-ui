@@ -82,6 +82,7 @@ export default {
     logout: 'Sign out',
     logoutConfirm: 'Are you sure to sign out?',
     language: 'Language',
+    timezone: 'Timezone',
     zhCN: '简体中文',
     enUS: 'English',
     layoutSize: 'Layout Size',

@@ -16,5 +16,6 @@ const getters = {
   defaultRoutes:state => state.permission.defaultRoutes,
   sidebarRouters:state => state.permission.sidebarRouters,
   lang: state => state.lang.lang,
+  timezone: state => state.timezone.timezone,
 }
 export default getters

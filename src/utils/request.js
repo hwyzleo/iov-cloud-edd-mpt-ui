@@ -7,6 +7,7 @@ import i18n from '@/lang'
 import { tansParams, blobValidate } from "@/utils/ruoyi";
 import cache from '@/plugins/cache'
 import { saveAs } from 'file-saver'
+import { DEFAULT_TIMEZONE, getBrowserTimezone, getCachedTimezone } from '@/utils/timezone'
 
 let downloadLoadingInstance;
 // 是否显示重新登录
@@ -21,12 +22,12 @@ const service = axios.create({
   timeout: 10000
 })
 
-// TSP-DSN-CR-015：浏览器时区不可得时，省略 X-Timezone 交后端默认（Asia/Shanghai），提示一次避免刷屏
+// EDD-MPT-DSN-CR-004：门户所选时区（账号偏好/本地缓存/浏览器/默认 Asia/Shanghai）；浏览器时区识别不到且无缓存时提示一次避免刷屏
 let timezoneFallbackWarned = false
 function warnTimezoneFallback() {
   if (timezoneFallbackWarned) return
   timezoneFallbackWarned = true
-  Message.warning('无法获取浏览器时区，时间将按后端默认时区（Asia/Shanghai）显示，筛选请按该时区填写')
+  Message.warning('无法获取浏览器时区，时间将按默认时区（Asia/Shanghai）显示，可在导航栏切换时区')
 }
 
 // request拦截器
@@ -41,15 +42,10 @@ service.interceptors.request.use(config => {
   // EDD-MPT-DSN-CR-003：门户多语言统一语言标识（业务页面直连请求同样携带）
   const currentLang = store.getters.lang || 'zh-CN'
   config.headers['Accept-Language'] = currentLang
-  // TSP-DSN-CR-015：展示时区参考，前端总带浏览器时区；后端按 X-Timezone > 默认 Asia/Shanghai 输出展示墙钟
-  try {
-    const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-    if (browserZone) {
-      config.headers['X-Timezone'] = browserZone
-    } else {
-      warnTimezoneFallback()
-    }
-  } catch (e) {
+  // EDD-MPT-DSN-CR-004：X-Timezone 统一取门户所选时区（TSP-DSN-CR-015 沿用 X-Timezone，后端按 X-Timezone > 默认 Asia/Shanghai 输出展示墙钟）
+  const currentTimezone = store.getters.timezone || DEFAULT_TIMEZONE
+  config.headers['X-Timezone'] = currentTimezone
+  if (!getBrowserTimezone() && !getCachedTimezone()) {
     warnTimezoneFallback()
   }
   // get请求映射params参数

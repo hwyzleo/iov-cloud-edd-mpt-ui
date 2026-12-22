@@ -82,6 +82,7 @@ export default {
     logout: '退出登录',
     logoutConfirm: '确定注销并退出系统吗？',
     language: '语言',
+    timezone: '时区',
     zhCN: '简体中文',
     enUS: 'English',
     layoutSize: '布局大小',

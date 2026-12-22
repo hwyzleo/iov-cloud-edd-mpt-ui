@@ -17,6 +17,19 @@
 
       </template>
 
+      <el-dropdown class="right-menu-item hover-effect timezone-dropdown" trigger="click" @command="handleSetTimezone">
+        <div class="timezone-trigger">
+          <i class="el-icon-time right-menu-icon" />
+          <span class="timezone-name">{{ timezoneLabel }}</span>
+          <i class="el-icon-arrow-down el-icon--right" />
+        </div>
+        <el-dropdown-menu slot="dropdown">
+          <el-dropdown-item v-for="tz in timezoneOptions" :key="tz" :command="tz" :disabled="tz === timezone">
+            {{ timezoneItemLabel(tz) }}
+          </el-dropdown-item>
+        </el-dropdown-menu>
+      </el-dropdown>
+
       <el-dropdown class="right-menu-item hover-effect language-dropdown" trigger="click" @command="handleSetLang">
         <div class="language-trigger">
           <svg-icon icon-class="international" class-name="right-menu-icon" />
@@ -58,6 +71,7 @@ import Hamburger from '@/components/Hamburger'
 import Screenfull from '@/components/Screenfull'
 import SizeSelect from '@/components/SizeSelect'
 import Search from '@/components/HeaderSearch'
+import { COMMON_TIMEZONES, formatTimezoneOffset } from '@/utils/timezone'
 
 export default {
   components: {
@@ -73,10 +87,22 @@ export default {
       'sidebar',
       'avatar',
       'device',
-      'lang'
+      'lang',
+      'timezone'
     ]),
     langLabel() {
       return this.lang === 'en-US' ? this.$t('navbar.enUS') : this.$t('navbar.zhCN')
+    },
+    timezoneOptions() {
+      const list = COMMON_TIMEZONES.slice()
+      if (this.timezone && list.indexOf(this.timezone) === -1) {
+        list.unshift(this.timezone)
+      }
+      return list
+    },
+    timezoneLabel() {
+      if (!this.timezone) return ''
+      return this.timezone + ' (' + formatTimezoneOffset(this.timezone) + ')'
     },
     setting: {
       get() {
@@ -99,6 +125,13 @@ export default {
     handleSetLang(lang) {
       if (lang === this.lang) return
       this.$store.dispatch('lang/changeLang', lang)
+    },
+    handleSetTimezone(tz) {
+      if (tz === this.timezone) return
+      this.$store.dispatch('timezone/changeTimezone', tz)
+    },
+    timezoneItemLabel(tz) {
+      return tz + ' (' + formatTimezoneOffset(tz) + ')'
     },
     toggleSideBar() {
       this.$store.dispatch('app/toggleSideBar')

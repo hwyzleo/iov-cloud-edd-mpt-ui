@@ -5,54 +5,65 @@
  * Copyright (c) 2019 ruoyi
  */
 
-// 日期格式化
+import {
+  formatInstant,
+  formatWallClock,
+  parseWallClockString,
+  parseZonedTimeString
+} from './timezone'
+
+/**
+ * 日期格式化（EDD-MPT-DSN-CR-004：统一按门户所选时区输出）。
+ * - 绝对时刻（epoch 秒/毫秒数字、Date、带 Z/偏移字符串）：换算到所选时区输出；
+ * - 无偏移墙钟字符串：按所选时区语义解析并原样展示，不做二次换算。
+ */
 export function parseTime(time, pattern) {
-  if (arguments.length === 0 || !time) {
+  if (arguments.length === 0 || time === null || time === undefined || time === '') {
     return null
   }
   const format = pattern || '{y}-{m}-{d} {h}:{i}:{s}'
-  let date
+  if (time instanceof Date) {
+    const ms = time.getTime()
+    return isNaN(ms) ? null : formatInstant(ms, format)
+  }
   if (typeof time === 'object') {
-    date = time
-  } else {
-    if ((typeof time === 'string') && (/^[0-9]+$/.test(time))) {
-      time = parseInt(time)
-    } else if (typeof time === 'string') {
-      time = time.replace(new RegExp(/-/gm), '/').replace('T', ' ').replace(new RegExp(/\.[\d]{3}/gm), '');
-    }
-    if ((typeof time === 'number') && (time.toString().length === 10)) {
-      time = time * 1000
-    }
-    date = new Date(time)
+    const ms = time && typeof time.getTime === 'function' ? time.getTime() : new Date(time).getTime()
+    return isNaN(ms) ? null : formatInstant(ms, format)
   }
-  const formatObj = {
-    y: date.getFullYear(),
-    m: date.getMonth() + 1,
-    d: date.getDate(),
-    h: date.getHours(),
-    i: date.getMinutes(),
-    s: date.getSeconds(),
-    a: date.getDay()
+  if (typeof time === 'number') {
+    if (!isFinite(time)) return null
+    const ms = time.toString().length === 10 ? time * 1000 : time
+    return formatInstant(ms, format)
   }
-  const time_str = format.replace(/{(y|m|d|h|i|s|a)+}/g, (result, key) => {
-    let value = formatObj[key]
-    // Note: getDay() returns 0 on Sunday
-    if (key === 'a') { return ['日', '一', '二', '三', '四', '五', '六'][value] }
-    if (result.length > 0 && value < 10) {
-      value = '0' + value
+  if (typeof time === 'string') {
+    const trimmed = time.trim()
+    if (!trimmed) return null
+    if (/^[0-9]+$/.test(trimmed)) {
+      const n = parseInt(trimmed, 10)
+      const ms = trimmed.length === 10 ? n * 1000 : n
+      return formatInstant(ms, format)
     }
-    return value || 0
-  })
-  return time_str
+    const wall = parseWallClockString(trimmed)
+    if (wall) {
+      return formatWallClock(wall, format)
+    }
+    const zonedMs = parseZonedTimeString(trimmed)
+    if (zonedMs !== null) {
+      return formatInstant(zonedMs, format)
+    }
+    const ms = new Date(trimmed).getTime()
+    return isNaN(ms) ? null : formatInstant(ms, format)
+  }
+  return null
 }
 
 /**
- * TSP 时间字段展示格式化（TSP-DSN-CR-015：传输为展示墙钟，直接按组件格式化）。
+ * TSP 时间字段展示格式化（TSP-DSN-CR-015 + EDD-MPT-DSN-CR-004 按门户所选时区）。
  * 兼容三种传输格式：
- * 1) epoch 毫秒/秒数字（绝对时刻）——本地化输出（兼容旧数据）；
- * 2) 带时区标记字符串（如 "...Z" / "...+08:00"，绝对时刻）——解析后本地化输出；
+ * 1) epoch 毫秒/秒数字（绝对时刻）——输出到所选时区（兼容旧数据）；
+ * 2) 带时区标记字符串（如 "...Z" / "...+08:00"，绝对时刻）——解析后输出到所选时区；
  * 3) 无偏移 ISO 字符串——后端已按展示时区（X-Timezone/默认 Asia/Shanghai）输出的展示墙钟，
- *    直接取年月日时分秒格式化，不做 UTC/本地二次换算（禁止 new Date(无时区字符串) 猜时区）。
+ *    按所选时区语义取年月日时分秒原样格式化，不做二次换算（禁止 new Date(无时区字符串) 猜时区）。
  */
 export function parseTspTime(time, pattern) {
   if (time === null || time === undefined || time === '') {
@@ -60,20 +71,22 @@ export function parseTspTime(time, pattern) {
   }
   if (typeof time === 'string') {
     const trimmed = time.trim()
+    if (!trimmed) return null
     if (/^[0-9]+$/.test(trimmed)) {
       // epoch 数字字符串（10 位秒 / 13 位毫秒）
-      time = parseInt(trimmed, 10)
-    } else if (/(Z|[+-]\d{2}:\d{2})$/.test(trimmed)) {
-      // 带时区标记：绝对时刻，直接解析
-      time = new Date(trimmed)
-    } else {
-      // 展示墙钟（= 浏览器时区）：按组件构造本地 Date 仅用于格式化，不再做时区换算
-      const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?$/.exec(trimmed)
-      if (!m) {
-        return null
-      }
-      time = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0))
+      const n = parseInt(trimmed, 10)
+      const ms = trimmed.length <= 10 ? n * 1000 : n
+      return formatInstant(ms, pattern)
     }
+    const zonedMs = parseZonedTimeString(trimmed)
+    if (zonedMs !== null) {
+      return formatInstant(zonedMs, pattern)
+    }
+    const wall = parseWallClockString(trimmed)
+    if (!wall) {
+      return null
+    }
+    return formatWallClock(wall, pattern)
   }
   return parseTime(time, pattern)
 }

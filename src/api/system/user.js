@@ -79,6 +79,15 @@ export function updateUserLang(lang) {
   })
 }
 
+// 保存账号时区偏好（EDD-MPT-DSN-CR-004）
+export function updateUserTimezone(timezone) {
+  return request({
+    url: '/system/user/profile/timezone',
+    method: 'put',
+    data: { timezone: timezone }
+  })
+}
+
 // 查询用户个人信息
 export function getUserProfile() {
   return request({

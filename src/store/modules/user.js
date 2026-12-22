@@ -77,6 +77,8 @@ const user = {
           if (user.lang) {
             dispatch('lang/applyAccountLang', user.lang, { root: true })
           }
+          // EDD-MPT-DSN-CR-004：应用账号时区偏好（未设置时按缓存/浏览器判定并回写）
+          dispatch('timezone/applyAccountTimezone', user.timezone || null, { root: true })
           resolve(res)
         }).catch(error => {
           reject(error)
