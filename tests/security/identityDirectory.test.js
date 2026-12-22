@@ -47,13 +47,15 @@ test('启用/停用/解锁调用对应接口并刷新列表', () => {
   assert.match(identityView, /this\.getList\(\)/)
 })
 
-test('未登记权限中心时不使用 v-hasPermi（避免 403）', () => {
-  assert.equal(identityView.includes('v-hasPermi'), false)
+test('按钮使用 security:identity:* 专用权限点（v-hasPermi，权限中心 V35 登记）', () => {
+  for (const perm of ['security:identity:resetPassword', 'security:identity:enable',
+    'security:identity:disable', 'security:identity:unlock']) {
+    assert.ok(identityView.includes(`v-hasPermi="['${perm}']"`), `页面应声明 ${perm}`)
+  }
 })
 
-test('路由挂载「安全 → 身份目录」静态路由', () => {
-  assert.match(router, /path: '\/security'/)
-  assert.match(router, /name: 'EiamIdentity'/)
-  assert.match(router, /views\/security\/identity\/index/)
-  assert.match(router, /title: '身份目录'/)
+test('菜单由权限管理下发：不再挂在前端静态路由上', () => {
+  assert.equal(/path: '\/security'/.test(router), false)
+  assert.equal(router.includes('EiamIdentity'), false)
+  assert.equal(router.includes('views/security/identity/index'), false)
 })

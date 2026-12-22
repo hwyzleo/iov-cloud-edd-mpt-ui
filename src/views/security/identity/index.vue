@@ -34,22 +34,22 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button type="warning" plain icon="el-icon-key" size="mini" :disabled="single" @click="handleResetPassword">
+        <el-button type="warning" plain icon="el-icon-key" size="mini" :disabled="single" v-hasPermi="['security:identity:resetPassword']" @click="handleResetPassword">
           重置密码
         </el-button>
       </el-col>
       <el-col :span="1.5">
-        <el-button type="success" plain icon="el-icon-circle-check" size="mini" :disabled="single" @click="handleEnable">
+        <el-button type="success" plain icon="el-icon-circle-check" size="mini" :disabled="single" v-hasPermi="['security:identity:enable']" @click="handleEnable">
           启用
         </el-button>
       </el-col>
       <el-col :span="1.5">
-        <el-button type="danger" plain icon="el-icon-circle-close" size="mini" :disabled="single" @click="handleDisable">
+        <el-button type="danger" plain icon="el-icon-circle-close" size="mini" :disabled="single" v-hasPermi="['security:identity:disable']" @click="handleDisable">
           停用
         </el-button>
       </el-col>
       <el-col :span="1.5">
-        <el-button type="primary" plain icon="el-icon-unlock" size="mini" :disabled="single" @click="handleUnlock">
+        <el-button type="primary" plain icon="el-icon-unlock" size="mini" :disabled="single" v-hasPermi="['security:identity:unlock']" @click="handleUnlock">
           解锁
         </el-button>
       </el-col>
@@ -86,10 +86,10 @@
       </el-table-column>
       <el-table-column label="操作" align="center" width="260" class-name="small-padding fixed-width">
         <template slot-scope="scope">
-          <el-button size="mini" type="text" icon="el-icon-key" @click="resetRow(scope.row)">重置密码</el-button>
-          <el-button size="mini" type="text" icon="el-icon-circle-check" @click="enableRow(scope.row)">启用</el-button>
-          <el-button size="mini" type="text" icon="el-icon-circle-close" @click="disableRow(scope.row)">停用</el-button>
-          <el-button size="mini" type="text" icon="el-icon-unlock" @click="unlockRow(scope.row)">解锁</el-button>
+          <el-button size="mini" type="text" icon="el-icon-key" v-hasPermi="['security:identity:resetPassword']" @click="resetRow(scope.row)">重置密码</el-button>
+          <el-button size="mini" type="text" icon="el-icon-circle-check" v-hasPermi="['security:identity:enable']" @click="enableRow(scope.row)">启用</el-button>
+          <el-button size="mini" type="text" icon="el-icon-circle-close" v-hasPermi="['security:identity:disable']" @click="disableRow(scope.row)">停用</el-button>
+          <el-button size="mini" type="text" icon="el-icon-unlock" v-hasPermi="['security:identity:unlock']" @click="unlockRow(scope.row)">解锁</el-button>
         </template>
       </el-table-column>
     </el-table>
