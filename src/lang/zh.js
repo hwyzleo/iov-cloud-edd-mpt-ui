@@ -84,8 +84,6 @@ export default {
     language: '语言',
     zhCN: '简体中文',
     enUS: 'English',
-    tenantSwitch: '租户切换',
-    alarmNotice: '告警通知',
     layoutSize: '布局大小',
     search: '菜单搜索'
   },

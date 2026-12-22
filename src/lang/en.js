@@ -84,8 +84,6 @@ export default {
     language: 'Language',
     zhCN: '简体中文',
     enUS: 'English',
-    tenantSwitch: 'Tenant Switch',
-    alarmNotice: 'Alarms',
     layoutSize: 'Layout Size',
     search: 'Menu Search'
   },

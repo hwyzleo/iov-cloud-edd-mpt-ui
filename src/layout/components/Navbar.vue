@@ -9,27 +9,6 @@
       <template v-if="device!=='mobile'">
         <search id="header-search" class="right-menu-item" />
 
-        <el-tooltip :content="$t('navbar.tenantSwitch')" effect="dark" placement="bottom">
-          <el-dropdown class="right-menu-item hover-effect" trigger="click">
-            <div class="tenant-trigger">
-              <svg-icon icon-class="international" class-name="right-menu-icon" />
-              <span class="tenant-name">{{ tenantName }}</span>
-              <i class="el-icon-arrow-down el-icon--right" />
-            </div>
-            <el-dropdown-menu slot="dropdown">
-              <el-dropdown-item>{{ $t('navbar.tenantSwitch') }}</el-dropdown-item>
-            </el-dropdown-menu>
-          </el-dropdown>
-        </el-tooltip>
-
-        <el-tooltip :content="$t('navbar.alarmNotice')" effect="dark" placement="bottom">
-          <div class="right-menu-item hover-effect">
-            <el-badge :value="3" class="alarm-badge">
-              <svg-icon icon-class="bell" class-name="right-menu-icon" />
-            </el-badge>
-          </div>
-        </el-tooltip>
-
         <screenfull id="screenfull" class="right-menu-item hover-effect" />
 
         <el-tooltip :content="$t('navbar.layoutSize')" effect="dark" placement="bottom">
@@ -88,11 +67,6 @@ export default {
     Screenfull,
     SizeSelect,
     Search
-  },
-  data() {
-    return {
-      tenantName: 'OpenIOV 平台'
-    }
   },
   computed: {
     ...mapGetters([
@@ -209,33 +183,6 @@ export default {
         &:hover {
           background: rgba(0, 0, 0, .025)
         }
-      }
-    }
-
-    .tenant-trigger {
-      display: inline-block;
-      padding: 0 4px;
-      font-size: 14px;
-      color: #303133;
-      cursor: pointer;
-
-      .tenant-name {
-        margin: 0 4px;
-        vertical-align: middle;
-      }
-
-      .el-icon--right {
-        font-size: 12px;
-        vertical-align: middle;
-      }
-    }
-
-    .alarm-badge {
-      line-height: 1;
-      vertical-align: middle;
-
-      .el-badge__content {
-        background-color: #DC2626;
       }
     }
 
