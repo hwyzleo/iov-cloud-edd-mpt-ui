@@ -4,6 +4,7 @@ import { getRouters } from '@/api/menu'
 import Layout from '@/layout/index'
 import ParentView from '@/components/ParentView'
 import InnerLink from '@/layout/components/InnerLink'
+import { isRuoYiOfficialSiteMenu } from '@/utils/menuFilter'
 
 const permission = {
   state: {
@@ -55,6 +56,10 @@ const permission = {
 // 遍历后台传来的路由字符串，转换为组件对象
 function filterAsyncRouter(asyncRouterMap, lastRouter = false, type = false) {
   return asyncRouterMap.filter(route => {
+    // 隐藏平台默认的「若依官网」外链菜单
+    if (isRuoYiOfficialSiteMenu(route)) {
+      return false
+    }
     if (type && route.children) {
       route.children = filterChildren(route.children)
     }
