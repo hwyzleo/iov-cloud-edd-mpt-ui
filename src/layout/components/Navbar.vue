@@ -219,6 +219,37 @@ export default {
       }
     }
 
+    .timezone-dropdown,
+    .language-dropdown {
+      .timezone-trigger,
+      .language-trigger {
+        display: inline-flex;
+        align-items: center;
+        height: 56px;
+        font-size: 13px;
+        line-height: 1;
+      }
+
+      .timezone-name,
+      .language-name {
+        font-size: 13px;
+        font-weight: 400;
+        line-height: 1;
+        white-space: nowrap;
+      }
+
+      .right-menu-icon {
+        width: 16px;
+        height: 16px;
+        margin-right: 4px;
+      }
+
+      .el-icon--right {
+        margin-left: 2px;
+        font-size: 10px;
+      }
+    }
+
     .avatar-container {
       margin-right: 30px;
 
