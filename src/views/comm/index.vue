@@ -30,8 +30,10 @@
         </el-form>
         <el-table v-loading="loading" :data="posts" border size="small" @selection-change="handlePostSelection">
           <el-table-column type="selection" width="46" />
-          <el-table-column prop="postId" label="帖子标识" width="180" show-overflow-tooltip />
-          <el-table-column prop="userId" label="作者" width="120" show-overflow-tooltip />
+          <el-table-column prop="postId" label="帖子标识" width="120" show-overflow-tooltip />
+          <el-table-column label="作者" width="120" show-overflow-tooltip>
+            <template slot-scope="scope">{{ scope.row.authorName || scope.row.userId || '-' }}</template>
+          </el-table-column>
           <el-table-column label="正文" min-width="260">
             <template slot-scope="scope">
               <span class="content-cell">{{ scope.row.content || '（仅图片/转发）' }}</span>
@@ -46,17 +48,12 @@
               <span v-else>-</span>
             </template>
           </el-table-column>
-          <el-table-column label="图片" width="80">
+          <el-table-column label="图片" width="80" align="center">
             <template slot-scope="scope">{{ (scope.row.images || []).length }}</template>
           </el-table-column>
-          <el-table-column label="状态" width="110">
+          <el-table-column label="状态" width="110" align="center">
             <template slot-scope="scope">
               <el-tag :type="postStatusTag(scope.row.status)" size="mini">{{ postStatusLabel(scope.row.status) }}</el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="互动" width="150">
-            <template slot-scope="scope">
-              <span class="stat-cell">赞 {{ scope.row.stat.likeCount }} / 评 {{ scope.row.stat.commentCount }}</span>
             </template>
           </el-table-column>
           <el-table-column label="创建时间" width="170">
@@ -1957,10 +1954,6 @@ export default {
 .content-cell {
   color: #303133;
   font-size: 13px;
-}
-.stat-cell {
-  color: #909399;
-  font-size: 12px;
 }
 .gap-left {
   margin-left: 6px;
