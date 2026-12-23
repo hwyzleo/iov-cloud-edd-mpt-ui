@@ -38,6 +38,14 @@
               <el-tag v-if="scope.row.sensitiveHit" type="warning" size="mini" class="gap-left">命中敏感词</el-tag>
             </template>
           </el-table-column>
+          <el-table-column label="地点" width="130">
+            <template slot-scope="scope">
+              <el-tooltip v-if="!isPostLocationEmpty(scope.row.location)" :content="postLocationDetailText(scope.row.location)" placement="top">
+                <span>{{ postLocationLabel(scope.row.location) }}</span>
+              </el-tooltip>
+              <span v-else>-</span>
+            </template>
+          </el-table-column>
           <el-table-column label="图片" width="80">
             <template slot-scope="scope">{{ (scope.row.images || []).length }}</template>
           </el-table-column>
@@ -232,6 +240,14 @@
             </template>
           </el-table-column>
           <el-table-column prop="content" label="正文" min-width="240" show-overflow-tooltip />
+          <el-table-column label="地点" width="130">
+            <template slot-scope="scope">
+              <el-tooltip v-if="!isPostLocationEmpty(scope.row.location)" :content="postLocationDetailText(scope.row.location)" placement="top">
+                <span>{{ postLocationLabel(scope.row.location) }}</span>
+              </el-tooltip>
+              <span v-else>-</span>
+            </template>
+          </el-table-column>
           <el-table-column label="状态" width="110" align="center">
             <template slot-scope="scope">
               <el-tag :type="postStatusTag(scope.row.status)" size="mini">{{ postStatusLabel(scope.row.status) }}</el-tag>
@@ -521,6 +537,7 @@
           <el-tag v-if="postDetail.post.sensitiveHit" type="warning" size="mini" class="gap-left">命中敏感词</el-tag>
         </p>
         <p><strong>正文：</strong>{{ postDetail.post.content || '（仅图片/转发）' }}</p>
+        <p><strong>地点：</strong>{{ postLocationDetailText(postDetail.post.location) }}</p>
         <p v-if="postDetail.post.rejectReason"><strong>拒绝原因：</strong>{{ postDetail.post.rejectReason }}</p>
         <p><strong>话题：</strong><span v-if="!postDetail.post.topics || postDetail.post.topics.length === 0">-</span>
           <el-tag v-for="topic in postDetail.post.topics" :key="topic" size="mini" class="gap-left">#{{ topic }}#</el-tag>
@@ -714,6 +731,25 @@
         <el-form-item label="图片">
           <comm-image-upload v-model="postEditor.images" :limit="9" />
         </el-form-item>
+        <el-form-item label="地点名称">
+          <el-input v-model="postEditor.location.name" maxlength="128" placeholder="可选：地点名称（≤128 字）" />
+        </el-form-item>
+        <el-form-item label="地点地址">
+          <el-input v-model="postEditor.location.address" maxlength="255" placeholder="可选：结构化地址（≤255 字）" />
+        </el-form-item>
+        <el-form-item label="POI 标识">
+          <el-input v-model="postEditor.location.poiId" maxlength="64" placeholder="可选：地图 POI 标识（≤64 字）" />
+        </el-form-item>
+        <el-form-item label="经纬度">
+          <el-input v-model="postEditor.location.longitude" placeholder="经度（-180 ~ 180）" style="width: 200px" />
+          <el-input v-model="postEditor.location.latitude" placeholder="纬度（-90 ~ 90）" style="width: 200px; margin-left: 8px" />
+        </el-form-item>
+        <el-form-item label="坐标系">
+          <el-select v-model="postEditor.location.coordType" clearable placeholder="填写经纬度时必选" style="width: 240px">
+            <el-option v-for="item in coordTypeOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+          <div class="form-hint">可选：地点由客户端 SDK 解析，后台仅录入记录；全空表示未定位（编辑时清空地点）</div>
+        </el-form-item>
         <el-form-item label="所属群组">
           <el-select v-model="postEditor.groupId" clearable filterable :disabled="postEditor.isEdit" placeholder="不选为全局帖子（运营无需是群成员）" style="width: 100%">
             <el-option v-for="item in groupOptions" :key="item.groupId" :label="item.name + '（' + item.groupId + '）'" :value="item.groupId" />
@@ -864,6 +900,14 @@
         <el-table-column prop="postId" label="帖子标识" width="180" show-overflow-tooltip />
         <el-table-column prop="userId" label="作者" width="110" show-overflow-tooltip />
         <el-table-column prop="content" label="正文" min-width="220" show-overflow-tooltip />
+        <el-table-column label="地点" width="120">
+          <template slot-scope="scope">
+            <el-tooltip v-if="!isPostLocationEmpty(scope.row.location)" :content="postLocationDetailText(scope.row.location)" placement="top">
+              <span>{{ postLocationLabel(scope.row.location) }}</span>
+            </el-tooltip>
+            <span v-else>-</span>
+          </template>
+        </el-table-column>
         <el-table-column label="状态" width="110">
           <template slot-scope="scope">
             <el-tag :type="postStatusTag(scope.row.status)" size="mini">{{ postStatusLabel(scope.row.status) }}</el-tag>
@@ -916,6 +960,15 @@ import {
   activityPhaseLabel as formatActivityPhaseLabel,
   activityDisplayRevision
 } from '@/utils/comm/commentReview'
+import {
+  COORD_TYPE_OPTIONS,
+  emptyLocationForm,
+  isLocationEmpty,
+  normalizeLocationForm,
+  postLocationLabel as formatPostLocationLabel,
+  postLocationDetailText as formatPostLocationDetailText,
+  buildLocationPayload
+} from '@/utils/comm/postLocation'
 
 export default {
   name: 'CommManage',
@@ -961,8 +1014,9 @@ export default {
       postDetail: { visible: false, post: null, comments: { items: [], total: 0 }},
       postEditor: {
         visible: false, isEdit: false, postId: '', authorUserId: '', authorName: '', authorAvatarUrl: '',
-        content: '', images: [], groupId: '', repostOfPostId: ''
+        content: '', images: [], groupId: '', repostOfPostId: '', location: emptyLocationForm()
       },
+      coordTypeOptions: COORD_TYPE_OPTIONS,
       authorOptions: [],
       authorLoading: false,
       ownerOptions: [],
@@ -1355,12 +1409,14 @@ export default {
           authorUserId: row.userId, authorName: row.authorName || '',
           authorAvatarUrl: row.authorAvatarUrl || '',
           content: row.content || '', images: (row.images || []).slice(),
-          groupId: row.groupId || '', repostOfPostId: row.repostOfPostId || ''
+          groupId: row.groupId || '', repostOfPostId: row.repostOfPostId || '',
+          location: normalizeLocationForm(row.location)
         }
         : {
           visible: true, isEdit: false, postId: '',
           authorUserId: '', authorName: '', authorAvatarUrl: '',
-          content: '', images: [], groupId: '', repostOfPostId: ''
+          content: '', images: [], groupId: '', repostOfPostId: '',
+          location: emptyLocationForm()
         }
       this.authorOptions = []
       this.loadEditorGroups()
@@ -1443,12 +1499,20 @@ export default {
         this.$modal.msgError('正文、图片与转发至少填写一项')
         return
       }
+      let location
+      try {
+        location = buildLocationPayload(editor.location)
+      } catch (e) {
+        this.$modal.msgError(e.message || '地点信息不合法')
+        return
+      }
       this.submitting = true
       try {
         const payload = {
           authorUserId: editor.authorUserId,
           content: editor.content || '',
-          images: images
+          images: images,
+          location: location
         }
         if (editor.isEdit) {
           await updateCommPost(editor.postId, payload)
@@ -1829,6 +1893,15 @@ export default {
       const pad = number => (number < 10 ? '0' + number : '' + number)
       return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
         ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds())
+    },
+    isPostLocationEmpty(location) {
+      return isLocationEmpty(location)
+    },
+    postLocationLabel(location) {
+      return formatPostLocationLabel(location)
+    },
+    postLocationDetailText(location) {
+      return formatPostLocationDetailText(location)
     },
     postStatusLabel(status) {
       const labels = {
