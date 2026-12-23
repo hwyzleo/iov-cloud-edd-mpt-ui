@@ -171,6 +171,11 @@
 
         <pagination v-show="packageTotal>0" :total="packageTotal" :page.sync="packageQueryParams.page" :limit.sync="packageQueryParams.size" @pagination="getPackageList" />
       </el-tab-pane>
+
+      <!-- ==================== 3D 车模（MDM-DSN-CR-045） ==================== -->
+      <el-tab-pane label="3D 车模" name="model3d">
+        <vehicle-body-model3d-tab v-if="activeTab === 'model3d'" :model-options="modelOptions" :variant-options="variantOptions" :color-options="colorOptions" />
+      </el-tab-pane>
     </el-tabs>
 
     <!-- 上传车体图对话框 -->
@@ -400,6 +405,7 @@ import {
   publishVehicleBodyPackage,
   putToCos
 } from '@/api/mdm/vehicleBody'
+import VehicleBodyModel3dTab from './components/VehicleBodyModel3dTab'
 import { listModel } from '@/api/mdm/model'
 import { listVariant } from '@/api/mdm/variant'
 import { listOptionCode } from '@/api/mdm/optionCode'
@@ -431,6 +437,7 @@ const OPTION_PAGE_SIZE = 1000
 
 export default {
   name: 'MdmVehicleBody',
+  components: { VehicleBodyModel3dTab },
   data() {
     return {
       activeTab: 'asset',

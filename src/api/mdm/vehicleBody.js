@@ -141,6 +141,110 @@ export function getVehicleBodyOverlayScope() {
   })
 }
 
+// ==================== 3D 车模（MDM-DSN-CR-045） ====================
+
+// 3D 车模组合过滤分页查询
+export function listVehicleBodyModel3ds(query) {
+  return request({
+    url: BASE + '/models3d/list',
+    method: 'get',
+    params: query
+  })
+}
+
+// 3D 车模详情
+export function getVehicleBodyModel3d(id) {
+  return request({
+    url: BASE + '/models3d/' + id,
+    method: 'get'
+  })
+}
+
+// 创建 3D 车模并申请 GLB（必传）与可选 USDZ 上传票据
+export function createVehicleBodyModel3dUpload(data) {
+  return request({
+    url: BASE + '/models3d/uploads',
+    method: 'post',
+    data: data
+  })
+}
+
+// 完成 3D 车模上传确认
+export function completeVehicleBodyModel3dUpload(id) {
+  return request({
+    url: BASE + '/models3d/' + id + '/complete',
+    method: 'post'
+  })
+}
+
+// 创建 3D 车模替换上传任务（GLB 或 USDZ 单独替换）
+export function beginVehicleBodyModel3dReplacement(id, data) {
+  return request({
+    url: BASE + '/models3d/' + id + '/replacements',
+    method: 'post',
+    data: data
+  })
+}
+
+// 完成 3D 车模替换并切换
+// 若请求中缺省文件类型，服务端按待确认对象推断；前端固定传入以便审计与幂等
+export function completeVehicleBodyModel3dReplacement(id, fileType) {
+  return request({
+    url: BASE + '/models3d/' + id + '/replacements/complete',
+    method: 'post',
+    params: fileType ? { fileType: fileType } : {}
+  })
+}
+
+// 修改 3D 车模维度与展示元数据
+export function updateVehicleBodyModel3d(id, data) {
+  return request({
+    url: BASE + '/models3d/' + id,
+    method: 'put',
+    data: data
+  })
+}
+
+// 删除草稿 3D 车模
+export function delVehicleBodyModel3d(id) {
+  return request({
+    url: BASE + '/models3d/' + id,
+    method: 'delete'
+  })
+}
+
+// 激活 3D 车模
+export function activateVehicleBodyModel3d(id) {
+  return request({
+    url: BASE + '/models3d/' + id + '/activate',
+    method: 'post'
+  })
+}
+
+// 停用 3D 车模
+export function deactivateVehicleBodyModel3d(id) {
+  return request({
+    url: BASE + '/models3d/' + id + '/deactivate',
+    method: 'post'
+  })
+}
+
+// 3D 车模版本降序历史快照
+export function listVehicleBodyModel3dHistory(id) {
+  return request({
+    url: BASE + '/models3d/' + id + '/history',
+    method: 'get'
+  })
+}
+
+// 3D 车模预览（GLB/USDZ 短期下载地址）
+export function getVehicleBodyModel3dPreview(id) {
+  return request({
+    url: BASE + '/models3d/' + id + '/preview',
+    method: 'get'
+  })
+}
+
 // ==================== EDD-OSS 直传 ====================
 
 // 浏览器按预签名 PUT 直传原图到 COS（不经过 MDM，不携带业务 token）
@@ -149,5 +253,14 @@ export function putToCos(uploadUrl, file, contentType) {
     headers: { 'Content-Type': contentType },
     transformRequest: [(data) => data],
     timeout: 60000
+  })
+}
+
+// 浏览器按预签名 PUT 直传 3D 文件到私有资源包 Bucket（必须原样携带 OSS 下发的强制 headers，含 Content-Type 与 x-cos-meta-sha256）
+export function putModel3dFileToCos(uploadUrl, file, headers) {
+  return axios.put(uploadUrl, file, {
+    headers: headers || {},
+    transformRequest: [(data) => data],
+    timeout: 300000
   })
 }
