@@ -222,20 +222,22 @@
           </el-form-item>
         </el-form>
         <el-table v-loading="loading" :data="contentPosts" border size="small">
-          <el-table-column prop="postId" label="帖子标识" width="180" show-overflow-tooltip />
-          <el-table-column prop="userId" label="作者" width="120" />
-          <el-table-column label="来源" width="90">
+          <el-table-column prop="postId" label="帖子标识" width="120" show-overflow-tooltip />
+          <el-table-column label="作者" width="120" show-overflow-tooltip>
+            <template slot-scope="scope">{{ scope.row.authorName || scope.row.userId || '-' }}</template>
+          </el-table-column>
+          <el-table-column label="来源" width="90" align="center">
             <template slot-scope="scope">
               <el-tag :type="scope.row.source === 'OPERATOR' ? 'warning' : 'info'" size="mini">{{ scope.row.source === 'OPERATOR' ? '运营' : '用户' }}</el-tag>
             </template>
           </el-table-column>
           <el-table-column prop="content" label="正文" min-width="240" show-overflow-tooltip />
-          <el-table-column label="状态" width="110">
+          <el-table-column label="状态" width="110" align="center">
             <template slot-scope="scope">
               <el-tag :type="postStatusTag(scope.row.status)" size="mini">{{ postStatusLabel(scope.row.status) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="创建时间" width="170">
+          <el-table-column label="创建时间" width="170" align="center">
             <template slot-scope="scope">{{ formatTime(scope.row.createdAt) }}</template>
           </el-table-column>
           <el-table-column label="操作" width="200" fixed="right">
