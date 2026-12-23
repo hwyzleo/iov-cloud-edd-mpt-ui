@@ -13,6 +13,7 @@ const {
   ensureModel3dFile,
   fileTypeOfName,
   sha256HexOfBuffer,
+  sha256HexOfBytes,
   sha256HexOfFile
 } = require('../../src/utils/edd/vehicleBodyModel3d.js')
 
@@ -103,4 +104,34 @@ test('sha256HexOfBuffer / sha256HexOfFile 与标准向量一致（小写十六�
   }
   assert.equal(await sha256HexOfFile(file), expected)
   await assert.rejects(() => sha256HexOfFile(null), /缺少文件/)
+})
+
+test('纯 JS SHA-256 回退（无 WebCrypto / 非 HTTPS 场景）与标准向量一致', async () => {
+  const encoder = new TextEncoder()
+  assert.equal(sha256HexOfBytes(encoder.encode('')), 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')
+  assert.equal(sha256HexOfBytes(encoder.encode('abc')), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
+  assert.equal(sha256HexOfBytes(encoder.encode('a'.repeat(1000))), '41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3')
+  // 6 字节块（跨 64 字节分块边界）
+  assert.equal(sha256HexOfBytes(encoder.encode('abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq')),
+    '248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1')
+})
+
+test('无 WebCrypto 时 sha256HexOfFile 分片回退可正确计算', async () => {
+  const originalCrypto = globalThis.crypto
+  try {
+    // 模拟非 HTTPS 环境：crypto.subtle 不可用
+    Object.defineProperty(globalThis, 'crypto', { value: {}, configurable: true })
+    const content = new TextEncoder().encode('abc')
+    const fakeFile = {
+      name: 'car.glb',
+      size: content.length,
+      arrayBuffer: async () => content.buffer,
+      slice: (start, end) => ({
+        arrayBuffer: async () => content.subarray(start, end).buffer
+      })
+    }
+    assert.equal(await sha256HexOfFile(fakeFile), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
+  } finally {
+    Object.defineProperty(globalThis, 'crypto', { value: originalCrypto, configurable: true })
+  }
 })
