@@ -19,19 +19,21 @@
           </el-form-item>
         </el-form>
         <el-table v-loading="loading" :data="accounts" border size="small">
-          <el-table-column prop="userId" label="用户标识" min-width="160" show-overflow-tooltip />
-          <el-table-column prop="pointsType" label="点数类型" width="110" />
+          <el-table-column label="用户标识" min-width="160" show-overflow-tooltip>
+            <template slot-scope="scope">{{ nicknameOf(scope.row.userId) }}</template>
+          </el-table-column>
+          <el-table-column prop="pointsType" label="点数类型" width="110" align="center" />
           <el-table-column prop="balance" label="可用余额" width="120" align="right" />
           <el-table-column prop="totalEarned" label="累计获取" width="120" align="right" />
           <el-table-column prop="totalConsumed" label="累计消耗" width="120" align="right" />
-          <el-table-column label="状态" width="100">
+          <el-table-column label="状态" width="100" align="center">
             <template slot-scope="scope">
               <el-tag :type="scope.row.status === 'ENABLED' ? 'success' : 'danger'" size="mini">
                 {{ scope.row.status === 'ENABLED' ? '正常' : '冻结' }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="更新时间" width="180">
+          <el-table-column label="更新时间" width="180" align="center">
             <template slot-scope="scope">{{ formatTime(scope.row.updatedAt) }}</template>
           </el-table-column>
           <el-table-column label="操作" width="200" fixed="right">
@@ -68,8 +70,10 @@
         </el-form>
         <el-table v-loading="loading" :data="ledgers" border size="small">
           <el-table-column prop="ledgerId" label="流水号" width="220" show-overflow-tooltip />
-          <el-table-column prop="userId" label="用户标识" width="140" show-overflow-tooltip />
-          <el-table-column label="方向" width="120">
+          <el-table-column label="用户标识" width="140" show-overflow-tooltip>
+            <template slot-scope="scope">{{ nicknameOf(scope.row.userId) }}</template>
+          </el-table-column>
+          <el-table-column label="方向" width="120" align="center">
             <template slot-scope="scope">
               <el-tag :type="directionTag(scope.row.direction)" size="mini">{{ directionLabel(scope.row.direction) }}</el-tag>
             </template>
@@ -81,8 +85,8 @@
           </el-table-column>
           <el-table-column prop="bizId" label="业务标识" width="150" show-overflow-tooltip />
           <el-table-column prop="requestId" label="幂等键" width="190" show-overflow-tooltip />
-          <el-table-column prop="operator" label="操作者" width="110" show-overflow-tooltip />
-          <el-table-column label="发生时间" width="180">
+          <el-table-column prop="operator" label="操作者" width="110" show-overflow-tooltip align="center" />
+          <el-table-column label="发生时间" width="180" align="center">
             <template slot-scope="scope">{{ formatTime(scope.row.occurredAt) }}</template>
           </el-table-column>
         </el-table>
@@ -115,16 +119,16 @@
         <el-table v-loading="loading" :data="rules" border size="small">
           <el-table-column prop="ruleCode" label="规则编码" width="190" show-overflow-tooltip />
           <el-table-column prop="ruleName" label="名称" min-width="150" show-overflow-tooltip />
-          <el-table-column prop="sceneType" label="场景类型" width="100" />
-          <el-table-column prop="sceneValue" label="场景值" width="160" />
-          <el-table-column prop="pointsValue" label="积分值" width="90" align="right" />
+          <el-table-column prop="sceneType" label="场景类型" width="100" align="center" />
+          <el-table-column prop="sceneValue" label="场景值" width="160" align="center" />
+          <el-table-column prop="pointsValue" label="积分值" width="90" align="center" />
           <el-table-column label="上限（单次/日/周/月）" width="210">
             <template slot-scope="scope">{{ limitText(scope.row) }}</template>
           </el-table-column>
-          <el-table-column label="入账有效期" width="110">
+          <el-table-column label="入账有效期" width="110" align="center">
             <template slot-scope="scope">{{ scope.row.validDays ? scope.row.validDays + ' 天' : '默认' }}</template>
           </el-table-column>
-          <el-table-column label="状态" width="90">
+          <el-table-column label="状态" width="90" align="center">
             <template slot-scope="scope">
               <el-tag :type="scope.row.status === 'ENABLED' ? 'success' : 'info'" size="mini">
                 {{ scope.row.status === 'ENABLED' ? '启用' : '停用' }}
@@ -308,6 +312,7 @@ import {
   runPointsExpiration,
   listPointsExpirations
 } from '@/api/points'
+import { listAccount } from '@/api/customer/account/info'
 
 export default {
   name: 'PointsManagement',
@@ -328,6 +333,7 @@ export default {
       accounts: [],
       accountTotal: 0,
       accountDetail: { visible: false, data: {}},
+      nicknameMap: {},
       ledgerQuery: { userId: '', direction: '', requestId: '', pageNum: 1, pageSize: 10 },
       ledgerDateRange: null,
       ledgers: [],
@@ -386,6 +392,7 @@ export default {
         const data = response.data || {}
         this.accounts = data.items || []
         this.accountTotal = data.total || 0
+        await this.resolveNicknames(this.accounts.map(item => item.userId))
       } finally {
         this.loading = false
       }
@@ -429,6 +436,7 @@ export default {
         const data = response.data || {}
         this.ledgers = data.items || []
         this.ledgerTotal = data.total || 0
+        await this.resolveNicknames(this.ledgers.map(item => item.userId))
       } finally {
         this.loading = false
       }
@@ -601,6 +609,24 @@ export default {
       this.loadExpirations()
     },
     // ---------------- 工具 ----------------
+    async resolveNicknames(userIds) {
+      const ids = Array.from(new Set((userIds || []).filter(id => id && !(id in this.nicknameMap))))
+      await Promise.all(ids.map(async id => {
+        try {
+          const response = await listAccount({ userId: id, pageNum: 1, pageSize: 1 }, { silent: true })
+          const data = response.data || response
+          const rows = data.rows || data.items || []
+          const hit = rows.find(item => item.userId === id) || rows[0]
+          this.$set(this.nicknameMap, id, (hit && hit.nickname) || '')
+        } catch (e) {
+          this.$set(this.nicknameMap, id, '')
+        }
+      }))
+    },
+    nicknameOf(userId) {
+      if (!userId) return '-'
+      return this.nicknameMap[userId] || userId
+    },
     cleanParams(source) {
       const params = Object.assign({}, source)
       Object.keys(params).forEach(key => {

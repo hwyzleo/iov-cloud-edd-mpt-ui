@@ -1,11 +1,12 @@
 import request from '@/utils/request'
 
 // 查询账号列表
-export function listAccount(query) {
+export function listAccount(query, config) {
   return request({
     url: '/sec-ciam/api/mpt/account/v1/accounts',
     method: 'get',
-    params: query
+    params: query,
+    ...(config || {})
   })
 }
 

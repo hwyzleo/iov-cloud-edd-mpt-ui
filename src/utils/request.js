@@ -114,13 +114,19 @@ service.interceptors.response.use(res => {
     }
       return Promise.reject(i18n.t('error.invalidSession'))
     } else if (code === 500) {
-      Message({ message: msg, type: 'error' })
+      if (!res.config || !res.config.silent) {
+        Message({ message: msg, type: 'error' })
+      }
       return Promise.reject(new Error(msg))
     } else if (code === 601) {
-      Message({ message: msg, type: 'warning' })
+      if (!res.config || !res.config.silent) {
+        Message({ message: msg, type: 'warning' })
+      }
       return Promise.reject('error')
     } else if (code !== 200) {
-      Notification.error({ title: msg })
+      if (!res.config || !res.config.silent) {
+        Notification.error({ title: msg })
+      }
       return Promise.reject('error')
     } else {
       return res.data
@@ -128,14 +134,17 @@ service.interceptors.response.use(res => {
   },
   error => {
     console.log('err' + error)
+    const silent = error && error.config && error.config.silent
     // 后端返回统一 ApiResponse 时优先展示其脱敏业务消息（如服务网关 SGW-* 错误）
     const responseData = error && error.response && error.response.data
     if (responseData && responseData.code && (responseData.message || responseData.msg)) {
-      Message({
-        message: responseData.message || responseData.msg,
-        type: 'error',
-        duration: 5 * 1000
-      })
+      if (!silent) {
+        Message({
+          message: responseData.message || responseData.msg,
+          type: 'error',
+          duration: 5 * 1000
+        })
+      }
       return Promise.reject(error)
     }
     let { message } = error;
@@ -146,7 +155,9 @@ service.interceptors.response.use(res => {
     } else if (message.includes("Request failed with status code")) {
       message = "系统接口" + message.substr(message.length - 3) + "异常";
     }
-    Message({ message: message, type: 'error', duration: 5 * 1000 })
+    if (!silent) {
+      Message({ message: message, type: 'error', duration: 5 * 1000 })
+    }
     return Promise.reject(error)
   }
 )
