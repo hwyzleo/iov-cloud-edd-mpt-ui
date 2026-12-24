@@ -87,32 +87,32 @@
           @click="handleClose"
         >{{ $t('ui.close') }}</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="dataList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" />
-      <el-table-column label="字典编码" align="center" prop="dictCode" />
-      <el-table-column :label="$t('ui.dictionary_label')" align="center" prop="dictLabel">
+      <el-table-column label="字典编码" align="center" prop="dictCode" v-if="columns[0].visible" />
+      <el-table-column :label="$t('ui.dictionary_label')" align="center" prop="dictLabel" v-if="columns[1].visible" >
         <template slot-scope="scope">
           <span v-if="(scope.row.listClass == '' || scope.row.listClass == 'default') && (scope.row.cssClass == '' || scope.row.cssClass == null)">{{ scope.row.dictLabel }}</span>
           <el-tag v-else :type="scope.row.listClass == 'primary' ? '' : scope.row.listClass" :class="scope.row.cssClass">{{ scope.row.dictLabel }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="字典键值" align="center" prop="dictValue" />
-      <el-table-column :label="$t('ui.dictionary_sort')" align="center" prop="dictSort" />
-      <el-table-column :label="$t('ui.status')" align="center" prop="status">
+      <el-table-column label="字典键值" align="center" prop="dictValue" v-if="columns[2].visible" />
+      <el-table-column :label="$t('ui.dictionary_sort')" align="center" prop="dictSort" v-if="columns[3].visible" />
+      <el-table-column :label="$t('ui.status')" align="center" prop="status" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <dict-tag :options="dict.type.sys_normal_disable" :value="scope.row.status"/>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.remark')" align="center" prop="remark" :show-overflow-tooltip="true" />
-      <el-table-column :label="$t('ui.created_at')" align="center" prop="createTime" width="180">
+      <el-table-column :label="$t('ui.remark')" align="center" prop="remark" :show-overflow-tooltip="true" v-if="columns[5].visible" />
+      <el-table-column :label="$t('ui.created_at')" align="center" prop="createTime" width="180" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width">
+      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -193,14 +193,28 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { listData, getData, delData, addData, updateData } from "@/api/system/dict/data";
 import { optionselect as getDictOptionselect, getType } from "@/api/system/dict/type";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "字典编码" },
+  { key: 1, label: "字典标签" },
+  { key: 2, label: "字典键值" },
+  { key: 3, label: "字典排序" },
+  { key: 4, label: "状态" },
+  { key: 5, label: "备注" },
+  { key: 6, label: "创建时间" }
+];
 
 export default {
   name: "Data",
   dicts: ['sys_normal_disable'],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("Data", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

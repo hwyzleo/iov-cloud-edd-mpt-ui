@@ -26,7 +26,7 @@
     </el-form>
 
     <el-row :gutter="10" class="mb8">
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-alert
@@ -39,34 +39,34 @@
     />
 
     <el-table v-loading="loading" :data="appKeyList">
-      <el-table-column label="AppId" prop="appId" min-width="320" show-overflow-tooltip />
-      <el-table-column label="账号 ID" prop="userId" width="160" show-overflow-tooltip />
-      <el-table-column label="客户端 ID" prop="clientId" width="140" show-overflow-tooltip />
-      <el-table-column label="设备 ID" prop="deviceId" width="160" show-overflow-tooltip />
-      <el-table-column label="设备指纹摘要" prop="deviceFingerprintDigest" width="180" show-overflow-tooltip />
-      <el-table-column label="Secret 版本" prop="secretVersion" width="100" align="center" />
-      <el-table-column label="状态" prop="status" width="100" align="center">
+      <el-table-column label="AppId" prop="appId" min-width="320" show-overflow-tooltip v-if="columns[0].visible" />
+      <el-table-column label="账号 ID" prop="userId" width="160" show-overflow-tooltip v-if="columns[1].visible" />
+      <el-table-column label="客户端 ID" prop="clientId" width="140" show-overflow-tooltip v-if="columns[2].visible" />
+      <el-table-column label="设备 ID" prop="deviceId" width="160" show-overflow-tooltip v-if="columns[3].visible" />
+      <el-table-column label="设备指纹摘要" prop="deviceFingerprintDigest" width="180" show-overflow-tooltip v-if="columns[4].visible" />
+      <el-table-column label="Secret 版本" prop="secretVersion" width="100" align="center" v-if="columns[5].visible" />
+      <el-table-column label="状态" prop="status" width="100" align="center" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <el-tag :type="statusTagType(scope.row.status)">{{ statusLabel(scope.row.status) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="签发时间" align="center" prop="issuedAt" width="160">
+      <el-table-column label="签发时间" align="center" prop="issuedAt" width="160" v-if="columns[7].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.issuedAt) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="过期时间" align="center" prop="expiresAt" width="160">
+      <el-table-column label="过期时间" align="center" prop="expiresAt" width="160" v-if="columns[8].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.expiresAt) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="吊销时间" align="center" prop="revokedAt" width="160">
+      <el-table-column label="吊销时间" align="center" prop="revokedAt" width="160" v-if="columns[9].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.revokedAt) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="吊销原因" prop="revokeReason" width="160" show-overflow-tooltip />
-      <el-table-column label="操作" align="center" width="100" class-name="small-padding fixed-width">
+      <el-table-column label="吊销原因" prop="revokeReason" width="160" show-overflow-tooltip v-if="columns[10].visible" />
+      <el-table-column label="操作" align="center" width="100" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             v-hasPermi="['user:account:app-key:revoke']"
@@ -91,6 +91,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { listAppKeys, revokeAppKey } from '@/api/customer/account/appkey'
 
 const STATUS_LABELS = {
@@ -109,10 +110,27 @@ const STATUS_TAGS = {
 
 const DEFAULT_REVOKE_REASON = 'OPERATION_REVOKE'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "应用ID" },
+  { key: 1, label: "账号 ID" },
+  { key: 2, label: "客户端 ID" },
+  { key: 3, label: "设备 ID" },
+  { key: 4, label: "设备指纹摘要" },
+  { key: 5, label: "Secret 版本" },
+  { key: 6, label: "状态" },
+  { key: 7, label: "签发时间" },
+  { key: 8, label: "过期时间" },
+  { key: 9, label: "吊销时间" },
+  { key: 10, label: "吊销原因" }
+];
+
 export default {
   name: 'AppKey',
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("AppKey", COLUMN_DEFS),
       loading: false,
       loadError: false,
       showSearch: true,

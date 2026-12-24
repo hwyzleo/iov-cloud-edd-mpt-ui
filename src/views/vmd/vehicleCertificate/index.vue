@@ -87,38 +87,38 @@
         >人工补申请
         </el-button>
       </el-col>
-      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" />
+      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" :columns="columns" />
     </el-row>
 
     <el-table v-loading="loading" :data="certificateList">
-      <el-table-column label="车架号" fixed="left" width="180" prop="vin" />
-      <el-table-column label="设备SN" prop="deviceSn" min-width="180" show-overflow-tooltip />
-      <el-table-column label="设备类别" prop="deviceCategory" align="center" width="90" />
-      <el-table-column label="证书序列号" prop="certSn" min-width="160" show-overflow-tooltip />
-      <el-table-column label="证书Profile" prop="certificateProfile" align="center" width="130" show-overflow-tooltip />
-      <el-table-column label="状态" prop="status" align="center" width="120">
+      <el-table-column label="车架号" fixed="left" width="180" prop="vin" v-if="columns[0].visible" />
+      <el-table-column label="设备SN" prop="deviceSn" min-width="180" show-overflow-tooltip v-if="columns[1].visible" />
+      <el-table-column label="设备类别" prop="deviceCategory" align="center" width="90" v-if="columns[2].visible" />
+      <el-table-column label="证书序列号" prop="certSn" min-width="160" show-overflow-tooltip v-if="columns[3].visible" />
+      <el-table-column label="证书Profile" prop="certificateProfile" align="center" width="130" show-overflow-tooltip v-if="columns[4].visible" />
+      <el-table-column label="状态" prop="status" align="center" width="120" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <el-tag :type="statusTagType(scope.row.status)" size="mini">{{ statusLabel(scope.row.status) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="来源系统" prop="sourceSystem" align="center" width="120">
+      <el-table-column label="来源系统" prop="sourceSystem" align="center" width="120" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ sourceLabel(scope.row.sourceSystem) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="业务请求ID" prop="requestId" min-width="180" show-overflow-tooltip />
-      <el-table-column label="有效期至" prop="notAfter" align="center" width="140">
+      <el-table-column label="业务请求ID" prop="requestId" min-width="180" show-overflow-tooltip v-if="columns[7].visible" />
+      <el-table-column label="有效期至" prop="notAfter" align="center" width="140" v-if="columns[8].visible" >
         <template slot-scope="scope">
           <span>{{ fmtTime(scope.row.notAfter, '{y}-{m}-{d} {h}:{i}') }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="签发时间" prop="issuedAt" align="center" width="140">
+      <el-table-column label="签发时间" prop="issuedAt" align="center" width="140" v-if="columns[9].visible" >
         <template slot-scope="scope">
           <span>{{ fmtTime(scope.row.issuedAt, '{y}-{m}-{d} {h}:{i}') }}</span>
         </template>
       </el-table-column>
       <el-table-column label="最后操作人" prop="lastOperator" align="center" width="110" show-overflow-tooltip />
-      <el-table-column label="失败原因" prop="failReason" min-width="160" show-overflow-tooltip />
+      <el-table-column label="失败原因" prop="failReason" min-width="160" show-overflow-tooltip v-if="columns[10].visible" />
       <el-table-column label="操作" align="center" fixed="right" width="280" class-name="small-padding fixed-width">
         <template slot-scope="scope">
           <el-button
@@ -476,6 +476,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listCertificate,
   getCertificateDetail,
@@ -494,11 +495,28 @@ import {
   profileOptionsFor
 } from './certificateProfiles'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "车架号" },
+  { key: 1, label: "设备SN" },
+  { key: 2, label: "设备类别" },
+  { key: 3, label: "证书序列号" },
+  { key: 4, label: "证书Profile" },
+  { key: 5, label: "状态" },
+  { key: 6, label: "来源系统" },
+  { key: 7, label: "业务请求ID" },
+  { key: 8, label: "有效期至" },
+  { key: 9, label: "签发时间" },
+  { key: 10, label: "失败原因" }
+];
+
 export default {
   name: 'VehicleCertificate',
   components: { BlockingGovernance },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("VehicleCertificate", COLUMN_DEFS),
       // 证书状态选项
       statusOptions: [
         { value: 'REQUESTED', label: '已请求', type: 'info' },

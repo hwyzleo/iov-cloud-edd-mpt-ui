@@ -77,7 +77,7 @@
           @click="getList"
         >刷新</el-button>
       </el-col>
-      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" />
+      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" :columns="columns" />
     </el-row>
 
     <el-alert
@@ -89,25 +89,25 @@
     />
 
     <el-table v-loading="loading" :data="packageList">
-      <el-table-column label="调用方服务" prop="callerService" min-width="120">
+      <el-table-column label="调用方服务" prop="callerService" min-width="120" v-if="columns[0].visible" >
         <template slot-scope="scope">{{ scope.row.callerService || '-' }}</template>
       </el-table-column>
-      <el-table-column label="业务类型" min-width="180">
+      <el-table-column label="业务类型" min-width="180" v-if="columns[1].visible" align="center" >
         <template slot-scope="scope">{{ privatePackageBusinessTypeLabel(scope.row.businessType) }}</template>
       </el-table-column>
-      <el-table-column label="状态" width="130">
+      <el-table-column label="状态" width="130" v-if="columns[2].visible" align="center" >
         <template slot-scope="scope">
           <el-tag :type="privatePackageStatusTagType(scope.row.status)" size="mini">
             {{ privatePackageStatusLabel(scope.row.status) }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="声明大小 / 实际大小" width="190">
+      <el-table-column label="声明大小 / 实际大小" width="190" v-if="columns[3].visible" >
         <template slot-scope="scope">
           {{ formatFileSize(scope.row.sizeBytes) }} / {{ formatFileSize(scope.row.actualSizeBytes) }}
         </template>
       </el-table-column>
-      <el-table-column label="幂等键" min-width="160">
+      <el-table-column label="幂等键" min-width="160" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <div class="cell-with-copy">
             <span class="cell-ellipsis" :title="scope.row.requestId || '-'">{{ scope.row.requestId || '-' }}</span>
@@ -123,13 +123,13 @@
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="授权时间" width="160">
+      <el-table-column label="授权时间" width="160" v-if="columns[5].visible" align="center" >
         <template slot-scope="scope">{{ parseTime(scope.row.authorizedAt) || '-' }}</template>
       </el-table-column>
-      <el-table-column label="核验完成时间" width="160">
+      <el-table-column label="核验完成时间" width="160" v-if="columns[6].visible" align="center" >
         <template slot-scope="scope">{{ parseTime(scope.row.uploadedAt) || '-' }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="200" class-name="small-padding fixed-width">
+      <el-table-column label="操作" width="200" class-name="small-padding fixed-width" fixed="right" align="center" >
         <template slot-scope="scope">
           <el-button
             v-hasPermi="['oss:private-package:query']"
@@ -276,6 +276,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listPrivatePackage,
   getPrivatePackage,
@@ -292,10 +293,23 @@ import {
   formatFileSize
 } from '@/views/edd/oss/oss-options'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "调用方服务" },
+  { key: 1, label: "业务类型" },
+  { key: 2, label: "状态" },
+  { key: 3, label: "声明大小 / 实际大小" },
+  { key: 4, label: "幂等键" },
+  { key: 5, label: "授权时间" },
+  { key: 6, label: "核验完成时间" }
+];
+
 export default {
   name: 'OssPrivatePackage',
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("OssPrivatePackage", COLUMN_DEFS),
       statusOptions: PRIVATE_PACKAGE_STATUS_OPTIONS,
       businessTypeOptions: PRIVATE_PACKAGE_BUSINESS_TYPE_OPTIONS,
       loading: false,

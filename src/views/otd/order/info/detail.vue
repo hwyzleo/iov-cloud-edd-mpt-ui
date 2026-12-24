@@ -96,11 +96,16 @@
 
           <template v-if="optionBreakdown.length > 0">
             <div class="section-title">选装明细</div>
-            <el-table :data="optionBreakdown" size="mini" border>
-              <el-table-column label="选装代码" prop="optionCode" min-width="120"/>
-              <el-table-column label="选装族" prop="optionFamilyName" min-width="120"/>
-              <el-table-column label="选装名称" prop="optionName" min-width="140"/>
-              <el-table-column label="价格" min-width="100" align="right">
+            
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns" @queryTable="reload" />
+    </el-row>
+
+    <el-table :data="optionBreakdown">
+              <el-table-column label="选装代码" prop="optionCode" min-width="120" v-if="columns[0].visible" />
+              <el-table-column label="选装族" prop="optionFamilyName" min-width="120" v-if="columns[1].visible" />
+              <el-table-column label="选装名称" prop="optionName" min-width="140" v-if="columns[2].visible" />
+              <el-table-column label="价格" min-width="100" align="right" v-if="columns[3].visible" >
                 <template slot-scope="scope">{{ moneyText(scope.row.optionPrice) }}</template>
               </el-table-column>
             </el-table>
@@ -145,26 +150,26 @@
         <el-tab-pane label="支付记录" name="payments">
           <div v-loading="loadingTab.payments" class="tab-body">
             <el-empty v-if="!payments.length" description="暂无支付记录"/>
-            <el-table v-else :data="payments" size="mini" border>
+            <el-table v-else :data="payments">
               <el-table-column label="支付单号" prop="paymentNo" min-width="170"/>
-              <el-table-column label="支付阶段" min-width="100">
+              <el-table-column label="支付阶段" min-width="100" align="center" >
                 <template slot-scope="scope">{{ label(PAYMENT_STAGE, scope.row.paymentStage) }}</template>
               </el-table-column>
-              <el-table-column label="支付渠道" prop="paymentChannel" min-width="100"/>
+              <el-table-column label="支付渠道" prop="paymentChannel" min-width="100" align="center" />
               <el-table-column label="金额" min-width="100" align="right">
                 <template slot-scope="scope">{{ moneyText(scope.row.paymentAmount) }}</template>
               </el-table-column>
-              <el-table-column label="状态" min-width="100">
+              <el-table-column label="状态" min-width="100" align="center" >
                 <template slot-scope="scope">
                   <el-tag size="mini" :type="tagType(scope.row.paymentStatus)">
                     {{ label(PAYMENT_STATUS, scope.row.paymentStatus) }}
                   </el-tag>
                 </template>
               </el-table-column>
-              <el-table-column label="支付时间" min-width="150">
+              <el-table-column label="支付时间" min-width="150" align="center" >
                 <template slot-scope="scope">{{ timeText(scope.row.payTime) }}</template>
               </el-table-column>
-              <el-table-column label="支付截止时间" min-width="150">
+              <el-table-column label="支付截止时间" min-width="150" align="center" >
                 <template slot-scope="scope">{{ timeText(scope.row.expireTime) }}</template>
               </el-table-column>
               <el-table-column label="外部交易号" prop="externalTradeNo" min-width="150"/>
@@ -177,13 +182,13 @@
         <el-tab-pane label="补款任务" name="supplements">
           <div v-loading="loadingTab.supplements" class="tab-body">
             <el-empty v-if="!supplements.length" description="暂无补款任务"/>
-            <el-table v-else :data="supplements" size="mini" border>
+            <el-table v-else :data="supplements">
               <el-table-column label="补款单号" prop="supplementaryNo" min-width="170"/>
               <el-table-column label="补款金额" min-width="110" align="right">
                 <template slot-scope="scope">{{ moneyText(scope.row.supplementaryAmount) }}</template>
               </el-table-column>
               <el-table-column label="币种" prop="currency" min-width="80"/>
-              <el-table-column label="状态" min-width="100">
+              <el-table-column label="状态" min-width="100" align="center" >
                 <template slot-scope="scope">
                   <el-tag size="mini" :type="tagType(scope.row.supplementaryStatus)">
                     {{ label(SUPPLEMENT_STATUS, scope.row.supplementaryStatus) }}
@@ -191,10 +196,10 @@
                 </template>
               </el-table-column>
               <el-table-column label="配置版本" prop="configVersionNo" min-width="90" align="center"/>
-              <el-table-column label="支付截止时间" min-width="150">
+              <el-table-column label="支付截止时间" min-width="150" align="center" >
                 <template slot-scope="scope">{{ timeText(scope.row.expireTime) }}</template>
               </el-table-column>
-              <el-table-column label="创建时间" min-width="150">
+              <el-table-column label="创建时间" min-width="150" align="center" >
                 <template slot-scope="scope">{{ timeText(scope.row.createTime) }}</template>
               </el-table-column>
             </el-table>
@@ -205,16 +210,16 @@
         <el-tab-pane label="退款记录" name="refunds">
           <div v-loading="loadingTab.refunds" class="tab-body">
             <el-empty v-if="!refunds.length" description="暂无退款记录"/>
-            <el-table v-else :data="refunds" size="mini" border row-key="refundNo">
-              <el-table-column type="expand">
+            <el-table v-else :data="refunds" row-key="refundNo">
+              <el-table-column type="expand" align="center" >
                 <template slot-scope="scope">
-                  <el-table :data="scope.row.items || []" size="mini" border class="inner-table">
+                  <el-table :data="scope.row.items || []" class="inner-table">
                     <el-table-column label="退款明细号" prop="refundItemId" min-width="170"/>
                     <el-table-column label="原支付单号" prop="paymentNo" min-width="170"/>
                     <el-table-column label="退款金额" min-width="100" align="right">
                       <template slot-scope="item">{{ moneyText(item.row.refundAmount) }}</template>
                     </el-table-column>
-                    <el-table-column label="状态" min-width="90">
+                    <el-table-column label="状态" min-width="90" align="center" >
                       <template slot-scope="item">
                         <el-tag size="mini" :type="tagType(item.row.refundStatus)">
                           {{ label(REFUND_STATUS, item.row.refundStatus) }}
@@ -227,7 +232,7 @@
                 </template>
               </el-table-column>
               <el-table-column label="退款单号" prop="refundNo" min-width="170"/>
-              <el-table-column label="退款场景" min-width="110">
+              <el-table-column label="退款场景" min-width="110" align="center" >
                 <template slot-scope="scope">{{ label(REFUND_SCENE, scope.row.refundScene) }}</template>
               </el-table-column>
               <el-table-column label="退款金额" min-width="100" align="right">
@@ -236,17 +241,17 @@
               <el-table-column label="手续费" min-width="100" align="right">
                 <template slot-scope="scope">{{ moneyText(scope.row.refundFee) }}</template>
               </el-table-column>
-              <el-table-column label="状态" min-width="90">
+              <el-table-column label="状态" min-width="90" align="center" >
                 <template slot-scope="scope">
                   <el-tag size="mini" :type="tagType(scope.row.refundStatus)">
                     {{ label(REFUND_STATUS, scope.row.refundStatus) }}
                   </el-tag>
                 </template>
               </el-table-column>
-              <el-table-column label="申请时间" min-width="150">
+              <el-table-column label="申请时间" min-width="150" align="center" >
                 <template slot-scope="scope">{{ timeText(scope.row.applyTime) }}</template>
               </el-table-column>
-              <el-table-column label="完成时间" min-width="150">
+              <el-table-column label="完成时间" min-width="150" align="center" >
                 <template slot-scope="scope">{{ timeText(scope.row.refundTime) }}</template>
               </el-table-column>
               <el-table-column label="失败原因" prop="failReason" min-width="140"/>
@@ -258,11 +263,11 @@
         <el-tab-pane label="协议确认" name="agreements">
           <div v-loading="loadingTab.agreements" class="tab-body">
             <el-empty v-if="!agreements.length" description="暂无协议确认记录"/>
-            <el-table v-else :data="agreements" size="mini" border>
+            <el-table v-else :data="agreements">
               <el-table-column label="协议代码" prop="agreementCode" min-width="160"/>
               <el-table-column label="版本号" prop="versionNo" min-width="80" align="center"/>
               <el-table-column label="协议标题" prop="title" min-width="200"/>
-              <el-table-column label="操作" width="100" align="center">
+              <el-table-column label="操作" width="100" align="center" fixed="right" >
                 <template slot-scope="scope">
                   <el-button type="text" size="mini" @click="showAgreement(scope.row)">查看全文</el-button>
                 </template>
@@ -304,10 +309,10 @@
 
               <template v-if="delivery.records && delivery.records.length > 0">
                 <div class="section-title">交付记录</div>
-                <el-table :data="delivery.records" size="mini" border>
+                <el-table :data="delivery.records">
                   <el-table-column label="交付记录号" prop="deliveryRecordId" min-width="170"/>
-                  <el-table-column label="交付状态" prop="deliveryStatus" min-width="100"/>
-                  <el-table-column label="实际交付时间" min-width="150">
+                  <el-table-column label="交付状态" prop="deliveryStatus" min-width="100" align="center" />
+                  <el-table-column label="实际交付时间" min-width="150" align="center" >
                     <template slot-scope="scope">{{ timeText(scope.row.actualDeliveryTime) }}</template>
                   </el-table-column>
                   <el-table-column label="交付地点" prop="deliveryPlace" min-width="160"/>
@@ -331,7 +336,7 @@
           :closable="false"
           show-icon
         />
-        <el-form label-width="80px" style="margin-top: 16px">
+        <el-form label-width="80px" style="margin-top: 16px" v-show="showSearch" >
           <el-form-item label="交付备注">
             <el-input
               v-model="deliveryDialog.remark"
@@ -405,6 +410,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   getOrderDetail,
   listOrderTimeline,
@@ -474,6 +480,14 @@ const TAG_SUCCESS = ['paid', 'completed', 'success', 'delivered', 'active', 'boo
 const TAG_WARNING = ['pending', 'pending_payment', 'processing', 'refunding', 'partially_paid']
 const TAG_DANGER = ['failed', 'payment_failed', 'cancelled', 'expired', 'refund_failed', 'off_shelf']
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "选装代码" },
+  { key: 1, label: "选装族" },
+  { key: 2, label: "选装名称" },
+  { key: 3, label: "价格" }
+];
+
 export default {
   name: 'OrderDetailDrawer',
   dicts: ['iov_vehicle_sale_order_state'],
@@ -491,6 +505,10 @@ export default {
   },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("OrderDetailDrawer", COLUMN_DEFS),
+      // 显示搜索条件
+      showSearch: true,
       PAYMENT_STATUS: PAYMENT_STATUS,
       PAYMENT_STAGE: PAYMENT_STAGE,
       REFUND_STATUS: REFUND_STATUS,

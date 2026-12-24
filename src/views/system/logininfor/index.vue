@@ -95,21 +95,21 @@
           v-hasPermi="['system:logininfor:export']"
         >{{ $t('ui.export') }}</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table ref="tables" v-loading="loading" :data="list" @selection-change="handleSelectionChange" :default-sort="defaultSort" @sort-change="handleSortChange">
       <el-table-column type="selection" width="55" align="center" />
-      <el-table-column label="访问编号" align="center" prop="infoId" />
-      <el-table-column :label="$t('ui.user_name')" align="center" prop="userName" :show-overflow-tooltip="true" sortable="custom" :sort-orders="['descending', 'ascending']" />
-      <el-table-column label="地址" align="center" prop="ipaddr" width="130" :show-overflow-tooltip="true" />
-      <el-table-column :label="$t('ui.login_status')" align="center" prop="status">
+      <el-table-column label="访问编号" align="center" prop="infoId" v-if="columns[0].visible" />
+      <el-table-column :label="$t('ui.user_name')" align="center" prop="userName" :show-overflow-tooltip="true" sortable="custom" :sort-orders="['descending', 'ascending']" v-if="columns[1].visible" />
+      <el-table-column label="地址" align="center" prop="ipaddr" width="130" :show-overflow-tooltip="true" v-if="columns[2].visible" />
+      <el-table-column :label="$t('ui.login_status')" align="center" prop="status" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <dict-tag :options="dict.type.sys_common_status" :value="scope.row.status"/>
         </template>
       </el-table-column>
-      <el-table-column label="描述" align="center" prop="msg" :show-overflow-tooltip="true" />
-      <el-table-column label="访问时间" align="center" prop="accessTime" sortable="custom" :sort-orders="['descending', 'ascending']" width="180">
+      <el-table-column label="描述" align="center" prop="msg" :show-overflow-tooltip="true" v-if="columns[4].visible" />
+      <el-table-column label="访问时间" align="center" prop="accessTime" sortable="custom" :sort-orders="['descending', 'ascending']" width="180" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.accessTime) }}</span>
         </template>
@@ -127,13 +127,26 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { list, delLogininfor, cleanLogininfor, unlockLogininfor } from "@/api/system/logininfor";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "访问编号" },
+  { key: 1, label: "用户名称" },
+  { key: 2, label: "地址" },
+  { key: 3, label: "状态" },
+  { key: 4, label: "描述" },
+  { key: 5, label: "访问时间" }
+];
 
 export default {
   name: "Logininfor",
   dicts: ['sys_common_status'],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("Logininfor", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

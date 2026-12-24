@@ -108,37 +108,37 @@
           v-hasPermi="['system:operlog:export']"
         >{{ $t('ui.export') }}</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table ref="tables" v-loading="loading" :data="list" @selection-change="handleSelectionChange" :default-sort="defaultSort" @sort-change="handleSortChange">
       <el-table-column type="selection" width="50" align="center" />
-      <el-table-column :label="$t('ui.log_id')" align="center" prop="operId" />
-      <el-table-column :label="$t('ui.system_module')" align="center" prop="title" :show-overflow-tooltip="true" />
-      <el-table-column :label="$t('ui.operation_type')" align="center" prop="businessType">
+      <el-table-column :label="$t('ui.log_id')" align="center" prop="operId" v-if="columns[0].visible" />
+      <el-table-column :label="$t('ui.system_module')" align="center" prop="title" :show-overflow-tooltip="true" v-if="columns[1].visible" />
+      <el-table-column :label="$t('ui.operation_type')" align="center" prop="businessType" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <dict-tag :options="dict.type.sys_oper_type" :value="scope.row.businessType"/>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.request_method')" align="center" prop="requestMethod" />
-      <el-table-column :label="$t('ui.operator')" align="center" prop="operName" width="110" :show-overflow-tooltip="true" sortable="custom" :sort-orders="['descending', 'ascending']"/>
-      <el-table-column :label="$t('ui.operation_ip')" align="center" prop="operIp" width="130" :show-overflow-tooltip="true" />
-      <el-table-column :label="$t('ui.operation_status')" align="center" prop="status">
+      <el-table-column :label="$t('ui.request_method')" align="center" prop="requestMethod" v-if="columns[3].visible" />
+      <el-table-column :label="$t('ui.operator')" align="center" prop="operName" width="110" :show-overflow-tooltip="true" sortable="custom" :sort-orders="['descending', 'ascending']" v-if="columns[4].visible" />
+      <el-table-column :label="$t('ui.operation_ip')" align="center" prop="operIp" width="130" :show-overflow-tooltip="true" v-if="columns[5].visible" />
+      <el-table-column :label="$t('ui.operation_status')" align="center" prop="status" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <dict-tag :options="dict.type.sys_common_status" :value="scope.row.status"/>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.operation_date')" align="center" prop="operTime" width="180" sortable="custom" :sort-orders="['descending', 'ascending']">
+      <el-table-column :label="$t('ui.operation_date')" align="center" prop="operTime" width="180" sortable="custom" :sort-orders="['descending', 'ascending']" v-if="columns[7].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.operTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.time_cost')" align="center" prop="costTime" width="110" :show-overflow-tooltip="true" sortable="custom" :sort-orders="['descending', 'ascending']">
+      <el-table-column :label="$t('ui.time_cost')" align="center" prop="costTime" width="110" :show-overflow-tooltip="true" sortable="custom" :sort-orders="['descending', 'ascending']" v-if="columns[8].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.costTime }}毫秒</span>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width">
+      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -207,13 +207,29 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { list, delOperlog, cleanOperlog } from "@/api/system/operlog";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "操作序号" },
+  { key: 1, label: "系统模块" },
+  { key: 2, label: "操作类型" },
+  { key: 3, label: "请求方式" },
+  { key: 4, label: "操作人员" },
+  { key: 5, label: "操作地址" },
+  { key: 6, label: "状态" },
+  { key: 7, label: "操作时间" },
+  { key: 8, label: "耗时" }
+];
 
 export default {
   name: "Operlog",
   dicts: ['sys_oper_type', 'sys_common_status'],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("Operlog", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

@@ -28,7 +28,7 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button type="primary" plain icon="el-icon-plus" size="mini" @click="handleAdd" v-hasPermi="['ccs:simInfo:add']">新增</el-button>
+        <el-button type="primary" size="mini" icon="el-icon-plus" plain @click="handleAdd" v-hasPermi="['ccs:simInfo:add']">新增</el-button>
       </el-col>
       <el-col :span="1.5">
         <el-button type="info" plain icon="el-icon-upload2" size="mini" @click="handleBatchAdd" v-hasPermi="['ccs:simInfo:batchAdd']">批量导入</el-button>
@@ -39,60 +39,60 @@
       <el-col :span="1.5">
         <el-button type="danger" plain icon="el-icon-delete" size="mini" :disabled="multiple" @click="handleBatchDelete" v-hasPermi="['ccs:simInfo:remove']">批量删除</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="simList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="50" align="center" />
-      <el-table-column label="ICCID" align="center" prop="iccid" min-width="200" show-overflow-tooltip />
-      <el-table-column label="IMSI" align="center" prop="imsi" min-width="160" show-overflow-tooltip />
-      <el-table-column label="MSISDN" align="center" prop="msisdn" min-width="140" show-overflow-tooltip />
-      <el-table-column label="运营商" align="center" prop="sourceMno" width="100">
+      <el-table-column label="ICCID" align="center" prop="iccid" min-width="200" show-overflow-tooltip v-if="columns[0].visible" />
+      <el-table-column label="IMSI" align="center" prop="imsi" min-width="160" show-overflow-tooltip v-if="columns[1].visible" />
+      <el-table-column label="MSISDN" align="center" prop="msisdn" min-width="140" show-overflow-tooltip v-if="columns[2].visible" />
+      <el-table-column label="运营商" align="center" prop="sourceMno" width="100" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <el-tag :type="getMnoTagType(scope.row.sourceMno)">{{ getMnoLabel(scope.row.sourceMno) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="来源类型" align="center" prop="sourceType" width="120">
+      <el-table-column label="来源类型" align="center" prop="sourceType" width="120" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <el-tag :type="getSourceTypeTagType(scope.row.sourceType)">{{ getSourceTypeLabel(scope.row.sourceType) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="SIM状态" align="center" prop="simStatus" width="100">
+      <el-table-column label="SIM状态" align="center" prop="simStatus" width="100" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.simStatus === 1 ? 'success' : 'info'">{{ scope.row.simStatus === 1 ? '测试' : '正常' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="绑定状态" align="center" prop="bindingStatus" width="100">
+      <el-table-column label="绑定状态" align="center" prop="bindingStatus" width="100" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.bindingStatus === 0 ? 'warning' : 'success'">{{ scope.row.bindingStatus === 0 ? '未绑定' : '已绑定' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="实名状态" align="center" prop="realnameStatus" width="100">
+      <el-table-column label="实名状态" align="center" prop="realnameStatus" width="100" v-if="columns[7].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.realnameStatus === 1 ? 'danger' : 'success'">{{ scope.row.realnameStatus === 1 ? '未实名' : '已实名' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="短信" align="center" prop="smsStatus" width="70">
+      <el-table-column label="短信" align="center" prop="smsStatus" width="70" v-if="columns[8].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.smsStatus ? 'success' : 'info'" size="mini">{{ scope.row.smsStatus ? '开' : '关' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="数据" align="center" prop="dataStatus" width="70">
+      <el-table-column label="数据" align="center" prop="dataStatus" width="70" v-if="columns[9].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.dataStatus ? 'success' : 'info'" size="mini">{{ scope.row.dataStatus ? '开' : '关' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="语音" align="center" prop="voiceStatus" width="70">
+      <el-table-column label="语音" align="center" prop="voiceStatus" width="70" v-if="columns[10].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.voiceStatus ? 'success' : 'info'" size="mini">{{ scope.row.voiceStatus ? '开' : '关' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" prop="createdTime" width="160">
+      <el-table-column label="创建时间" align="center" prop="createdTime" width="160" v-if="columns[11].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createdTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="160" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="160" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button size="mini" type="text" icon="el-icon-edit" @click="handleUpdate(scope.row)" v-hasPermi="['ccs:simInfo:edit']">修改</el-button>
           <el-button size="mini" type="text" icon="el-icon-delete" @click="handleDelete(scope.row)" v-hasPermi="['ccs:simInfo:remove']">删除</el-button>
@@ -170,12 +170,31 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { listSim, getSim, addSim, batchAddSim, updateSim, delSim, batchDelSim, syncSimData } from '@/api/iov/sim'
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "ICCID" },
+  { key: 1, label: "IMSI" },
+  { key: 2, label: "MSISDN" },
+  { key: 3, label: "运营商" },
+  { key: 4, label: "来源类型" },
+  { key: 5, label: "SIM状态" },
+  { key: 6, label: "绑定状态" },
+  { key: 7, label: "实名状态" },
+  { key: 8, label: "短信" },
+  { key: 9, label: "数据" },
+  { key: 10, label: "语音" },
+  { key: 11, label: "创建时间" }
+];
 
 export default {
   name: 'Sim',
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("Sim", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

@@ -78,32 +78,32 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="preInboundOrderList">
-      <el-table-column label="预入库单号" prop="orderNum" width="220"/>
-      <el-table-column label="车架号" prop="vin" width="180"/>
-      <el-table-column label="生产配置代码" prop="buildConfigCode" min-width="180" show-overflow-tooltip/>
-      <el-table-column label="仓库名称" prop="warehouseName" min-width="160" show-overflow-tooltip/>
-      <el-table-column label="状态" align="center" width="110">
+      <el-table-column label="预入库单号" prop="orderNum" width="220" v-if="columns[0].visible" />
+      <el-table-column label="车架号" prop="vin" width="180" v-if="columns[1].visible" />
+      <el-table-column label="生产配置代码" prop="buildConfigCode" min-width="180" show-overflow-tooltip v-if="columns[2].visible" />
+      <el-table-column label="仓库名称" prop="warehouseName" min-width="160" show-overflow-tooltip v-if="columns[3].visible" />
+      <el-table-column label="状态" align="center" width="110" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <el-tooltip :content="scope.row.state" placement="top">
             <span>{{ preInboundStateLabel(scope.row.state) }}</span>
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column label="到达时间" align="center" prop="arrivalTime" width="160">
+      <el-table-column label="到达时间" align="center" prop="arrivalTime" width="160" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.arrivalTime, "{y}-{m}-{d} {h}:{i}") }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="入库时间" align="center" prop="inboundTime" width="160">
+      <el-table-column label="入库时间" align="center" prop="inboundTime" width="160" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.inboundTime, "{y}-{m}-{d} {h}:{i}") }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="160">
+      <el-table-column label="创建时间" align="center" prop="createTime" width="160" v-if="columns[7].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
@@ -217,6 +217,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listPreInboundOrder,
   arrivalPreInboundOrder,
@@ -234,11 +235,25 @@ import {
   preInboundStateLabel
 } from "@/views/completevehicle/warehouse/wmsLabels";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "预入库单号" },
+  { key: 1, label: "车架号" },
+  { key: 2, label: "生产配置代码" },
+  { key: 3, label: "仓库名称" },
+  { key: 4, label: "状态" },
+  { key: 5, label: "到达时间" },
+  { key: 6, label: "入库时间" },
+  { key: 7, label: "创建时间" }
+];
+
 export default {
   name: "PdcPreInboundOrder",
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("PdcPreInboundOrder", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 显示搜索条件

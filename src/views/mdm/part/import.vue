@@ -31,13 +31,18 @@
 
       <!-- 步骤2：数据预览 -->
       <div v-if="active === 1" style="margin-top: 20px;">
-        <el-table :data="previewData" border style="width: 100%">
-          <el-table-column prop="code" label="零件编码" width="120" />
-          <el-table-column prop="name" label="零件名称" width="150" />
-          <el-table-column prop="categoryCode" label="物料分类" width="120" />
-          <el-table-column prop="partType" label="零件类型" width="100" />
-          <el-table-column prop="isSoftware" label="是否软件" width="80" />
-          <el-table-column prop="isAssembly" label="是否总成件" width="100" />
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns" />
+    </el-row>
+
+    <el-table :data="previewData" style="width: 100%">
+          <el-table-column prop="code" label="零件编码" width="120" v-if="columns[0].visible" align="center" />
+          <el-table-column prop="name" label="零件名称" width="150" v-if="columns[1].visible" />
+          <el-table-column prop="categoryCode" label="物料分类" width="120" v-if="columns[2].visible" align="center" />
+          <el-table-column prop="partType" label="零件类型" width="100" v-if="columns[3].visible" align="center" />
+          <el-table-column prop="isSoftware" label="是否软件" width="80" v-if="columns[4].visible" align="center" />
+          <el-table-column prop="isAssembly" label="是否总成件" width="100" v-if="columns[5].visible" align="center" />
         </el-table>
         <div style="margin-top: 12px;">
           <el-button @click="prev">上一步</el-button>
@@ -63,13 +68,28 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { importPart } from '@/api/mdm/part'
 import * as XLSX from 'xlsx'
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "零件编码" },
+  { key: 1, label: "零件名称" },
+  { key: 2, label: "物料分类" },
+  { key: 3, label: "零件类型" },
+  { key: 4, label: "是否软件" },
+  { key: 5, label: "是否总成件" }
+];
 
 export default {
   name: 'PartImport',
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("PartImport", COLUMN_DEFS),
+      // 显示搜索条件
+      showSearch: true,
       active: 0,
       fileList: [],
       previewData: [],

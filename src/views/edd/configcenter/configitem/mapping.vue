@@ -25,11 +25,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['edd:configCenter:configItem:add']"
         >新增
@@ -70,22 +67,22 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="list" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="源系统" prop="sourceSystem"/>
-      <el-table-column label="源系统代码" prop="sourceCode"/>
-      <el-table-column label="源系统值" prop="sourceValue"/>
-      <el-table-column label="映射的枚举值编码" prop="targetOptionCode"/>
-      <el-table-column label="映射值" prop="targetValue"/>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="160">
+      <el-table-column label="源系统" prop="sourceSystem" v-if="columns[0].visible" />
+      <el-table-column label="源系统代码" prop="sourceCode" v-if="columns[1].visible" />
+      <el-table-column label="源系统值" prop="sourceValue" v-if="columns[2].visible" />
+      <el-table-column label="映射的枚举值编码" prop="targetOptionCode" v-if="columns[3].visible" />
+      <el-table-column label="映射值" prop="targetValue" v-if="columns[4].visible" />
+      <el-table-column label="创建时间" align="center" prop="createTime" width="160" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -154,6 +151,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listConfigItemOption,
   listConfigItemMapping,
@@ -163,11 +161,23 @@ import {
   delConfigItemMapping
 } from "@/api/edd/configcenter/configitem";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "源系统" },
+  { key: 1, label: "源系统代码" },
+  { key: 2, label: "源系统值" },
+  { key: 3, label: "映射的枚举值编码" },
+  { key: 4, label: "映射值" },
+  { key: 5, label: "创建时间" }
+];
+
 export default {
   name: "ConfigItemMapping",
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("ConfigItemMapping", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

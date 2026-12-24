@@ -14,7 +14,7 @@
           <el-dropdown-menu slot="dropdown">
             <template v-for="item in columns">
               <el-dropdown-item :key="item.key">
-                <el-checkbox :checked="item.visible" @change="checkboxChange($event, item.label)" :label="item.label" />
+                <el-checkbox :checked="item.visible" @change="checkboxChange($event, item.key)" :label="item.label" />
               </el-dropdown-item>
             </template>
           </el-dropdown-menu>
@@ -102,16 +102,19 @@ export default {
     dataChange(data) {
       for (let item in this.columns) {
         const key = this.columns[item].key;
-        this.columns[item].visible = !data.includes(key);
+        this.$set(this.columns[item], "visible", !data.includes(key));
       }
     },
     // 打开显隐列dialog
     showColumn() {
       this.open = true;
     },
-    // 勾选
-    checkboxChange(event, label) {
-      this.columns.filter(item => item.label == label)[0].visible = event;
+    // 勾选（按 key 定位，避免同名列互相影响）
+    checkboxChange(event, key) {
+      const column = this.columns.find(item => item.key === key);
+      if (column) {
+        this.$set(column, "visible", event);
+      }
     }
   },
 };

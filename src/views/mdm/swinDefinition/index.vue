@@ -37,11 +37,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['mdm:eead:swin:add']"
         >新增</el-button>
@@ -88,21 +85,21 @@
           v-hasPermi="['mdm:eead:swin:republish']"
         >批量补发</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="swinDefinitionList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="SWIN编号" prop="swinCode" width="150" fixed="left"/>
-      <el-table-column label="名称" prop="name" min-width="250" fixed="left"/>
-      <el-table-column label="编码方案" prop="schemeCode" width="250"/>
-      <el-table-column label="型式锚点类型" prop="typeRefType" width="100" align="center">
+      <el-table-column label="SWIN编号" prop="swinCode" width="150" fixed="left" v-if="columns[0].visible" />
+      <el-table-column label="名称" prop="name" min-width="250" fixed="left" v-if="columns[1].visible" />
+      <el-table-column label="编码方案" prop="schemeCode" width="250" v-if="columns[2].visible" />
+      <el-table-column label="型式锚点类型" prop="typeRefType" width="100" align="center" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.typeRefType === 'VARIANT' ? 'Variant' : scope.row.typeRefType === 'MODEL' ? 'Model' : scope.row.typeRefType }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="型式锚点编码" prop="typeRefCode" width="150" align="center"/>
-      <el-table-column label="状态" align="center" width="80">
+      <el-table-column label="型式锚点编码" prop="typeRefCode" width="150" align="center" v-if="columns[4].visible" />
+      <el-table-column label="状态" align="center" width="80" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.status === 'ACTIVE' ? 'success' : scope.row.status === 'INACTIVE' ? 'info' : 'warning'">
             {{ scope.row.status === 'ACTIVE' ? '启用' : scope.row.status === 'INACTIVE' ? '停用' : '草稿' }}
@@ -247,7 +244,7 @@
         </el-form-item>
       </el-form>
 
-      <el-table v-loading="managedSystemLoading" :data="managedSystemList" size="small">
+      <el-table v-loading="managedSystemLoading" :data="managedSystemList">
         <el-table-column label="受管软件系统" prop="vehicleNodeCode" width="200"/>
         <el-table-column label="型式批准相关" prop="isTypeApprovalRelevant" width="120" align="center">
           <template slot-scope="scope">
@@ -257,7 +254,7 @@
           </template>
         </el-table-column>
         <el-table-column label="批准软件基线" prop="approvedSoftwareBaseline" min-width="180"/>
-        <el-table-column label="操作" align="center" width="100">
+        <el-table-column label="操作" align="center" width="100" fixed="right" >
           <template slot-scope="scope">
             <el-button
               size="mini"
@@ -296,6 +293,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listSwinDefinition,
   getSwinDefinition,
@@ -316,6 +314,16 @@ import { listModel } from '@/api/mdm/model'
 import { listVehicleNode } from '@/api/mdm/vehicleNode'
 import HistorySnapshot from '@/components/HistorySnapshot/index.vue'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "SWIN编号" },
+  { key: 1, label: "名称" },
+  { key: 2, label: "编码方案" },
+  { key: 3, label: "型式锚点类型" },
+  { key: 4, label: "型式锚点编码" },
+  { key: 5, label: "状态" }
+];
+
 export default {
   name: 'MdmSwinDefinition',
   components: {
@@ -324,6 +332,8 @@ export default {
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("MdmSwinDefinition", COLUMN_DEFS),
       loading: true,
       ids: [],
       swinCodes: [],

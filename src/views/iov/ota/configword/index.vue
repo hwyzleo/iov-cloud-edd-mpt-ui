@@ -35,11 +35,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['ota:fota:configWord:add']"
         >新增
@@ -80,32 +77,32 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="list" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="配置字代码" prop="code" />
-      <el-table-column label="配置字名称" prop="name" />
-      <el-table-column label="设备" prop="deviceCode" width="100" align="center"/>
-      <el-table-column label="数据格式" prop="dataFormat" width="100" align="center">
+      <el-table-column label="配置字代码" prop="code" v-if="columns[0].visible" />
+      <el-table-column label="配置字名称" prop="name" v-if="columns[1].visible" />
+      <el-table-column label="设备" prop="deviceCode" width="100" align="center" v-if="columns[2].visible" />
+      <el-table-column label="数据格式" prop="dataFormat" width="100" align="center" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <span v-if="scope.row.dataFormat === 'HEX'">HEX</span>
         </template>
       </el-table-column>
-      <el-table-column label="数据长度" prop="byteLength" width="100" align="center"/>
-      <el-table-column label="读写能力" prop="rwCapability" width="100" align="center">
+      <el-table-column label="数据长度" prop="byteLength" width="100" align="center" v-if="columns[4].visible" />
+      <el-table-column label="读写能力" prop="rwCapability" width="100" align="center" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span v-if="scope.row.rwCapability === 'READ'">只读</span>
           <span v-if="scope.row.rwCapability === 'WRITE'">读写</span>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="160">
+      <el-table-column label="创建时间" align="center" prop="createTime" width="160" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d} {h}:{i}') }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="180" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="180" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -216,6 +213,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   addConfigWord,
   delConfigWord,
@@ -227,11 +225,24 @@ import {
   listAllVehicleNode
 } from "@/api/mdm/vehicleNode";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "配置字代码" },
+  { key: 1, label: "配置字名称" },
+  { key: 2, label: "设备" },
+  { key: 3, label: "数据格式" },
+  { key: 4, label: "数据长度" },
+  { key: 5, label: "读写能力" },
+  { key: 6, label: "创建时间" }
+];
+
 export default {
   name: "ConfigWord",
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("ConfigWord", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

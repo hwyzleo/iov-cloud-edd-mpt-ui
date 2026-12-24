@@ -40,7 +40,7 @@
 
             <el-row :gutter="10" class="mb8">
               <el-col :span="1.5">
-                <el-button type="primary" plain icon="el-icon-plus" size="mini" @click="handleAdd" v-hasPermi="['org:dealership:staff:add']">新增</el-button>
+                <el-button type="primary" size="mini" icon="el-icon-plus" plain @click="handleAdd" v-hasPermi="['org:dealership:staff:add']">新增</el-button>
               </el-col>
               <el-col :span="1.5">
                 <el-button type="success" plain icon="el-icon-edit" size="mini" :disabled="single" @click="handleUpdate" v-hasPermi="['org:dealership:staff:edit']">修改</el-button>
@@ -61,7 +61,7 @@
               <el-table-column label="门店" align="center" key="dealershipName" prop="dealershipName" v-if="columns[2].visible" :show-overflow-tooltip="true" />
               <el-table-column label="手机号码" align="center" key="phone" prop="phone" v-if="columns[3].visible" width="120" />
               <el-table-column label="创建时间" align="center" key="createTime" prop="createTime" v-if="columns[4].visible" width="160" />
-              <el-table-column label="操作" align="center" width="160" class-name="small-padding fixed-width">
+              <el-table-column label="操作" align="center" width="160" class-name="small-padding fixed-width" fixed="right" >
                 <template slot-scope="scope">
                   <el-button size="mini" type="text" icon="el-icon-edit" @click="handleUpdate(scope.row)" v-hasPermi="['org:dealership:staff:edit']">修改</el-button>
                   <el-button size="mini" type="text" icon="el-icon-delete" @click="handleDelete(scope.row)" v-hasPermi="['org:dealership:staff:remove']">删除</el-button>

@@ -3,7 +3,7 @@
     <el-tabs v-model="activeTab" @tab-click="handleTabClick">
       <!-- ================= 账户查询 ================= -->
       <el-tab-pane label="账户查询" name="account">
-        <el-form :inline="true" size="small">
+        <el-form :inline="true" size="small" v-show="showSearch" >
           <el-form-item label="用户标识">
             <el-input v-model="accountQuery.userId" placeholder="支持模糊匹配" clearable style="width: 200px" @keyup.enter.native="handleAccountSearch" />
           </el-form-item>
@@ -18,25 +18,30 @@
             <el-tag type="info">首版单一点数类型 POINTS；余额只由积分服务派生更新</el-tag>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading" :data="accounts" border size="small">
-          <el-table-column label="用户标识" min-width="160" show-overflow-tooltip>
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns" @queryTable="handleAccountSearch" />
+    </el-row>
+
+    <el-table v-loading="loading" :data="accounts">
+          <el-table-column label="用户标识" min-width="160" show-overflow-tooltip v-if="columns[0].visible" >
             <template slot-scope="scope">{{ nicknameOf(scope.row.userId) }}</template>
           </el-table-column>
-          <el-table-column prop="pointsType" label="点数类型" width="110" align="center" />
-          <el-table-column prop="balance" label="可用余额" width="120" align="right" />
-          <el-table-column prop="totalEarned" label="累计获取" width="120" align="right" />
-          <el-table-column prop="totalConsumed" label="累计消耗" width="120" align="right" />
-          <el-table-column label="状态" width="100" align="center">
+          <el-table-column prop="pointsType" label="点数类型" width="110" align="center" v-if="columns[1].visible" />
+          <el-table-column prop="balance" label="可用余额" width="120" align="right" v-if="columns[2].visible" />
+          <el-table-column prop="totalEarned" label="累计获取" width="120" align="right" v-if="columns[3].visible" />
+          <el-table-column prop="totalConsumed" label="累计消耗" width="120" align="right" v-if="columns[4].visible" />
+          <el-table-column label="状态" width="100" align="center" v-if="columns[5].visible" >
             <template slot-scope="scope">
               <el-tag :type="scope.row.status === 'ENABLED' ? 'success' : 'danger'" size="mini">
                 {{ scope.row.status === 'ENABLED' ? '正常' : '冻结' }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="更新时间" width="180" align="center">
+          <el-table-column label="更新时间" width="180" align="center" v-if="columns[6].visible" >
             <template slot-scope="scope">{{ formatTime(scope.row.updatedAt) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="200" fixed="right">
+          <el-table-column label="操作" width="200" fixed="right" align="center" >
             <template slot-scope="scope">
               <el-button type="text" size="mini" @click="openAccountDetail(scope.row)">详情</el-button>
               <el-button v-if="scope.row.status === 'ENABLED'" v-hasPermi="['mkt:points:account:status']" type="text" size="mini" class="danger-text" @click="toggleAccountStatus(scope.row, 'FROZEN')">冻结</el-button>
@@ -44,7 +49,7 @@
             </template>
           </el-table-column>
         </el-table>
-        <el-pagination class="pager" background layout="total, sizes, prev, pager, next" :total="accountTotal" :page-size="accountQuery.pageSize" :current-page="accountQuery.pageNum" :page-sizes="[10, 20, 50]" @current-change="handleAccountPage" @size-change="handleAccountSize" />
+        <el-pagination class="pager" background layout="total, sizes, prev, pager, next, jumper" :total="accountTotal" :page-size="accountQuery.pageSize" :current-page="accountQuery.pageNum" :page-sizes="[10, 20, 50]" @current-change="handleAccountPage" @size-change="handleAccountSize" />
       </el-tab-pane>
 
       <!-- ================= 流水查询 ================= -->
@@ -68,29 +73,34 @@
             <el-button type="primary" size="mini" icon="el-icon-search" @click="handleLedgerSearch">搜索</el-button>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading" :data="ledgers" border size="small">
-          <el-table-column prop="ledgerId" label="流水号" width="220" show-overflow-tooltip />
-          <el-table-column label="用户标识" width="140" show-overflow-tooltip>
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns2" @queryTable="handleLedgerSearch" />
+    </el-row>
+
+    <el-table v-loading="loading" :data="ledgers">
+          <el-table-column prop="ledgerId" label="流水号" width="220" show-overflow-tooltip v-if="columns2[0].visible" />
+          <el-table-column label="用户标识" width="140" show-overflow-tooltip v-if="columns2[1].visible" >
             <template slot-scope="scope">{{ nicknameOf(scope.row.userId) }}</template>
           </el-table-column>
-          <el-table-column label="方向" width="120" align="center">
+          <el-table-column label="方向" width="120" align="center" v-if="columns2[2].visible" >
             <template slot-scope="scope">
               <el-tag :type="directionTag(scope.row.direction)" size="mini">{{ directionLabel(scope.row.direction) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="amount" label="数量" width="90" align="right" />
-          <el-table-column prop="balanceAfter" label="变动后余额" width="110" align="right" />
-          <el-table-column label="场景" width="160">
+          <el-table-column prop="amount" label="数量" width="90" align="right" v-if="columns2[3].visible" />
+          <el-table-column prop="balanceAfter" label="变动后余额" width="110" align="right" v-if="columns2[4].visible" />
+          <el-table-column label="场景" width="160" align="center" v-if="columns2[5].visible" >
             <template slot-scope="scope">{{ scope.row.sourceType || scope.row.consumeType || '-' }}</template>
           </el-table-column>
-          <el-table-column prop="bizId" label="业务标识" width="150" show-overflow-tooltip />
-          <el-table-column prop="requestId" label="幂等键" width="190" show-overflow-tooltip />
+          <el-table-column prop="bizId" label="业务标识" width="150" show-overflow-tooltip v-if="columns2[6].visible" />
+          <el-table-column prop="requestId" label="幂等键" width="190" show-overflow-tooltip v-if="columns2[7].visible" />
           <el-table-column prop="operator" label="操作者" width="110" show-overflow-tooltip align="center" />
-          <el-table-column label="发生时间" width="180" align="center">
+          <el-table-column label="发生时间" width="180" align="center" v-if="columns2[8].visible" >
             <template slot-scope="scope">{{ formatTime(scope.row.occurredAt) }}</template>
           </el-table-column>
         </el-table>
-        <el-pagination class="pager" background layout="total, sizes, prev, pager, next" :total="ledgerTotal" :page-size="ledgerQuery.pageSize" :current-page="ledgerQuery.pageNum" :page-sizes="[10, 20, 50]" @current-change="handleLedgerPage" @size-change="handleLedgerSize" />
+        <el-pagination class="pager" background layout="total, sizes, prev, pager, next, jumper" :total="ledgerTotal" :page-size="ledgerQuery.pageSize" :current-page="ledgerQuery.pageNum" :page-sizes="[10, 20, 50]" @current-change="handleLedgerPage" @size-change="handleLedgerSize" />
       </el-tab-pane>
 
       <!-- ================= 规则管理 ================= -->
@@ -113,29 +123,34 @@
           </el-form-item>
           <el-form-item>
             <el-button type="primary" size="mini" icon="el-icon-search" @click="handleRuleSearch">搜索</el-button>
-            <el-button v-hasPermi="['mkt:points:rule:add']" type="success" size="mini" icon="el-icon-plus" @click="openRuleDialog(null)">新建规则</el-button>
+            <el-button type="primary" size="mini" icon="el-icon-plus" plain v-hasPermi="['mkt:points:rule:add']" @click="openRuleDialog(null)">新建规则</el-button>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading" :data="rules" border size="small">
-          <el-table-column prop="ruleCode" label="规则编码" width="190" show-overflow-tooltip />
-          <el-table-column prop="ruleName" label="名称" min-width="150" show-overflow-tooltip />
-          <el-table-column prop="sceneType" label="场景类型" width="100" align="center" />
-          <el-table-column prop="sceneValue" label="场景值" width="160" align="center" />
-          <el-table-column prop="pointsValue" label="积分值" width="90" align="center" />
-          <el-table-column label="上限（单次/日/周/月）" width="210">
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns3" @queryTable="handleRuleSearch" />
+    </el-row>
+
+    <el-table v-loading="loading" :data="rules">
+          <el-table-column prop="ruleCode" label="规则编码" width="190" show-overflow-tooltip v-if="columns3[0].visible" />
+          <el-table-column prop="ruleName" label="名称" min-width="150" show-overflow-tooltip v-if="columns3[1].visible" />
+          <el-table-column prop="sceneType" label="场景类型" width="100" align="center" v-if="columns3[2].visible" />
+          <el-table-column prop="sceneValue" label="场景值" width="160" align="center" v-if="columns3[3].visible" />
+          <el-table-column prop="pointsValue" label="积分值" width="90" align="center" v-if="columns3[4].visible" />
+          <el-table-column label="上限（单次/日/周/月）" width="210" v-if="columns3[5].visible" >
             <template slot-scope="scope">{{ limitText(scope.row) }}</template>
           </el-table-column>
-          <el-table-column label="入账有效期" width="110" align="center">
+          <el-table-column label="入账有效期" width="110" align="center" v-if="columns3[6].visible" >
             <template slot-scope="scope">{{ scope.row.validDays ? scope.row.validDays + ' 天' : '默认' }}</template>
           </el-table-column>
-          <el-table-column label="状态" width="90" align="center">
+          <el-table-column label="状态" width="90" align="center" v-if="columns3[7].visible" >
             <template slot-scope="scope">
               <el-tag :type="scope.row.status === 'ENABLED' ? 'success' : 'info'" size="mini">
                 {{ scope.row.status === 'ENABLED' ? '启用' : '停用' }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="180" fixed="right">
+          <el-table-column label="操作" width="180" fixed="right" align="center" >
             <template slot-scope="scope">
               <el-button v-hasPermi="['mkt:points:rule:edit']" type="text" size="mini" @click="openRuleDialog(scope.row)">编辑</el-button>
               <el-button v-if="scope.row.status === 'DISABLED'" v-hasPermi="['mkt:points:rule:edit']" type="text" size="mini" @click="toggleRuleStatus(scope.row, 'ENABLED')">启用</el-button>
@@ -143,7 +158,7 @@
             </template>
           </el-table-column>
         </el-table>
-        <el-pagination class="pager" background layout="total, sizes, prev, pager, next" :total="ruleTotal" :page-size="ruleQuery.pageSize" :current-page="ruleQuery.pageNum" :page-sizes="[10, 20, 50]" @current-change="handleRulePage" @size-change="handleRuleSize" />
+        <el-pagination class="pager" background layout="total, sizes, prev, pager, next, jumper" :total="ruleTotal" :page-size="ruleQuery.pageSize" :current-page="ruleQuery.pageNum" :page-sizes="[10, 20, 50]" @current-change="handleRulePage" @size-change="handleRuleSize" />
       </el-tab-pane>
 
       <!-- ================= 人工调整 ================= -->
@@ -172,23 +187,28 @@
             <el-button type="primary" size="mini" icon="el-icon-search" @click="handleAdjustSearch">查询记录</el-button>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading" :data="adjustments" border size="small">
-          <el-table-column prop="operationId" label="操作标识" width="200" show-overflow-tooltip />
-          <el-table-column label="动作" width="130">
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns4" @queryTable="handleAdjustSearch" />
+    </el-row>
+
+    <el-table v-loading="loading" :data="adjustments">
+          <el-table-column prop="operationId" label="操作标识" width="200" show-overflow-tooltip align="center" />
+          <el-table-column label="动作" width="130" v-if="columns4[0].visible" >
             <template slot-scope="scope">
               <el-tag :type="scope.row.action === 'ADJUST_GRANT' ? 'success' : 'danger'" size="mini">
                 {{ scope.row.action === 'ADJUST_GRANT' ? '人工发放' : '人工扣减' }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="objectId" label="账户" width="190" show-overflow-tooltip />
-          <el-table-column prop="operator" label="操作者" width="120" />
-          <el-table-column prop="remark" label="原因" min-width="180" show-overflow-tooltip />
-          <el-table-column label="操作时间" width="180">
+          <el-table-column prop="objectId" label="账户" width="190" show-overflow-tooltip v-if="columns4[1].visible" />
+          <el-table-column prop="operator" label="操作者" width="120" align="center" />
+          <el-table-column prop="remark" label="原因" min-width="180" show-overflow-tooltip v-if="columns4[2].visible" />
+          <el-table-column label="操作时间" width="180" align="center" >
             <template slot-scope="scope">{{ formatTime(scope.row.operatedAt) }}</template>
           </el-table-column>
         </el-table>
-        <el-pagination class="pager" background layout="total, sizes, prev, pager, next" :total="adjustTotal" :page-size="adjustQuery.pageSize" :current-page="adjustQuery.pageNum" :page-sizes="[10, 20, 50]" @current-change="handleAdjustPage" @size-change="handleAdjustSize" />
+        <el-pagination class="pager" background layout="total, sizes, prev, pager, next, jumper" :total="adjustTotal" :page-size="adjustQuery.pageSize" :current-page="adjustQuery.pageNum" :page-sizes="[10, 20, 50]" @current-change="handleAdjustPage" @size-change="handleAdjustSize" />
       </el-tab-pane>
 
       <!-- ================= 到期清算 ================= -->
@@ -213,18 +233,23 @@
             <el-button type="primary" size="mini" icon="el-icon-search" @click="handleExpireSearch">查询清算记录</el-button>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading" :data="expirations" border size="small">
-          <el-table-column prop="ledgerId" label="流水号" width="220" show-overflow-tooltip />
-          <el-table-column prop="userId" label="用户标识" width="150" show-overflow-tooltip />
-          <el-table-column prop="amount" label="清零数量" width="100" align="right" />
-          <el-table-column prop="balanceAfter" label="清零后余额" width="110" align="right" />
-          <el-table-column prop="sourceType" label="原入账来源" width="160" />
-          <el-table-column prop="requestId" label="幂等键" width="220" show-overflow-tooltip />
-          <el-table-column label="发生时间" width="180">
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns5" @queryTable="handleExpireSearch" />
+    </el-row>
+
+    <el-table v-loading="loading" :data="expirations">
+          <el-table-column prop="ledgerId" label="流水号" width="220" show-overflow-tooltip v-if="columns5[0].visible" />
+          <el-table-column prop="userId" label="用户标识" width="150" show-overflow-tooltip v-if="columns5[1].visible" />
+          <el-table-column prop="amount" label="清零数量" width="100" align="right" v-if="columns5[2].visible" />
+          <el-table-column prop="balanceAfter" label="清零后余额" width="110" align="right" v-if="columns5[3].visible" />
+          <el-table-column prop="sourceType" label="原入账来源" width="160" align="center" v-if="columns5[4].visible" />
+          <el-table-column prop="requestId" label="幂等键" width="220" show-overflow-tooltip v-if="columns5[5].visible" />
+          <el-table-column label="发生时间" width="180" align="center" v-if="columns5[6].visible" >
             <template slot-scope="scope">{{ formatTime(scope.row.occurredAt) }}</template>
           </el-table-column>
         </el-table>
-        <el-pagination class="pager" background layout="total, sizes, prev, pager, next" :total="expireTotal" :page-size="expireQuery.pageSize" :current-page="expireQuery.pageNum" :page-sizes="[10, 20, 50]" @current-change="handleExpirePage" @size-change="handleExpireSize" />
+        <el-pagination class="pager" background layout="total, sizes, prev, pager, next, jumper" :total="expireTotal" :page-size="expireQuery.pageSize" :current-page="expireQuery.pageNum" :page-sizes="[10, 20, 50]" @current-change="handleExpirePage" @size-change="handleExpireSize" />
       </el-tab-pane>
     </el-tabs>
 
@@ -297,6 +322,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listPointsAccounts,
   getPointsAccount,
@@ -314,10 +340,73 @@ import {
 } from '@/api/points'
 import { listAccount } from '@/api/customer/account/info'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "用户标识" },
+  { key: 1, label: "点数类型" },
+  { key: 2, label: "可用余额" },
+  { key: 3, label: "累计获取" },
+  { key: 4, label: "累计消耗" },
+  { key: 5, label: "状态" },
+  { key: 6, label: "更新时间" }
+];
+
+// 列显隐定义（columns2，与表格列顺序一致）
+const COLUMN_DEFS_2 = [
+  { key: 0, label: "流水号" },
+  { key: 1, label: "用户标识" },
+  { key: 2, label: "方向" },
+  { key: 3, label: "数量" },
+  { key: 4, label: "变动后余额" },
+  { key: 5, label: "场景" },
+  { key: 6, label: "业务标识" },
+  { key: 7, label: "幂等键" },
+  { key: 8, label: "发生时间" }
+];
+
+// 列显隐定义（columns3，与表格列顺序一致）
+const COLUMN_DEFS_3 = [
+  { key: 0, label: "规则编码" },
+  { key: 1, label: "名称" },
+  { key: 2, label: "场景类型" },
+  { key: 3, label: "场景值" },
+  { key: 4, label: "积分值" },
+  { key: 5, label: "上限（单次/日/周/月）" },
+  { key: 6, label: "入账有效期" },
+  { key: 7, label: "状态" }
+];
+
+// 列显隐定义（columns4，与表格列顺序一致）
+const COLUMN_DEFS_4 = [
+  { key: 0, label: "动作" },
+  { key: 1, label: "账户" },
+  { key: 2, label: "原因" }
+];
+
+// 列显隐定义（columns5，与表格列顺序一致）
+const COLUMN_DEFS_5 = [
+  { key: 0, label: "流水号" },
+  { key: 1, label: "用户标识" },
+  { key: 2, label: "清零数量" },
+  { key: 3, label: "清零后余额" },
+  { key: 4, label: "原入账来源" },
+  { key: 5, label: "幂等键" },
+  { key: 6, label: "发生时间" }
+];
+
 export default {
   name: 'PointsManagement',
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns2: loadListColumns("PointsManagement#columns2", COLUMN_DEFS_2),
+      columns3: loadListColumns("PointsManagement#columns3", COLUMN_DEFS_3),
+      columns4: loadListColumns("PointsManagement#columns4", COLUMN_DEFS_4),
+      columns5: loadListColumns("PointsManagement#columns5", COLUMN_DEFS_5),
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("PointsManagement", COLUMN_DEFS),
+      // 显示搜索条件
+      showSearch: true,
       activeTab: 'account',
       loading: false,
       submitting: false,

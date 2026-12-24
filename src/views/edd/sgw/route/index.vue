@@ -38,12 +38,9 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           v-hasPermi="['edd:sgw:route:add']"
-          type="primary"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
         >新增</el-button>
       </el-col>
@@ -57,40 +54,40 @@
           @click="handleExport"
         >导出</el-button>
       </el-col>
-      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" />
+      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" :columns="columns" />
     </el-row>
 
     <el-table v-loading="loading" :data="routeList">
-      <el-table-column label="路由编码" prop="routeCode" min-width="150" />
-      <el-table-column label="名称" prop="routeName" min-width="140" />
-      <el-table-column label="优先级" prop="priority" width="80" align="center" />
-      <el-table-column label="状态" width="80" align="center">
+      <el-table-column label="路由编码" prop="routeCode" min-width="150" v-if="columns[0].visible" />
+      <el-table-column label="名称" prop="routeName" min-width="140" v-if="columns[1].visible" />
+      <el-table-column label="优先级" prop="priority" width="80" align="center" v-if="columns[2].visible" />
+      <el-table-column label="状态" width="80" align="center" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.enabled ? 'success' : 'info'" size="mini">
             {{ scope.row.enabled ? '启用' : '停用' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="匹配" min-width="200">
+      <el-table-column label="匹配" min-width="200" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <div>{{ matchPaths(scope.row) }}</div>
           <div class="sgw-sub-text">{{ matchMethods(scope.row) }}</div>
         </template>
       </el-table-column>
-      <el-table-column label="目标" min-width="180">
+      <el-table-column label="目标" min-width="180" v-if="columns[5].visible" >
         <template slot-scope="scope">{{ targetText(scope.row) }}</template>
       </el-table-column>
-      <el-table-column label="策略引用" min-width="170">
+      <el-table-column label="策略引用" min-width="170" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <div>认证：{{ scope.row.authPolicyCode || '-' }}</div>
           <div>流量：{{ scope.row.trafficPolicyCode || '-' }}</div>
           <div>灰度：{{ scope.row.canaryPolicyCode || '-' }}</div>
         </template>
       </el-table-column>
-      <el-table-column label="修改时间" width="170" align="center">
+      <el-table-column label="修改时间" width="170" align="center" v-if="columns[7].visible" >
         <template slot-scope="scope">{{ parseTime(scope.row.modifyTime) }}</template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             v-hasPermi="['edd:sgw:route:edit']"
@@ -148,16 +145,31 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { copyRoute, delRoute, listRoute } from '@/api/edd/sgw/route'
 import { exportRoutes } from '@/api/edd/sgw/export'
 import { CLIENT_TYPES } from '@/views/edd/sgw/sgw-options'
 import RouteEditor from '@/views/edd/sgw/components/RouteEditor'
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "路由编码" },
+  { key: 1, label: "名称" },
+  { key: 2, label: "优先级" },
+  { key: 3, label: "状态" },
+  { key: 4, label: "匹配" },
+  { key: 5, label: "目标" },
+  { key: 6, label: "策略引用" },
+  { key: 7, label: "修改时间" }
+];
 
 export default {
   name: 'SgwRoute',
   components: { RouteEditor },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("SgwRoute", COLUMN_DEFS),
       loading: false,
       showSearch: true,
       routeList: [],

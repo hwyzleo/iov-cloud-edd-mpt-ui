@@ -1,6 +1,6 @@
 <template>
   <div class="app-container crm-slot-page">
-    <el-form :inline="true" size="small" class="filter-bar">
+    <el-form :inline="true" size="small" class="filter-bar" v-show="showSearch" >
       <el-form-item label="门店编码">
         <el-input v-model="query.dealershipCode" placeholder="门店 code" clearable style="width: 160px" @keyup.enter.native="handleSearch" />
       </el-form-item>
@@ -17,26 +17,31 @@
       <el-form-item>
         <el-button type="primary" size="mini" icon="el-icon-search" @click="handleSearch">搜索</el-button>
         <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
-        <el-button v-hasPermi="['mkt:crm:manage']" type="success" size="mini" icon="el-icon-plus" @click="openCreate">新增时段配额</el-button>
+        <el-button type="primary" size="mini" icon="el-icon-plus" plain v-hasPermi="['mkt:crm:manage']" @click="openCreate">新增时段配额</el-button>
       </el-form-item>
       <el-form-item>
         <el-tag type="info">已有预约的时段不可修改门店/日期/编码或删除；配额不得低于已预约数量</el-tag>
       </el-form-item>
     </el-form>
 
-    <el-table v-loading="loading" :data="list" border size="small">
-      <el-table-column prop="id" label="ID" width="80" align="center" />
-      <el-table-column prop="dealershipCode" label="门店" width="150" show-overflow-tooltip />
-      <el-table-column prop="testDriveDate" label="试驾日期" width="120" align="center" />
-      <el-table-column prop="slotCode" label="时段编码" width="120" align="center" />
-      <el-table-column prop="startTime" label="开始时间" width="110" align="center" />
-      <el-table-column prop="endTime" label="结束时间" width="110" align="center" />
-      <el-table-column prop="quota" label="配额" width="90" align="right" />
-      <el-table-column prop="bookedCount" label="已预约" width="90" align="right" />
-      <el-table-column label="剩余" width="90" align="right">
+    
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns" @queryTable="getList" />
+    </el-row>
+
+    <el-table v-loading="loading" :data="list">
+      <el-table-column prop="id" label="ID" width="80" align="center" v-if="columns[0].visible" />
+      <el-table-column prop="dealershipCode" label="门店" width="150" show-overflow-tooltip v-if="columns[1].visible" />
+      <el-table-column prop="testDriveDate" label="试驾日期" width="120" align="center" v-if="columns[2].visible" />
+      <el-table-column prop="slotCode" label="时段编码" width="120" align="center" v-if="columns[3].visible" />
+      <el-table-column prop="startTime" label="开始时间" width="110" align="center" v-if="columns[4].visible" />
+      <el-table-column prop="endTime" label="结束时间" width="110" align="center" v-if="columns[5].visible" />
+      <el-table-column prop="quota" label="配额" width="90" align="right" v-if="columns[6].visible" />
+      <el-table-column prop="bookedCount" label="已预约" width="90" align="right" v-if="columns[7].visible" />
+      <el-table-column label="剩余" width="90" align="right" v-if="columns[8].visible" >
         <template slot-scope="scope">{{ scope.row.remainingCount }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="150" fixed="right">
+      <el-table-column label="操作" width="150" fixed="right" align="center" >
         <template slot-scope="scope">
           <el-button v-hasPermi="['mkt:crm:manage']" type="text" size="mini" @click="openEdit(scope.row)">编辑</el-button>
           <el-button
@@ -54,7 +59,7 @@
     <el-pagination
       class="pager"
       background
-      layout="total, sizes, prev, pager, next"
+      layout="total, sizes, prev, pager, next, jumper"
       :total="total"
       :page-size="query.pageSize"
       :current-page="query.pageNum"
@@ -101,6 +106,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listCrmSlots,
   createCrmSlot,
@@ -113,10 +119,27 @@ import {
   validateSlotForm
 } from '@/utils/crm/testDrive'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "ID" },
+  { key: 1, label: "门店" },
+  { key: 2, label: "试驾日期" },
+  { key: 3, label: "时段编码" },
+  { key: 4, label: "开始时间" },
+  { key: 5, label: "结束时间" },
+  { key: 6, label: "配额" },
+  { key: 7, label: "已预约" },
+  { key: 8, label: "剩余" }
+];
+
 export default {
   name: 'CrmTestDriveSlot',
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("CrmTestDriveSlot", COLUMN_DEFS),
+      // 显示搜索条件
+      showSearch: true,
       loading: false,
       submitting: false,
       query: { dealershipCode: '', testDriveDate: '', pageNum: 1, pageSize: 10 },

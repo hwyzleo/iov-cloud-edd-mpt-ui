@@ -1,6 +1,6 @@
 <template>
   <div class="app-container activity-page">
-    <el-form :inline="true" size="mini" class="filter-bar">
+    <el-form :inline="true" size="mini" class="filter-bar" v-show="showSearch" >
       <el-form-item label="关键词">
         <el-input
           v-model="query.keyword"
@@ -34,44 +34,46 @@
       </el-form-item>
       <el-form-item>
         <el-button type="primary" size="mini" icon="el-icon-search" @click="handleSearch">搜索</el-button>
-        <el-button
+        <el-button type="primary" size="mini" icon="el-icon-plus" plain
           v-hasPermi="['mkt:cms:activity:add']"
-          type="success"
-          size="mini"
-          icon="el-icon-plus"
           @click="handleAdd"
         >新建活动</el-button>
       </el-form-item>
     </el-form>
 
-    <el-table v-loading="loading" :data="list" size="mini" border>
-      <el-table-column prop="title" label="活动标题" min-width="180" show-overflow-tooltip />
-      <el-table-column prop="summary" label="摘要" min-width="160" show-overflow-tooltip />
-      <el-table-column prop="regionText" label="地区" width="110" show-overflow-tooltip />
-      <el-table-column label="活动时间" width="300">
+    
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns" @queryTable="getList" />
+    </el-row>
+
+    <el-table v-loading="loading" :data="list">
+      <el-table-column prop="title" label="活动标题" min-width="180" show-overflow-tooltip v-if="columns[0].visible" />
+      <el-table-column prop="summary" label="摘要" min-width="160" show-overflow-tooltip v-if="columns[1].visible" />
+      <el-table-column prop="regionText" label="地区" width="110" show-overflow-tooltip v-if="columns[2].visible" align="center" />
+      <el-table-column label="活动时间" width="300" v-if="columns[3].visible" align="center" >
         <template slot-scope="scope">
           <span>{{ formatTime(scope.row.startAt) }} ~ {{ formatTime(scope.row.endAt) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="展示状态" width="100">
+      <el-table-column label="展示状态" width="100" v-if="columns[4].visible" align="center" >
         <template slot-scope="scope">
           <el-tag :type="phaseTag(scope.row.phase)" size="mini">{{ phaseLabel(scope.row.phase) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="发布状态" width="140">
+      <el-table-column label="发布状态" width="140" v-if="columns[5].visible" align="center" >
         <template slot-scope="scope">
           <el-tag :type="publishStateTag(scope.row)" size="mini">{{ publishStateLabel(scope.row) }}</el-tag>
           <el-tag v-if="hasPendingChanges(scope.row)" type="warning" size="mini">未发布变更</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="互动" width="120">
+      <el-table-column label="互动" width="120" v-if="columns[6].visible" align="center" >
         <template slot-scope="scope">
           <span v-if="scope.row.interactionsUnavailable" title="社区服务暂不可用">赞 - / 评 -</span>
           <span v-else>赞 {{ scope.row.likeCount == null ? 0 : scope.row.likeCount }} /
             评 {{ scope.row.commentCount == null ? 0 : scope.row.commentCount }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="260" fixed="right">
+      <el-table-column label="操作" width="260" fixed="right" align="center" >
         <template slot-scope="scope">
           <el-button type="text" size="mini" @click="openPreview(scope.row)">预览</el-button>
           <el-button
@@ -105,7 +107,7 @@
       :page-size="query.pageSize"
       :total="total"
       :page-sizes="[10, 20, 50]"
-      layout="total, sizes, prev, pager, next"
+      layout="total, sizes, prev, pager, next, jumper"
       @current-change="handlePageChange"
       @size-change="handleSizeChange"
     />
@@ -199,6 +201,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import ImageListField from '../explore/components/ImageListField'
 import ImageField from '../explore/components/ImageField'
 import {
@@ -211,11 +214,26 @@ import {
   getActivityMetadata
 } from '@/api/cms/activity'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "活动标题" },
+  { key: 1, label: "摘要" },
+  { key: 2, label: "地区" },
+  { key: 3, label: "活动时间" },
+  { key: 4, label: "展示状态" },
+  { key: 5, label: "发布状态" },
+  { key: 6, label: "互动" }
+];
+
 export default {
   name: 'CmsActivity',
   components: { ImageListField, ImageField },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("CmsActivity", COLUMN_DEFS),
+      // 显示搜索条件
+      showSearch: true,
       loading: false,
       saving: false,
       list: [],

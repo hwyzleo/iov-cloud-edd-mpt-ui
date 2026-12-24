@@ -76,26 +76,26 @@
           v-hasPermi="['system:post:export']"
         >{{ $t('ui.export') }}</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="postList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" />
-      <el-table-column :label="$t('ui.position_id')" align="center" prop="postId" />
-      <el-table-column :label="$t('ui.position_code')" align="center" prop="postCode" />
-      <el-table-column :label="$t('ui.position_name')" align="center" prop="postName" />
-      <el-table-column :label="$t('ui.position_order')" align="center" prop="postSort" />
-      <el-table-column :label="$t('ui.status')" align="center" prop="status">
+      <el-table-column :label="$t('ui.position_id')" align="center" prop="postId" v-if="columns[0].visible" />
+      <el-table-column :label="$t('ui.position_code')" align="center" prop="postCode" v-if="columns[1].visible" />
+      <el-table-column :label="$t('ui.position_name')" align="center" prop="postName" v-if="columns[2].visible" />
+      <el-table-column :label="$t('ui.position_order')" align="center" prop="postSort" v-if="columns[3].visible" />
+      <el-table-column :label="$t('ui.status')" align="center" prop="status" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <dict-tag :options="dict.type.sys_normal_disable" :value="scope.row.status"/>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.created_at')" align="center" prop="createTime" width="180">
+      <el-table-column :label="$t('ui.created_at')" align="center" prop="createTime" width="180" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width">
+      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -157,13 +157,26 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { listPost, getPost, delPost, addPost, updatePost } from "@/api/system/post";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "岗位编号" },
+  { key: 1, label: "岗位编码" },
+  { key: 2, label: "岗位名称" },
+  { key: 3, label: "岗位排序" },
+  { key: 4, label: "状态" },
+  { key: 5, label: "创建时间" }
+];
 
 export default {
   name: "Post",
   dicts: ['sys_normal_disable'],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("Post", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

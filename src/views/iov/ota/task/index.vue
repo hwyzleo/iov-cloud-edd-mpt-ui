@@ -44,11 +44,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['ota:fota:task:add']"
         >新增
@@ -89,13 +86,13 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="taskList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="任务名称" prop="name" min-width="200"/>
-      <el-table-column label="车辆模式" width="120" align="center">
+      <el-table-column label="任务名称" prop="name" min-width="200" v-if="columns[0].visible" />
+      <el-table-column label="车辆模式" width="120" align="center" v-if="columns[1].visible" >
         <template slot-scope="scope">
           <span v-if="getTargetMode(scope.row.target) === 'LIST'">手动选择</span>
           <span v-else-if="getTargetMode(scope.row.target) === 'IMPORT'">文件导入</span>
@@ -103,7 +100,7 @@
           <span v-else>未知</span>
         </template>
       </el-table-column>
-      <el-table-column label="任务阶段" prop="phase" width="120" align="center">
+      <el-table-column label="任务阶段" prop="phase" width="120" align="center" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <span v-if="scope.row.phase === 1">验证</span>
           <span v-else-if="scope.row.phase === 2">灰度</span>
@@ -111,22 +108,22 @@
           <span v-else>未知</span>
         </template>
       </el-table-column>
-      <el-table-column label="任务开始时间" align="center" prop="startTime" width="140">
+      <el-table-column label="任务开始时间" align="center" prop="startTime" width="140" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.startTime, '{y}-{m}-{d} {h}:{i}') }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="任务结束时间" align="center" prop="endTime" width="140">
+      <el-table-column label="任务结束时间" align="center" prop="endTime" width="140" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.endTime, '{y}-{m}-{d} {h}:{i}') }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="任务发布时间" align="center" prop="releaseTime" width="180">
+      <el-table-column label="任务发布时间" align="center" prop="releaseTime" width="180" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.releaseTime, '{y}-{m}-{d} {h}:{i}') }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="升级模式" prop="upgradeMode" width="100" align="center">
+      <el-table-column label="升级模式" prop="upgradeMode" width="100" align="center" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span v-if="scope.row.upgradeMode === 1">普通</span>
           <span v-else-if="scope.row.upgradeMode === 2">强制</span>
@@ -136,7 +133,7 @@
           <span v-else>未知</span>
         </template>
       </el-table-column>
-      <el-table-column label="任务状态" prop="state" width="100" align="center">
+      <el-table-column label="任务状态" prop="state" width="100" align="center" v-if="columns[7].visible" >
         <template slot-scope="scope">
           <span v-if="scope.row.state === 1">草稿</span>
           <span v-else-if="scope.row.state === 2">待审批</span>
@@ -799,7 +796,7 @@
         <el-table-column label="原状态" prop="fromState" width="120" align="center"/>
         <el-table-column label="目标状态" prop="toState" width="120" align="center"/>
         <el-table-column label="动作" prop="action" width="130" align="center"/>
-        <el-table-column label="操作人" prop="operator" width="120" align="center"/>
+        <el-table-column label="操作人" prop="operator" width="120" align="center" />
         <el-table-column label="原因" prop="reason" min-width="150" show-overflow-tooltip/>
         <el-table-column label="决定时间" prop="decidedAt" width="170" align="center">
           <template slot-scope="scope">{{ parseTime(scope.row.decidedAt) }}</template>
@@ -903,6 +900,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   addTask,
   delTask,
@@ -940,11 +938,25 @@ import {
 import {toEpochMillis, toIsoDateTime} from "@/utils/ruoyi";
 import * as XLSX from 'xlsx';
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "任务名称" },
+  { key: 1, label: "车辆模式" },
+  { key: 2, label: "任务阶段" },
+  { key: 3, label: "任务开始时间" },
+  { key: 4, label: "任务结束时间" },
+  { key: 5, label: "任务发布时间" },
+  { key: 6, label: "升级模式" },
+  { key: 7, label: "任务状态" }
+];
+
 export default {
   name: "Task",
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("Task", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

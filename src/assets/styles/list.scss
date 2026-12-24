@@ -1,0 +1,259 @@
+/**
+ * 列表页统一规范样式
+ * 参考 Notion: 4240ec7a4b9280909844f59e81e9afbc
+ *
+ * 覆盖范围：
+ * 1. 查询表单（统一高度、控件宽度、标签与间距）
+ * 2. 工具栏按钮（新增/修改/删除/导出 与 搜索/重置 尺寸与圆角一致）
+ * 3. 数据表格（表头、行高、悬浮、固定列阴影、操作列紧凑按钮）
+ * 4. 分页（统一右对齐、间距与紧凑尺寸）
+ */
+
+@import './tokens.scss';
+
+// ---------------------------------------------------------------------------
+// 1. 查询区域
+// ---------------------------------------------------------------------------
+.app-container {
+  .el-form--inline {
+    margin-bottom: 0;
+
+    .el-form-item {
+      margin-right: 12px;
+      margin-bottom: 12px;
+    }
+
+    .el-form-item__label {
+      color: #475569;
+      font-weight: 500;
+      font-size: 13px;
+      line-height: 32px;
+    }
+
+    .el-form-item--mini .el-form-item__label,
+    .el-form-item--small .el-form-item__label {
+      line-height: 32px;
+    }
+
+    // 输入 / 选择类控件统一宽度
+    .el-input,
+    .el-select,
+    .el-cascader {
+      width: 180px !important;
+    }
+
+    .el-date-editor.el-input,
+    .el-date-editor.el-input__inner {
+      width: 180px !important;
+    }
+
+    .el-date-editor--daterange,
+    .el-date-editor--datetimerange,
+    .el-date-editor--monthrange {
+      width: 260px !important;
+    }
+
+    .el-form-item__content {
+      line-height: 32px;
+    }
+
+    .el-input--small .el-input__inner,
+    .el-input__inner {
+      height: 32px;
+      line-height: 32px;
+      border-radius: 4px;
+    }
+
+    .el-button--mini {
+      height: 32px;
+      padding: 0 14px;
+      font-size: 13px;
+      border-radius: 4px;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 2. 工具栏按钮
+// ---------------------------------------------------------------------------
+.app-container {
+  .mb8,
+  .list-toolbar {
+    display: flex;
+    align-items: center;
+    margin-bottom: 12px;
+
+    > .el-col {
+      float: none;
+      margin-right: 8px;
+      padding: 0 !important;
+    }
+
+    .el-button--mini {
+      height: 32px;
+      padding: 0 14px;
+      font-size: 13px;
+      border-radius: 4px;
+    }
+
+    .top-right-btn {
+      margin-left: auto;
+      float: right;
+    }
+  }
+}
+
+.top-right-btn {
+  .el-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    .el-button--mini.is-circle {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 3. 数据表格
+// ---------------------------------------------------------------------------
+.app-container .el-table {
+  color: #334155;
+  font-size: 13px;
+  border-radius: 8px;
+
+  &::before {
+    background-color: $border-line;
+  }
+
+  th.el-table__cell,
+  td.el-table__cell {
+    border-bottom: 1px solid $border-line;
+  }
+
+  .el-table__header-wrapper,
+  .el-table__fixed-header-wrapper {
+    th.el-table__cell,
+    th {
+      background-color: #F1F5F9 !important;
+      color: #64748B;
+      font-size: 13px;
+      font-weight: 600;
+      height: 40px;
+      padding: 6px 0;
+    }
+  }
+
+  .el-table__body-wrapper td.el-table__cell {
+    height: 40px;
+    padding: 6px 0;
+  }
+
+  .el-table__row:hover > td.el-table__cell {
+    background-color: $surface-hover;
+  }
+
+  // 固定列：统一阴影与表头背景
+  .el-table__fixed-right,
+  .el-table__fixed {
+    box-shadow: 0 0 8px rgba(15, 23, 42, 0.08);
+
+    th.el-table__cell,
+    th {
+      background-color: #F1F5F9 !important;
+    }
+
+    &::before {
+      background-color: $border-line;
+    }
+  }
+
+  .el-table__fixed-right {
+    background-color: $surface-card;
+    box-shadow: -4px 0 8px rgba(15, 23, 42, 0.08);
+  }
+
+  // 表格内操作按钮（紧凑型操作链：28px / 13px）
+  .cell {
+    .el-button--mini {
+      height: 28px;
+      padding: 0 8px;
+      font-size: 13px;
+      border-radius: 4px;
+      margin-left: 4px;
+    }
+
+    .el-button--mini.el-button--text,
+    .el-button--mini.is-link {
+      height: 28px;
+      line-height: 28px;
+      padding: 0 4px;
+    }
+
+    .el-button--mini:first-child {
+      margin-left: 0;
+    }
+  }
+
+  // 固定操作列内容不换行
+  .el-table__fixed-right .cell {
+    white-space: nowrap;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 4. 分页
+// ---------------------------------------------------------------------------
+.pagination-container,
+.el-pagination.pager,
+.app-container > .el-pagination {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  height: auto;
+  margin: 16px 0 0;
+  padding: 0 !important;
+  background: transparent;
+  position: relative;
+
+  .el-pagination {
+    position: static;
+    right: auto;
+    font-weight: 400;
+    padding: 0;
+  }
+
+  .el-pagination.is-background .btn-next,
+  .el-pagination.is-background .btn-prev,
+  .el-pagination.is-background .el-pager li {
+    min-width: 28px;
+    height: 28px;
+    line-height: 28px;
+    border-radius: 4px;
+    font-size: 13px;
+  }
+
+  .el-pagination__sizes .el-input .el-input__inner {
+    height: 28px;
+    line-height: 28px;
+  }
+
+  .el-pagination__jump .el-input .el-input__inner {
+    height: 28px;
+    line-height: 28px;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 5. 弹窗底部按钮
+// ---------------------------------------------------------------------------
+.dialog-footer,
+.el-dialog__footer {
+  .el-button {
+    min-width: 80px;
+    border-radius: 4px;
+  }
+}

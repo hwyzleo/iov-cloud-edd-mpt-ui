@@ -55,11 +55,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['completeVehicle:vehicle:importData:add']"
         >新增
@@ -112,29 +109,29 @@
         >批量补发
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="vehImportDataList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="批次号" prop="batchNum" min-width="150" fixed="left"/>
-      <el-table-column label="数据类型" prop="type" align="center" width="150">
+      <el-table-column label="批次号" prop="batchNum" min-width="150" fixed="left" v-if="columns[0].visible" />
+      <el-table-column label="数据类型" prop="type" align="center" width="150" v-if="columns[1].visible" >
         <template slot-scope="scope">
           <span>{{ getTypeLabel(scope.row.type) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="数据版本" prop="version" align="center" width="150"/>
-      <el-table-column label="是否已处理" align="center" width="150">
+      <el-table-column label="数据版本" prop="version" align="center" width="150" v-if="columns[2].visible" />
+      <el-table-column label="是否已处理" align="center" width="150" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.handle ? '是' : '否' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="140">
+      <el-table-column label="创建时间" align="center" prop="createTime" width="140" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d} {h}:{i}') }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="可补发动作" align="center" min-width="220">
+      <el-table-column label="可补发动作" align="center" min-width="220" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <template v-if="scope.row.replayActionTypes && scope.row.replayActionTypes.length">
             <el-tag
@@ -314,7 +311,7 @@
             style="margin-bottom: 12px"
           />
           <el-checkbox-group v-model="replaySelectedActions">
-            <el-table :data="replayPreview.actions" border size="small">
+            <el-table :data="replayPreview.actions">
               <el-table-column label="选择" align="center" width="60">
                 <template slot-scope="scope">
                   <el-checkbox :label="scope.row.actionType" :disabled="scope.row.eligibleCount <= 0">
@@ -343,7 +340,7 @@
             show-icon
             style="margin-bottom: 12px"
           />
-          <el-table :data="replayResult.actionResults || []" border size="small">
+          <el-table :data="replayResult.actionResults || []">
             <el-table-column label="动作" min-width="180">
               <template slot-scope="scope">
                 <span>{{ getActionLabel(scope.row.actionType) }}</span>
@@ -392,6 +389,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listVehImportData,
   getVehImportData,
@@ -403,12 +401,24 @@ import {
 } from "@/api/vmd/vehImportData";
 import ReimportDialog from "@/views/vmd/importOperation/reimportDialog";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "批次号" },
+  { key: 1, label: "数据类型" },
+  { key: 2, label: "数据版本" },
+  { key: 3, label: "是否已处理" },
+  { key: 4, label: "创建时间" },
+  { key: 5, label: "可补发动作" }
+];
+
 export default {
   name: "VehImportData",
   dicts: [],
   components: { ReimportDialog },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("VehImportData", COLUMN_DEFS),
       // 数据类型选项
       typeOptions: [
         { label: '车辆生产', value: 'PRODUCE' },

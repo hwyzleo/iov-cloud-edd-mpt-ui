@@ -80,7 +80,7 @@
                   <span>{{ parseTime(scope.row.createTime) }}</span>
                 </template>
               </el-table-column>
-              <el-table-column :label="$t('ui.actions')" align="center" width="160" class-name="small-padding fixed-width">
+              <el-table-column :label="$t('ui.actions')" align="center" width="160" class-name="small-padding fixed-width" fixed="right" >
                 <template slot-scope="scope" v-if="scope.row.userId !== 1">
                   <el-button size="mini" type="text" icon="el-icon-edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:user:edit']">{{ $t('ui.edit') }}</el-button>
                   <el-button size="mini" type="text" icon="el-icon-delete" @click="handleDelete(scope.row)" v-hasPermi="['system:user:remove']">{{ $t('ui.delete') }}</el-button>

@@ -3,7 +3,7 @@
     <el-tabs v-model="activeTab" @tab-click="handleTabClick">
       <!-- ================= 页面编排 ================= -->
       <el-tab-pane label="页面编排" name="page">
-        <el-form :inline="true" size="small">
+        <el-form :inline="true" size="small" v-show="showSearch" >
           <el-form-item label="频道">
             <el-select v-model="channelCode" style="width: 160px" @change="handleChannelChange">
               <el-option
@@ -220,11 +220,8 @@
       <el-tab-pane label="频道" name="channel">
         <el-form :inline="true" size="small">
           <el-form-item>
-            <el-button
+            <el-button type="primary" size="mini" icon="el-icon-plus" plain
               v-hasPermi="['mkt:cms:explore:add']"
-              type="success"
-              size="mini"
-              icon="el-icon-plus"
               @click="openChannel()"
             >新增频道</el-button>
           </el-form-item>
@@ -232,9 +229,14 @@
             <el-tag type="info" size="small">发布频道不发布页面；停用须保存草稿后发布</el-tag>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading.channel" :data="channelRows" size="small" border>
-          <el-table-column prop="channelCode" label="频道编码" width="150" />
-          <el-table-column label="草稿配置" min-width="210">
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns" @queryTable="loadChannels" />
+    </el-row>
+
+    <el-table v-loading="loading.channel" :data="channelRows">
+          <el-table-column prop="channelCode" label="频道编码" width="150" v-if="columns[0].visible" />
+          <el-table-column label="草稿配置" min-width="210" v-if="columns[1].visible" >
             <template slot-scope="scope">
               <span v-if="scope.row.draft">
                 {{ scope.row.draft.name }} / 排序 {{ scope.row.draft.sortNo }} /
@@ -243,7 +245,7 @@
               <span v-else class="muted-text">无草稿（修改将基于当前发布配置创建）</span>
             </template>
           </el-table-column>
-          <el-table-column label="已发布配置" min-width="210">
+          <el-table-column label="已发布配置" min-width="210" v-if="columns[2].visible" >
             <template slot-scope="scope">
               <span v-if="scope.row.published">
                 {{ scope.row.published.name }} / 排序 {{ scope.row.published.sortNo }} /
@@ -252,15 +254,15 @@
               <span v-else class="muted-text">未发布（手机端不可见）</span>
             </template>
           </el-table-column>
-          <el-table-column label="未发布变更" width="110">
+          <el-table-column label="未发布变更" width="110" v-if="columns[3].visible" align="center" >
             <template slot-scope="scope">
               <el-tag :type="scope.row.hasUnpublishedChanges ? 'warning' : 'info'">
                 {{ scope.row.hasUnpublishedChanges ? '待发布' : '无' }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="lockVersion" label="lockVersion" width="110" />
-          <el-table-column label="操作" width="220">
+          <el-table-column prop="lockVersion" label="lockVersion" width="110" v-if="columns[4].visible" align="center" />
+          <el-table-column label="操作" width="220" fixed="right" align="center" >
             <template slot-scope="scope">
               <el-button
                 v-hasPermi="['mkt:cms:explore:edit']"
@@ -301,30 +303,35 @@
           </el-form-item>
           <el-form-item>
             <el-button type="primary" size="mini" icon="el-icon-search" @click="loadCards">搜索</el-button>
-            <el-button v-hasPermi="['mkt:cms:explore:add']" type="success" size="mini" icon="el-icon-plus" @click="openCard()">新增卡片</el-button>
+            <el-button type="primary" size="mini" icon="el-icon-plus" plain v-hasPermi="['mkt:cms:explore:add']" @click="openCard()">新增卡片</el-button>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading.card" :data="cardRows" size="small" border>
-          <el-table-column label="封面" width="110">
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns2" @queryTable="loadCards" />
+    </el-row>
+
+    <el-table v-loading="loading.card" :data="cardRows">
+          <el-table-column label="封面" width="110" align="center" v-if="columns2[0].visible" >
             <template slot-scope="scope">
               <img v-if="scope.row.cover" :src="scope.row.cover.url" class="thumb">
             </template>
           </el-table-column>
-          <el-table-column prop="name" label="名称" />
-          <el-table-column prop="summary" label="摘要" show-overflow-tooltip />
-          <el-table-column label="图集" width="80">
+          <el-table-column prop="name" label="名称" v-if="columns2[1].visible" />
+          <el-table-column prop="summary" label="摘要" show-overflow-tooltip v-if="columns2[2].visible" />
+          <el-table-column label="图集" width="80" align="center" v-if="columns2[3].visible" >
             <template slot-scope="scope">{{ scope.row.imageCount || 0 }} 张</template>
           </el-table-column>
-          <el-table-column label="跳转目标" width="220">
+          <el-table-column label="跳转目标" width="220" v-if="columns2[4].visible" >
             <template slot-scope="scope">{{ cardTargetLabel(scope.row.target) }}</template>
           </el-table-column>
-          <el-table-column label="修订状态" width="110">
+          <el-table-column label="修订状态" width="110" align="center" v-if="columns2[5].visible" >
             <template slot-scope="scope">{{ revisionStatusLabel(scope.row.revisionStatus) }}</template>
           </el-table-column>
-          <el-table-column label="根状态" width="100">
+          <el-table-column label="根状态" width="100" align="center" v-if="columns2[6].visible" >
             <template slot-scope="scope">{{ publishStateLabel(scope.row) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="260">
+          <el-table-column label="操作" width="260" fixed="right" align="center" >
             <template slot-scope="scope">
               <el-button v-hasPermi="['mkt:cms:explore:edit']" type="text" size="mini" @click="openCard(scope.row)">修改</el-button>
               <el-button
@@ -380,17 +387,22 @@
             <el-button type="primary" size="mini" icon="el-icon-search" @click="loadReleases">搜索</el-button>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading.release" :data="releaseRows" size="small" border>
-          <el-table-column prop="pageVersion" label="版本" width="80" />
-          <el-table-column prop="releaseId" label="发布版本标识" min-width="200" />
-          <el-table-column label="状态" width="110">
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns3" @queryTable="loadReleases" />
+    </el-row>
+
+    <el-table v-loading="loading.release" :data="releaseRows">
+          <el-table-column prop="pageVersion" label="版本" width="80" align="center" v-if="columns3[0].visible" />
+          <el-table-column prop="releaseId" label="发布版本标识" min-width="200" v-if="columns3[1].visible" />
+          <el-table-column label="状态" width="110" align="center" v-if="columns3[2].visible" >
             <template slot-scope="scope">{{ releaseStatusLabel(scope.row.status) }}</template>
           </el-table-column>
-          <el-table-column prop="effectiveAt" label="生效时间" width="180" />
-          <el-table-column prop="expireAt" label="到期时间" width="180" />
-          <el-table-column prop="publishedAt" label="发布时间" width="180" />
-          <el-table-column prop="publishedBy" label="发布人" width="120" />
-          <el-table-column label="操作" width="180">
+          <el-table-column prop="effectiveAt" label="生效时间" width="180" align="center" v-if="columns3[3].visible" />
+          <el-table-column prop="expireAt" label="到期时间" width="180" align="center" v-if="columns3[4].visible" />
+          <el-table-column prop="publishedAt" label="发布时间" width="180" align="center" v-if="columns3[5].visible" />
+          <el-table-column prop="publishedBy" label="发布人" width="120" align="center" v-if="columns3[6].visible" />
+          <el-table-column label="操作" width="180" fixed="right" align="center" >
             <template slot-scope="scope">
               <el-button type="text" size="mini" @click="openReleaseDetail(scope.row)">查看快照</el-button>
               <el-button v-hasPermi="['mkt:cms:explore:edit']" type="text" size="mini" @click="handleCopyRelease(scope.row)">复制为草稿</el-button>
@@ -519,8 +531,8 @@
 
     <!-- ================= 页面条目选择 ================= -->
     <el-dialog title="选择已发布内容" :visible.sync="dialogs.selector" width="760px" append-to-body>
-      <el-table v-loading="loading.selector" :data="selectorRows" size="small" border @row-click="selectItem">
-        <el-table-column label="封面" width="100">
+      <el-table v-loading="loading.selector" :data="selectorRows" @row-click="selectItem">
+        <el-table-column label="封面" width="100" align="center" >
           <template slot-scope="scope">
             <img v-if="itemCover(scope.row)" :src="itemCover(scope.row)" class="thumb">
           </template>
@@ -531,8 +543,8 @@
           </template>
         </el-table-column>
         <el-table-column prop="revisionId" label="修订标识" min-width="180" />
-        <el-table-column prop="revisionNo" label="修订号" width="80" />
-        <el-table-column label="操作" width="90">
+        <el-table-column prop="revisionNo" label="修订号" width="80" align="center" />
+        <el-table-column label="操作" width="90" fixed="right" align="center" >
           <template slot-scope="scope">
             <el-button type="text" size="mini" @click.stop="selectItem(scope.row)">选择</el-button>
           </template>
@@ -720,6 +732,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import ImageListField from './components/ImageListField'
 import TargetEditor from './components/TargetEditor'
 import { listActivities } from '@/api/cms/activity'
@@ -781,11 +794,49 @@ import {
   communityConfigSummary
 } from '@/utils/cms/exploreCommunity'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "频道编码" },
+  { key: 1, label: "草稿配置" },
+  { key: 2, label: "已发布配置" },
+  { key: 3, label: "未发布变更" },
+  { key: 4, label: "乐观锁版本" }
+];
+
+// 列显隐定义（columns2，与表格列顺序一致）
+const COLUMN_DEFS_2 = [
+  { key: 0, label: "封面" },
+  { key: 1, label: "名称" },
+  { key: 2, label: "摘要" },
+  { key: 3, label: "图集" },
+  { key: 4, label: "跳转目标" },
+  { key: 5, label: "修订状态" },
+  { key: 6, label: "根状态" }
+];
+
+// 列显隐定义（columns3，与表格列顺序一致）
+const COLUMN_DEFS_3 = [
+  { key: 0, label: "版本" },
+  { key: 1, label: "发布版本标识" },
+  { key: 2, label: "状态" },
+  { key: 3, label: "生效时间" },
+  { key: 4, label: "到期时间" },
+  { key: 5, label: "发布时间" },
+  { key: 6, label: "发布人" }
+];
+
 export default {
   name: 'ExploreManagement',
   components: { ImageListField, TargetEditor },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns2: loadListColumns("ExploreManagement#columns2", COLUMN_DEFS_2),
+      columns3: loadListColumns("ExploreManagement#columns3", COLUMN_DEFS_3),
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("ExploreManagement", COLUMN_DEFS),
+      // 显示搜索条件
+      showSearch: true,
       activeTab: 'page',
       metadata: {},
       communityFeedSorts: COMMUNITY_FEED_SORTS,

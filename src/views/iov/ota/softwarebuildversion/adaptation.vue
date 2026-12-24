@@ -2,11 +2,8 @@
   <div class="app-container">
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['ota:fota:softwareBuildVersion:edit']"
         >新增适配关系
@@ -24,18 +21,23 @@
         </el-button>
       </el-col>
     </el-row>
+    
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns" @queryTable="getList" />
+    </el-row>
+
     <el-table v-loading="loading" :data="list">
-      <el-table-column label="总成零件号" prop="hardwareAssemblyPn" min-width="150">
+      <el-table-column label="总成零件号" prop="hardwareAssemblyPn" min-width="150" v-if="columns[0].visible" >
         <template slot-scope="scope">
           <el-input v-model="scope.row.hardwareAssemblyPn" size="mini" placeholder="请输入总成零件号"/>
         </template>
       </el-table-column>
-      <el-table-column label="硬件版本" prop="hardwareVer" width="150">
+      <el-table-column label="硬件版本" prop="hardwareVer" width="150" v-if="columns[1].visible" >
         <template slot-scope="scope">
           <el-input v-model="scope.row.hardwareVer" size="mini" placeholder="请输入硬件版本"/>
         </template>
       </el-table-column>
-      <el-table-column label="适配级别" prop="adaptiveLevel" width="150" align="center">
+      <el-table-column label="适配级别" prop="adaptiveLevel" width="150" align="center" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <el-select v-model="scope.row.adaptiveLevel" size="mini" placeholder="请选择">
             <el-option label="版本及以下" :value="1"/>
@@ -44,12 +46,12 @@
           </el-select>
         </template>
       </el-table-column>
-      <el-table-column label="排序" prop="sort" width="100">
+      <el-table-column label="排序" prop="sort" width="100" v-if="columns[3].visible" align="center" >
         <template slot-scope="scope">
           <el-input-number v-model="scope.row.sort" size="mini" :min="0" controls-position="right" style="width: 80px"/>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="100" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="100" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -65,16 +67,29 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listAdaptation,
   saveAdaptation
 } from "@/api/iov/ota/softwarebuildversion";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "总成零件号" },
+  { key: 1, label: "硬件版本" },
+  { key: 2, label: "适配级别" },
+  { key: 3, label: "排序" }
+];
 
 export default {
   name: "SoftwareBuildVersionAdaptation",
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("SoftwareBuildVersionAdaptation", COLUMN_DEFS),
+      // 显示搜索条件
+      showSearch: true,
       loading: true,
       list: [],
       softwareBuildVersionId: undefined

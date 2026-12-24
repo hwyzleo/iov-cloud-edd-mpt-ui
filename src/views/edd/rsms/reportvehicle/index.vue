@@ -53,11 +53,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['edd:rsms:reportVehicle:add']"
         >新增
@@ -98,29 +95,29 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="reportVehicleList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="车架号" prop="vin"/>
-      <el-table-column label="车辆上报状态" align="center" prop="reportState" width="150">
+      <el-table-column label="车架号" prop="vin" v-if="columns[0].visible" />
+      <el-table-column label="车辆上报状态" align="center" prop="reportState" width="150" v-if="columns[1].visible" >
         <template slot-scope="scope">
           <span>{{ getReportState(scope.row.reportState) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="备案型号" prop="model" width="150"/>
-      <el-table-column label="车辆更新时间" align="center" prop="vehicleTime" width="180">
+      <el-table-column label="备案型号" prop="model" width="150" v-if="columns[2].visible" />
+      <el-table-column label="车辆更新时间" align="center" prop="vehicleTime" width="180" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.vehicleTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="180">
+      <el-table-column label="创建时间" align="center" prop="createTime" width="180" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -256,6 +253,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   addReportVehicle,
   updateReportVehicle,
@@ -264,11 +262,22 @@ import {
   listReportVehicle
 } from "@/api/edd/rsms/reportvehicle";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "车架号" },
+  { key: 1, label: "车辆上报状态" },
+  { key: 2, label: "备案型号" },
+  { key: 3, label: "车辆更新时间" },
+  { key: 4, label: "创建时间" }
+];
+
 export default {
   name: "ReportVehicle",
   dicts: ['iov_rsms_vehicle_report_state'],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("ReportVehicle", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

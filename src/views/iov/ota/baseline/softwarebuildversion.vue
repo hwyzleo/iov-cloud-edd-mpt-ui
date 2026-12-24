@@ -59,23 +59,23 @@
         >删除关联
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
     <el-table v-loading="loading" :data="list" :key="tableKey" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="排序" prop="sort" width="60" align="center">
+      <el-table-column label="排序" prop="sort" width="60" align="center" v-if="columns[0].visible" >
         <template slot-scope="scope">
           <i class="el-icon-rank" style="cursor: move; margin-right: 5px;"></i>
         </template>
       </el-table-column>
-      <el-table-column label="软件零件号" prop="softwarePn" width="120">
+      <el-table-column label="软件零件号" prop="softwarePn" width="120" v-if="columns[1].visible" align="center" >
         <template slot-scope="scope">
           <span>{{ scope.row.softwarePn + scope.row.softwarePartVer }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="软件内部版本" prop="softwareBuildVer" width="120"/>
-      <el-table-column label="设备" prop="deviceCode" width="80"/>
-      <el-table-column label="是否关键" prop="critical" width="100" align="center">
+      <el-table-column label="软件内部版本" prop="softwareBuildVer" width="120" v-if="columns[2].visible" align="center" />
+      <el-table-column label="设备" prop="deviceCode" width="80" v-if="columns[3].visible" align="center" />
+      <el-table-column label="是否关键" prop="critical" width="100" align="center" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <el-select
             v-model="scope.row.critical"
@@ -88,7 +88,7 @@
           </el-select>
         </template>
       </el-table-column>
-      <el-table-column label="是否支持OTA" prop="ota" width="110" align="center">
+      <el-table-column label="是否支持OTA" prop="ota" width="110" align="center" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <el-select
             v-model="scope.row.ota"
@@ -101,25 +101,25 @@
           </el-select>
         </template>
       </el-table-column>
-      <el-table-column label="软件零件名称" prop="softwarePartName"/>
-      <el-table-column label="测试报告" prop="softwareReport" width="80" align="center">
+      <el-table-column label="软件零件名称" prop="softwarePartName" v-if="columns[6].visible" />
+      <el-table-column label="测试报告" prop="softwareReport" width="80" align="center" v-if="columns[7].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.softwareReport && scope.row.softwareReport.trim() ? '已上传' : '未上传' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="软件来源" prop="softwareSource" width="80" align="center">
+      <el-table-column label="软件来源" prop="softwareSource" width="80" align="center" v-if="columns[8].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.softwareSource === 1 ? 'BOM' : 'OTA' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="适配的总成硬件零件号" prop="adaptiveHardwarePn" width="150"/>
-      <el-table-column label="适配的总成软件零件号" prop="adaptiveSoftwarePn" width="150"/>
-      <el-table-column label="发布日期" align="center" prop="releaseDate" width="120">
+      <el-table-column label="适配的总成硬件零件号" prop="adaptiveHardwarePn" width="150" v-if="columns[9].visible" />
+      <el-table-column label="适配的总成软件零件号" prop="adaptiveSoftwarePn" width="150" v-if="columns[10].visible" />
+      <el-table-column label="发布日期" align="center" prop="releaseDate" width="120" v-if="columns[11].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.releaseDate, '{y}-{m}-{d}') }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -195,16 +195,16 @@
             </el-button>
           </el-col>
           <right-toolbar :showSearch.sync="showSearchSoftwareBuildVersion"
-                         @queryTable="getListSoftwareBuildVersion"></right-toolbar>
+                         @queryTable="getListSoftwareBuildVersion" :columns="columns" ></right-toolbar>
         </el-row>
 
         <el-table ref="SoftwareBuildVersionTable" v-loading="loadingSoftwareBuildVersion"
                   :data="SoftwareBuildVersionList"
                   @selection-change="handleSelectionChangeSoftwareBuildVersion">
           <el-table-column type="selection" width="55" align="center"/>
-          <el-table-column label="设备" prop="deviceCode" width="100"/>
+          <el-table-column label="设备" prop="deviceCode" width="100" align="center" />
           <el-table-column label="软件零件号" prop="softwarePn"/>
-          <el-table-column label="软件零件版本" prop="softwarePartVer" width="120"/>
+          <el-table-column label="软件零件版本" prop="softwarePartVer" width="120" align="center" />
           <el-table-column label="测试报告" prop="softwareReport" width="80" align="center">
             <template slot-scope="scope">
               <span>{{ scope.row.softwareReport && scope.row.softwareReport.trim() ? '已上传' : '未上传' }}</span>
@@ -227,7 +227,7 @@
               <span>{{ parseTime(scope.row.createTime) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width">
+          <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width" fixed="right" >
             <template slot-scope="scope">
               <el-button
                 size="mini"
@@ -257,6 +257,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   addBaselineSoftwareBuildVersion,
   delBaselineSoftwareBuildVersion,
@@ -269,11 +270,29 @@ import {listSoftwareBuildVersion} from "@/api/iov/ota/softwarebuildversion"
 import {listAllVehicleNode} from "@/api/mdm/vehicleNode";
 import Sortable from 'sortablejs'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "排序" },
+  { key: 1, label: "软件零件号" },
+  { key: 2, label: "软件内部版本" },
+  { key: 3, label: "设备" },
+  { key: 4, label: "是否关键" },
+  { key: 5, label: "是否支持OTA" },
+  { key: 6, label: "软件零件名称" },
+  { key: 7, label: "测试报告" },
+  { key: 8, label: "软件来源" },
+  { key: 9, label: "适配的总成硬件零件号" },
+  { key: 10, label: "适配的总成软件零件号" },
+  { key: 11, label: "发布日期" }
+];
+
 export default {
   name: "BaselineSoftwareBuildVersion",
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("BaselineSoftwareBuildVersion", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       loadingSoftwareBuildVersion: true,

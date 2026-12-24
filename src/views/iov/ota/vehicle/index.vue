@@ -72,7 +72,7 @@
           <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d} {h}:{i}') }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="260" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="260" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -149,13 +149,13 @@
       <div class="drawer-content">
         <el-table v-loading="loading" :data="processList" @selection-change="handleSelectionChange">
           <el-table-column label="设备" prop="device"/>
-          <el-table-column label="执行操作" prop="operation" width="120" align="center"/>
-          <el-table-column label="操作时间" align="center" prop="operationTime" width="180">
+          <el-table-column label="执行操作" prop="operation" width="120" align="center" />
+          <el-table-column label="操作时间" align="center" prop="operationTime" width="180" >
             <template slot-scope="scope">
               <span>{{ parseTime(scope.row.operationTime) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作结果" prop="operationResult" width="120" align="center"/>
+          <el-table-column label="操作结果" prop="operationResult" width="120" align="center" />
         </el-table>
       </div>
     </el-drawer>
@@ -174,7 +174,7 @@
             <el-button type="text" icon="el-icon-view" @click="viewAllRelations('relation')"
                        v-hasPermi="['ota:fota:activity:list']">查看全部</el-button>
           </div>
-          <el-table :data="relationActivities" size="small" empty-text="暂无关联活动">
+          <el-table :data="relationActivities" empty-text="暂无关联活动">
             <el-table-column label="活动ID" prop="activityId" width="90" align="center"/>
             <el-table-column label="活动名称" prop="activityName" min-width="160" show-overflow-tooltip/>
             <el-table-column label="活动状态" width="110" align="center">
@@ -195,7 +195,7 @@
             <el-button type="text" icon="el-icon-view" @click="viewAllRelations('tasks')"
                        v-hasPermi="['ota:fota:taskVehicle:list']">查看全部</el-button>
           </div>
-          <el-table :data="relationTasks" size="small" empty-text="暂无关联任务">
+          <el-table :data="relationTasks" empty-text="暂无关联任务">
             <el-table-column label="任务名称" prop="taskName" min-width="150" show-overflow-tooltip/>
             <el-table-column label="阶段" width="90" align="center">
               <template slot-scope="scope">{{ taskPhaseLabel(scope.row.taskPhase) }}</template>
@@ -250,10 +250,10 @@
                 </el-tag>
                 <span class="ecu-meta">硬件 {{ ecu.hardwarePn || '--' }} / {{ ecu.hardwareVersion || '--' }}</span>
               </template>
-              <el-table :data="ecu.softwareUnits || []" size="mini" empty-text="暂无软件单元">
+              <el-table :data="ecu.softwareUnits || []" empty-text="暂无软件单元">
                 <el-table-column label="Target" prop="softwareTargetCode" min-width="120" show-overflow-tooltip/>
                 <el-table-column label="软件零件号" prop="softwarePartNumber" min-width="140" show-overflow-tooltip/>
-                <el-table-column label="版本" prop="swVersion" width="120"/>
+                <el-table-column label="版本" prop="swVersion" width="120" align="center" />
                 <el-table-column label="Slot" prop="slot" width="70" align="center">
                   <template slot-scope="scope">{{ scope.row.slot || '--' }}</template>
                 </el-table-column>

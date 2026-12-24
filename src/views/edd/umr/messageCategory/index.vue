@@ -43,16 +43,13 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           v-hasPermi="['umr:message-category:add']"
-          type="primary"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
         >新增</el-button>
       </el-col>
-      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" />
+      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" :columns="columns" />
     </el-row>
 
     <el-alert
@@ -64,19 +61,19 @@
     />
 
     <el-table v-loading="loading" :data="list">
-      <el-table-column label="分类代码" prop="code" min-width="160" show-overflow-tooltip />
-      <el-table-column label="分类名称" prop="name" min-width="150" show-overflow-tooltip />
-      <el-table-column label="排序" prop="sort" width="90" align="center" />
-      <el-table-column label="备注" prop="description" min-width="200" show-overflow-tooltip />
-      <el-table-column label="状态" width="90" align="center">
+      <el-table-column label="分类代码" prop="code" min-width="160" show-overflow-tooltip v-if="columns[0].visible" align="center" />
+      <el-table-column label="分类名称" prop="name" min-width="150" show-overflow-tooltip v-if="columns[1].visible" align="center" />
+      <el-table-column label="排序" prop="sort" width="90" align="center" v-if="columns[2].visible" />
+      <el-table-column label="备注" prop="description" min-width="200" show-overflow-tooltip v-if="columns[3].visible" />
+      <el-table-column label="状态" width="90" align="center" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.rowValid ? 'success' : 'info'" size="mini">
             {{ scope.row.rowValid ? '有效' : '无效' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="记录版本" prop="rowVersion" width="90" align="center" />
-      <el-table-column label="创建时间" width="170" align="center">
+      <el-table-column label="记录版本" prop="rowVersion" width="90" align="center" v-if="columns[5].visible" />
+      <el-table-column label="创建时间" width="170" align="center" v-if="columns[6].visible" >
         <template slot-scope="scope">{{ time(scope.row.createTime) }}</template>
       </el-table-column>
       <el-table-column label="操作" width="150" align="center" fixed="right">
@@ -116,6 +113,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 /**
  * 消息分类管理页（EDD-UMR-DSN-CR-004 §5.3）。
  *
@@ -127,11 +125,24 @@ import { pageMessageCategory, delMessageCategory } from '@/api/edd/umr/messageCa
 import { buildCategoryQuery } from '@/utils/edd/umr/messageCategory'
 import CategoryFormDialog from './components/CategoryFormDialog'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "分类代码" },
+  { key: 1, label: "分类名称" },
+  { key: 2, label: "排序" },
+  { key: 3, label: "备注" },
+  { key: 4, label: "状态" },
+  { key: 5, label: "记录版本" },
+  { key: 6, label: "创建时间" }
+];
+
 export default {
   name: 'UmrMessageCategory',
   components: { CategoryFormDialog },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("UmrMessageCategory", COLUMN_DEFS),
       loading: false,
       showSearch: true,
       total: 0,

@@ -94,16 +94,16 @@
           v-hasPermi="['system:role:export']"
         >{{ $t('ui.export') }}</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="roleList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" />
-      <el-table-column :label="$t('ui.role_id')" prop="roleId" width="120" />
-      <el-table-column :label="$t('ui.role_name')" prop="roleName" :show-overflow-tooltip="true" width="150" />
-      <el-table-column :label="$t('ui.permission_key')" prop="roleKey" :show-overflow-tooltip="true" width="150" />
-      <el-table-column :label="$t('ui.sort_order')" prop="roleSort" width="100" />
-      <el-table-column :label="$t('ui.status')" align="center" width="100">
+      <el-table-column :label="$t('ui.role_id')" prop="roleId" width="120" v-if="columns[0].visible" align="center" />
+      <el-table-column :label="$t('ui.role_name')" prop="roleName" :show-overflow-tooltip="true" width="150" v-if="columns[1].visible" />
+      <el-table-column :label="$t('ui.permission_key')" prop="roleKey" :show-overflow-tooltip="true" width="150" v-if="columns[2].visible" />
+      <el-table-column :label="$t('ui.sort_order')" prop="roleSort" width="100" v-if="columns[3].visible" align="center" />
+      <el-table-column :label="$t('ui.status')" align="center" width="100" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <el-switch
             v-model="scope.row.status"
@@ -113,12 +113,12 @@
           ></el-switch>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.created_at')" align="center" prop="createTime" width="180">
+      <el-table-column :label="$t('ui.created_at')" align="center" prop="createTime" width="180" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width">
+      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope" v-if="scope.row.roleId !== 1">
           <el-button
             size="mini"
@@ -252,14 +252,27 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { listRole, getRole, delRole, addRole, updateRole, dataScope, changeRoleStatus, deptTreeSelect } from "@/api/system/role";
 import { treeselect as menuTreeselect, roleMenuTreeselect } from "@/api/system/menu";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "角色编号" },
+  { key: 1, label: "角色名称" },
+  { key: 2, label: "权限字符" },
+  { key: 3, label: "显示顺序" },
+  { key: 4, label: "列5" },
+  { key: 5, label: "创建时间" }
+];
 
 export default {
   name: "Role",
   dicts: ['sys_normal_disable'],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("Role", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

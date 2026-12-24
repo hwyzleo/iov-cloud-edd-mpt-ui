@@ -88,21 +88,21 @@
           v-hasPermi="['monitor:job:query']"
         >日志</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="jobList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" />
-      <el-table-column label="任务编号" width="100" align="center" prop="jobId" />
-      <el-table-column :label="$t('ui.job_name')" align="center" prop="jobName" :show-overflow-tooltip="true" />
-      <el-table-column :label="$t('ui.job_group')" align="center" prop="jobGroup">
+      <el-table-column label="任务编号" width="100" align="center" prop="jobId" v-if="columns[0].visible" />
+      <el-table-column :label="$t('ui.job_name')" align="center" prop="jobName" :show-overflow-tooltip="true" v-if="columns[1].visible" />
+      <el-table-column :label="$t('ui.job_group')" align="center" prop="jobGroup" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <dict-tag :options="dict.type.sys_job_group" :value="scope.row.jobGroup"/>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.invoke_target')" align="center" prop="invokeTarget" :show-overflow-tooltip="true" />
-      <el-table-column label="cron执行表达式" align="center" prop="cronExpression" :show-overflow-tooltip="true" />
-      <el-table-column :label="$t('ui.status')" align="center">
+      <el-table-column :label="$t('ui.invoke_target')" align="center" prop="invokeTarget" :show-overflow-tooltip="true" v-if="columns[3].visible" />
+      <el-table-column label="cron执行表达式" align="center" prop="cronExpression" :show-overflow-tooltip="true" v-if="columns[4].visible" />
+      <el-table-column :label="$t('ui.status')" align="center" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <el-switch
             v-model="scope.row.status"
@@ -112,7 +112,7 @@
           ></el-switch>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width">
+      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -291,8 +291,19 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { listJob, getJob, delJob, addJob, updateJob, runJob, changeJobStatus } from "@/api/monitor/job";
 import Crontab from '@/components/Crontab'
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "任务编号" },
+  { key: 1, label: "任务名称" },
+  { key: 2, label: "任务组名" },
+  { key: 3, label: "调用目标字符串" },
+  { key: 4, label: "cron执行表达式" },
+  { key: 5, label: "列6" }
+];
 
 export default {
   components: { Crontab },
@@ -300,6 +311,8 @@ export default {
   dicts: ['sys_job_group', 'sys_job_status'],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("Job", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

@@ -57,42 +57,42 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="list" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" fixed="left"/>
-      <el-table-column label="车辆" prop="vin" width="180" fixed="left" show-overflow-tooltip/>
-      <el-table-column label="任务名称" prop="taskName" min-width="220" fixed="left" show-overflow-tooltip/>
-      <el-table-column label="活动名称" prop="activityName" min-width="220" show-overflow-tooltip/>
-      <el-table-column label="任务状态" prop="vehicleTaskStatus" width="120" align="center">
+      <el-table-column label="车辆" prop="vin" width="180" fixed="left" show-overflow-tooltip v-if="columns[0].visible" />
+      <el-table-column label="任务名称" prop="taskName" min-width="220" fixed="left" show-overflow-tooltip v-if="columns[1].visible" />
+      <el-table-column label="活动名称" prop="activityName" min-width="220" show-overflow-tooltip v-if="columns[2].visible" />
+      <el-table-column label="任务状态" prop="vehicleTaskStatus" width="120" align="center" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <span>{{ vehicleTaskStatusLabel(scope.row.vehicleTaskStatus) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="结果代码" prop="resultCode" width="140" align="center" show-overflow-tooltip>
+      <el-table-column label="结果代码" prop="resultCode" width="140" align="center" show-overflow-tooltip v-if="columns[4].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.resultCode || '--' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="当前任务" align="center" width="100">
+      <el-table-column label="当前任务" align="center" width="100" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.isCurrent === false ? 'info' : 'success'" size="mini">
             {{ scope.row.isCurrent === false ? '已取代' : '当前' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="重置次数" align="center" prop="resetCount" width="90">
+      <el-table-column label="重置次数" align="center" prop="resetCount" width="90" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.resetCount || 0 }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="取代者" align="center" prop="supersededBy" width="100">
+      <el-table-column label="取代者" align="center" prop="supersededBy" width="100" v-if="columns[7].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.supersededBy || '--' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="180">
+      <el-table-column label="创建时间" align="center" prop="createTime" width="180" v-if="columns[8].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
@@ -235,8 +235,8 @@
             </template>
           </el-table-column>
           <el-table-column label="原因" prop="reason" min-width="180" show-overflow-tooltip/>
-          <el-table-column label="操作人" prop="operator" width="110"/>
-          <el-table-column label="操作时间" min-width="160">
+          <el-table-column label="操作人" prop="operator" width="110" align="center" />
+          <el-table-column label="操作时间" min-width="160" align="center" >
             <template slot-scope="scope">
               <span>{{ parseTime(scope.row.createdAt) }}</span>
             </template>
@@ -324,7 +324,7 @@
                 <span v-else>-</span>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="90" align="center">
+            <el-table-column label="操作" width="90" align="center" fixed="right" >
               <template slot-scope="scope">
                 <el-button v-if="scope.row.downloadProgress" size="mini" type="text" icon="el-icon-time"
                            @click="handleDownloadHistory(scope.row)">历史</el-button>
@@ -420,7 +420,7 @@
             <el-table-column label="活跃" prop="active" width="80" align="center">
               <template slot-scope="scope">{{ scope.row.active ? '是' : '否' }}</template>
             </el-table-column>
-            <el-table-column label="操作" width="90" align="center">
+            <el-table-column label="操作" width="90" align="center" fixed="right" >
               <template slot-scope="scope">
                 <el-button size="mini" type="text" icon="el-icon-view" @click="handleExecutionEvents(scope.row)">事件</el-button>
               </template>
@@ -685,6 +685,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   getTaskVehicle,
   listTaskVehicle,
@@ -721,11 +722,26 @@ import {
   shortDigest
 } from "@/views/iov/ota/taskvehicle/processLabels";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "车辆" },
+  { key: 1, label: "任务名称" },
+  { key: 2, label: "活动名称" },
+  { key: 3, label: "任务状态" },
+  { key: 4, label: "结果代码" },
+  { key: 5, label: "当前任务" },
+  { key: 6, label: "重置次数" },
+  { key: 7, label: "取代者" },
+  { key: 8, label: "创建时间" }
+];
+
 export default {
   name: "TaskVehicle",
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("TaskVehicle", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

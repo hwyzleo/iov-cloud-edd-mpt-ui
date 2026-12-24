@@ -44,11 +44,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['edd:rsms:vehicleGbAlarm:add']"
         >新增
@@ -89,28 +86,28 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="vehicleGbAlarmList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="车架号" align="center" prop="vin" width="180"/>
-      <el-table-column label="报警时间" align="center" prop="alarmTime" width="180">
+      <el-table-column label="车架号" align="center" prop="vin" width="180" v-if="columns[0].visible" />
+      <el-table-column label="报警时间" align="center" prop="alarmTime" width="180" v-if="columns[1].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.alarmTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="报警标识" prop="alarmFlag" width="200">
+      <el-table-column label="报警标识" prop="alarmFlag" width="200" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <span>{{ getAlarmFlag(scope.row.alarmFlag) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="报警级别" prop="alarmLevel" align="center" width="120">
+      <el-table-column label="报警级别" prop="alarmLevel" align="center" width="120" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <span>{{ getAlarmLevel(scope.row.alarmLevel) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="消息数据">
+      <el-table-column label="消息数据" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <el-tooltip effect="dark" placement="top" :content="scope.row.messageData" popper-class="my-tooltip">
             <div class="message-cell">
@@ -119,12 +116,12 @@
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="180">
+      <el-table-column label="创建时间" align="center" prop="createTime" width="180" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -416,6 +413,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   addVehicleGbAlarm,
   delVehicleGbAlarm,
@@ -426,11 +424,23 @@ import {
 } from "@/api/edd/rsms/vehiclegbalarm";
 import * as echarts from 'echarts';
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "车架号" },
+  { key: 1, label: "报警时间" },
+  { key: 2, label: "报警标识" },
+  { key: 3, label: "报警级别" },
+  { key: 4, label: "消息数据" },
+  { key: 5, label: "创建时间" }
+];
+
 export default {
   name: "VehicleGbAlarm",
   dicts: ['iov_rsms_general_alarm_level','iov_rsms_general_alarm_flag'],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("VehicleGbAlarm", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

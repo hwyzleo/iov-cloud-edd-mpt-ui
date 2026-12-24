@@ -99,27 +99,27 @@
           v-hasPermi="['system:config:remove']"
         >{{ $t('ui.refresh_cache') }}</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="configList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" />
-      <el-table-column :label="$t('ui.parameter_id')" align="center" prop="configId" />
-      <el-table-column :label="$t('ui.parameter_name')" align="center" prop="configName" :show-overflow-tooltip="true" />
-      <el-table-column :label="$t('ui.parameter_key')" align="center" prop="configKey" :show-overflow-tooltip="true" />
-      <el-table-column :label="$t('ui.parameter_value')" align="center" prop="configValue" :show-overflow-tooltip="true" />
-      <el-table-column :label="$t('ui.built_in')" align="center" prop="configType">
+      <el-table-column :label="$t('ui.parameter_id')" align="center" prop="configId" v-if="columns[0].visible" />
+      <el-table-column :label="$t('ui.parameter_name')" align="center" prop="configName" :show-overflow-tooltip="true" v-if="columns[1].visible" />
+      <el-table-column :label="$t('ui.parameter_key')" align="center" prop="configKey" :show-overflow-tooltip="true" v-if="columns[2].visible" />
+      <el-table-column :label="$t('ui.parameter_value')" align="center" prop="configValue" :show-overflow-tooltip="true" v-if="columns[3].visible" />
+      <el-table-column :label="$t('ui.built_in')" align="center" prop="configType" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <dict-tag :options="dict.type.sys_yes_no" :value="scope.row.configType"/>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.remark')" align="center" prop="remark" :show-overflow-tooltip="true" />
-      <el-table-column :label="$t('ui.created_at')" align="center" prop="createTime" width="180">
+      <el-table-column :label="$t('ui.remark')" align="center" prop="remark" :show-overflow-tooltip="true" v-if="columns[5].visible" />
+      <el-table-column :label="$t('ui.created_at')" align="center" prop="createTime" width="180" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width">
+      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -181,13 +181,27 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { listConfig, getConfig, delConfig, addConfig, updateConfig, refreshCache } from "@/api/system/config";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "参数主键" },
+  { key: 1, label: "参数名称" },
+  { key: 2, label: "参数键名" },
+  { key: 3, label: "参数键值" },
+  { key: 4, label: "系统内置" },
+  { key: 5, label: "备注" },
+  { key: 6, label: "创建时间" }
+];
 
 export default {
   name: "Config",
   dicts: ['sys_yes_no'],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("Config", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

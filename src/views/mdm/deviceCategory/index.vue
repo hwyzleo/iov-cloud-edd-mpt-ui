@@ -30,12 +30,9 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           v-hasPermi="['mdm:deviceCategory:add']"
-          type="primary"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
         >新增</el-button>
       </el-col>
@@ -91,25 +88,25 @@
           @click="handleCatalogBootstrap"
         >标准目录初始化</el-button>
       </el-col>
-      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" />
+      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" :columns="columns" />
     </el-row>
 
     <el-table v-loading="loading" :data="categoryList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" />
-      <el-table-column label="类别编码" prop="code" width="150" />
-      <el-table-column label="类别名称" prop="name" />
-      <el-table-column label="本地化名称" prop="nameLocal" />
-      <el-table-column label="排序" prop="sortOrder" width="80" align="center" />
-      <el-table-column label="数据来源" prop="source" width="100" align="center" />
-      <el-table-column label="状态" align="center" width="80">
+      <el-table-column label="类别编码" prop="code" width="150" v-if="columns[0].visible" />
+      <el-table-column label="类别名称" prop="name" v-if="columns[1].visible" />
+      <el-table-column label="本地化名称" prop="nameLocal" v-if="columns[2].visible" />
+      <el-table-column label="排序" prop="sortOrder" width="80" align="center" v-if="columns[3].visible" />
+      <el-table-column label="数据来源" prop="source" width="100" align="center" v-if="columns[4].visible" />
+      <el-table-column label="状态" align="center" width="80" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.status === 'ACTIVE' ? 'success' : scope.row.status === 'INACTIVE' ? 'info' : scope.row.status === 'DEPRECATED' ? 'danger' : 'warning'">
             {{ scope.row.status === 'ACTIVE' ? '启用' : scope.row.status === 'INACTIVE' ? '停用' : scope.row.status === 'DEPRECATED' ? '废弃' : scope.row.status }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="版本" prop="version" width="60" align="center" />
-      <el-table-column label="创建时间" align="center" width="140">
+      <el-table-column label="版本" prop="version" width="60" align="center" v-if="columns[6].visible" />
+      <el-table-column label="创建时间" align="center" width="140" v-if="columns[7].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d} {h}:{i}') }}</span>
         </template>
@@ -233,6 +230,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listDeviceCategory,
   getDeviceCategory,
@@ -246,6 +244,18 @@ import {
 } from '@/api/mdm/deviceCategory'
 import HistorySnapshot from '@/components/HistorySnapshot/index.vue'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "类别编码" },
+  { key: 1, label: "类别名称" },
+  { key: 2, label: "本地化名称" },
+  { key: 3, label: "排序" },
+  { key: 4, label: "数据来源" },
+  { key: 5, label: "状态" },
+  { key: 6, label: "版本" },
+  { key: 7, label: "创建时间" }
+];
+
 export default {
   name: 'MdmDeviceCategory',
   components: {
@@ -253,6 +263,8 @@ export default {
   },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("MdmDeviceCategory", COLUMN_DEFS),
       loading: true,
       ids: [],
       codes: [],

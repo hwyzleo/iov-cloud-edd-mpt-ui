@@ -30,11 +30,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['mdm:brand:add']"
         >新增</el-button>
@@ -71,30 +68,30 @@
           v-hasPermi="['mdm:brand:export']"
         >导出</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="brandList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="品牌代码" prop="code" width="100"/>
-      <el-table-column label="品牌名称" prop="name"/>
-      <el-table-column label="本地化名称" prop="nameLocal"/>
-      <el-table-column label="国家" prop="country" width="80"/>
-      <el-table-column label="创立年份" prop="foundedYear" width="80" align="center"/>
-      <el-table-column label="状态" align="center" width="100">
+      <el-table-column label="品牌代码" prop="code" width="100" v-if="columns[0].visible" align="center" />
+      <el-table-column label="品牌名称" prop="name" v-if="columns[1].visible" />
+      <el-table-column label="本地化名称" prop="nameLocal" v-if="columns[2].visible" />
+      <el-table-column label="国家" prop="country" width="80" v-if="columns[3].visible" align="center" />
+      <el-table-column label="创立年份" prop="foundedYear" width="80" align="center" v-if="columns[4].visible" />
+      <el-table-column label="状态" align="center" width="100" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.status === 'ACTIVE' ? 'success' : scope.row.status === 'INACTIVE' ? 'info' : scope.row.status === 'DEPRECATED' ? 'danger' : 'warning'">
             {{ scope.row.status === 'ACTIVE' ? '启用' : scope.row.status === 'INACTIVE' ? '停用' : scope.row.status === 'DEPRECATED' ? '废弃' : '草稿' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="版本" prop="version" width="60" align="center"/>
-      <el-table-column label="创建时间" align="center" width="160">
+      <el-table-column label="版本" prop="version" width="60" align="center" v-if="columns[6].visible" />
+      <el-table-column label="创建时间" align="center" width="160" v-if="columns[7].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -204,6 +201,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listBrand,
   getBrand,
@@ -215,6 +213,18 @@ import {
 } from "@/api/mdm/brand";
 import HistorySnapshot from "@/components/HistorySnapshot/index.vue";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "品牌代码" },
+  { key: 1, label: "品牌名称" },
+  { key: 2, label: "本地化名称" },
+  { key: 3, label: "国家" },
+  { key: 4, label: "创立年份" },
+  { key: 5, label: "状态" },
+  { key: 6, label: "版本" },
+  { key: 7, label: "创建时间" }
+];
+
 export default {
   name: "MdmBrand",
   components: {
@@ -223,6 +233,8 @@ export default {
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("MdmBrand", COLUMN_DEFS),
       loading: true,
       ids: [],
       codes: [],

@@ -36,27 +36,27 @@
       <el-col :span="1.5">
         <el-button v-hasPermi="['mdm:ee:typeApprovalBaseline:republish']" type="success" plain icon="el-icon-refresh-right" size="mini" @click="handleBatchRepublish">批量补发</el-button>
       </el-col>
-      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" />
+      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" :columns="columns" />
     </el-row>
 
     <el-table v-loading="loading" :data="baselineList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" />
-      <el-table-column label="基线编码" prop="taBaselineCode" width="200" fixed="left" />
-      <el-table-column label="SWIN编码" prop="swinCode" />
-      <el-table-column label="锚定层级" prop="anchorType" width="100" align="center">
+      <el-table-column label="基线编码" prop="taBaselineCode" width="200" fixed="left" v-if="columns[0].visible" />
+      <el-table-column label="SWIN编码" prop="swinCode" v-if="columns[1].visible" />
+      <el-table-column label="锚定层级" prop="anchorType" width="100" align="center" v-if="columns[2].visible" >
         <template slot-scope="scope">{{ getAnchorTypeLabel(scope.row.anchorType) }}</template>
       </el-table-column>
-      <el-table-column label="锚点编码" prop="anchorCode" width="150" align="center" />
-      <el-table-column label="基线状态" prop="status" width="100" align="center">
+      <el-table-column label="锚点编码" prop="anchorCode" width="150" align="center" v-if="columns[3].visible" />
+      <el-table-column label="基线状态" prop="status" width="100" align="center" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <el-tag :type="getStatusTagType(scope.row.status)">{{ getStatusLabel(scope.row.status) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="生效时间" align="center" width="140">
+      <el-table-column label="生效时间" align="center" width="140" v-if="columns[5].visible" >
         <template slot-scope="scope"><span>{{ parseTime(scope.row.effectiveFrom, "{y}-{m}-{d} {h}:{i}") }}</span></template>
       </el-table-column>
-      <el-table-column label="版本" prop="version" width="60" align="center" />
-      <el-table-column label="创建时间" align="center" width="140">
+      <el-table-column label="版本" prop="version" width="60" align="center" v-if="columns[6].visible" />
+      <el-table-column label="创建时间" align="center" width="140" v-if="columns[7].visible" >
         <template slot-scope="scope"><span>{{ parseTime(scope.row.createTime, "{y}-{m}-{d} {h}:{i}") }}</span></template>
       </el-table-column>
       <el-table-column label="操作" align="center" width="260" fixed="right" class-name="small-padding fixed-width">
@@ -109,11 +109,11 @@
         <el-descriptions-item label="修改时间">{{ parseTime(detail.modifyTime, "{y}-{m}-{d} {h}:{i}") }}</el-descriptions-item>
       </el-descriptions>
       <el-divider content-position="left">基线项列表</el-divider>
-      <el-table v-loading="detailLoading" :data="detail.items || []" size="small" border max-height="300">
-        <el-table-column label="车载节点" prop="vehicleNodeCode" width="200" />
+      <el-table v-loading="detailLoading" :data="detail.items || []" max-height="300">
+        <el-table-column label="车载节点" prop="vehicleNodeCode" width="200" align="center" />
         <el-table-column label="零件编码" prop="partCode" width="140" />
         <el-table-column label="批准版本" prop="approvedVersion" width="140" />
-        <el-table-column label="来源基线" prop="sourceBaselineCode" min-width="160" show-overflow-tooltip />
+        <el-table-column label="来源基线" prop="sourceBaselineCode" min-width="160" show-overflow-tooltip align="center" />
         <el-table-column label="创建人" prop="createBy" width="100" align="center" />
         <el-table-column label="创建时间" align="center" width="140">
           <template slot-scope="scope"><span>{{ parseTime(scope.row.createTime, "{y}-{m}-{d} {h}:{i}") }}</span></template>
@@ -127,6 +127,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listTypeApprovalBaseline,
   projectTypeApprovalBaseline,
@@ -166,10 +167,24 @@ const STATUS_TAG_MAP = {
   'FROZEN': 'info'
 }
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "基线编码" },
+  { key: 1, label: "SWIN编码" },
+  { key: 2, label: "锚定层级" },
+  { key: 3, label: "锚点编码" },
+  { key: 4, label: "基线状态" },
+  { key: 5, label: "生效时间" },
+  { key: 6, label: "版本" },
+  { key: 7, label: "创建时间" }
+];
+
 export default {
   name: 'MdmTypeApprovalBaseline',
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("MdmTypeApprovalBaseline", COLUMN_DEFS),
       anchorTypeOptions: ANCHOR_TYPE_OPTIONS,
       statusOptions: STATUS_OPTIONS,
       loading: true,

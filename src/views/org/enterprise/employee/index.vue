@@ -65,11 +65,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['org:employee:add']"
         >新增</el-button>
@@ -96,38 +93,38 @@
           v-hasPermi="['org:employee:remove']"
         >删除</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="employeeList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" />
-      <el-table-column label="员工编号" align="center" prop="id" />
-      <el-table-column label="工号" align="center" prop="code" />
-      <el-table-column label="姓名" align="center" prop="name" />
-      <el-table-column label="性别" align="center" prop="gender">
+      <el-table-column label="员工编号" align="center" prop="id" v-if="columns[0].visible" />
+      <el-table-column label="工号" align="center" prop="code" v-if="columns[1].visible" />
+      <el-table-column label="姓名" align="center" prop="name" v-if="columns[2].visible" />
+      <el-table-column label="性别" align="center" prop="gender" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <span v-if="scope.row.gender === 1">男</span>
           <span v-else-if="scope.row.gender === 2">女</span>
           <span v-else>未知</span>
         </template>
       </el-table-column>
-      <el-table-column label="手机号" align="center" prop="phone" width="120" />
-      <el-table-column label="邮箱" align="center" prop="email" :show-overflow-tooltip="true" />
-      <el-table-column label="EIAM账号" align="center" prop="eiamAccount" :show-overflow-tooltip="true" />
-      <el-table-column label="所属部门" align="center" prop="departmentNames" :show-overflow-tooltip="true" />
-      <el-table-column label="岗位" align="center" prop="positionNames" :show-overflow-tooltip="true" />
-      <el-table-column label="状态" align="center" prop="enable">
+      <el-table-column label="手机号" align="center" prop="phone" width="120" v-if="columns[4].visible" />
+      <el-table-column label="邮箱" align="center" prop="email" :show-overflow-tooltip="true" v-if="columns[5].visible" />
+      <el-table-column label="EIAM账号" align="center" prop="eiamAccount" :show-overflow-tooltip="true" v-if="columns[6].visible" />
+      <el-table-column label="所属部门" align="center" prop="departmentNames" :show-overflow-tooltip="true" v-if="columns[7].visible" />
+      <el-table-column label="岗位" align="center" prop="positionNames" :show-overflow-tooltip="true" v-if="columns[8].visible" />
+      <el-table-column label="状态" align="center" prop="enable" v-if="columns[9].visible" >
         <template slot-scope="scope">
           <status-badge v-if="scope.row.enable" type="normal" text="正常" />
           <status-badge v-else type="offline" text="停用" :pulse="false" />
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="180">
+      <el-table-column label="创建时间" align="center" prop="createTime" width="180" v-if="columns[10].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -227,14 +224,32 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { listEmployee, getEmployee, delEmployee, addEmployee, updateEmployee } from "@/api/org/enterprise/employee";
 import { getDeptTree } from "@/api/org/enterprise/department";
 import { listPosition } from "@/api/org/enterprise/position";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "员工编号" },
+  { key: 1, label: "工号" },
+  { key: 2, label: "姓名" },
+  { key: 3, label: "性别" },
+  { key: 4, label: "手机号" },
+  { key: 5, label: "邮箱" },
+  { key: 6, label: "EIAM账号" },
+  { key: 7, label: "所属部门" },
+  { key: 8, label: "岗位" },
+  { key: 9, label: "状态" },
+  { key: 10, label: "创建时间" }
+];
 
 export default {
   name: "OrgEmployee",
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("OrgEmployee", COLUMN_DEFS),
       loading: true,
       ids: [],
       single: true,

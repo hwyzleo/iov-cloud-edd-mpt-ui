@@ -126,10 +126,10 @@
           <span>{{ scope.row.userId }}</span>
         </template>
       </el-table-column>
-      <el-table-column v-if="columns[2].visible" label="客户端ID" prop="clientId" width="120" show-overflow-tooltip/>
+      <el-table-column v-if="columns[2].visible" label="客户端ID" prop="clientId" width="120" show-overflow-tooltip align="center" />
       <el-table-column v-if="columns[3].visible" label="设备名称" prop="deviceName"/>
       <el-table-column v-if="columns[4].visible" label="设备系统" prop="deviceOs" width="80" align="center"/>
-      <el-table-column v-if="columns[5].visible" label="设备状态" prop="deviceStatus" width="80">
+      <el-table-column v-if="columns[5].visible" label="设备状态" prop="deviceStatus" width="80" align="center" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.deviceStatus === 1 ? 'success' : 'info'">
             {{ scope.row.deviceStatus === 1 ? '正常' : '异常' }}

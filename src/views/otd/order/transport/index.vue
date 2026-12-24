@@ -29,52 +29,52 @@
     </el-form>
 
     <el-row :gutter="10" class="mb8">
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="orderList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="订单号" prop="orderNo" fixed="left" width="160"/>
-      <el-table-column label="订单状态" align="center" width="150">
+      <el-table-column label="订单号" prop="orderNo" fixed="left" width="160" v-if="columns[0].visible" />
+      <el-table-column label="订单状态" align="center" width="150" v-if="columns[1].visible" >
         <template slot-scope="scope">
           <el-tooltip :content="parseTime(scope.row.orderStateTime)" placement="top">
             <span>{{ getVehicleSaleOrderStateLabel(scope.row.orderState) }}</span>
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column label="下单时间" align="center" width="160">
+      <el-table-column label="下单时间" align="center" width="160" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.orderTime || scope.row.createTime) || '-' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="锁单时间" align="center" prop="lockTime" width="160">
+      <el-table-column label="锁单时间" align="center" prop="lockTime" width="160" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.lockTime) || '-' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="交付门店" prop="deliveryStoreName" width="180"/>
-      <el-table-column label="交付顾问" align="center" prop="deliveryPersonName" width="100">
+      <el-table-column label="交付门店" prop="deliveryStoreName" width="180" v-if="columns[4].visible" />
+      <el-table-column label="交付顾问" align="center" prop="deliveryPersonName" width="100" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.deliveryPersonName || '-' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="交付车辆" align="center" prop="deliveryVin" width="170">
+      <el-table-column label="交付车辆" align="center" prop="deliveryVin" width="170" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.deliveryVin || '-' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="车型配置代码" align="center" width="200">
+      <el-table-column label="车型配置代码" align="center" width="200" v-if="columns[7].visible" >
         <template slot-scope="scope">
           {{ scope.row.modelConfigCode || scope.row.configurationCode || '-' }}
         </template>
       </el-table-column>
-      <el-table-column label="上牌城市" align="center" prop="licenseCity" width="120"/>
-      <el-table-column label="发运申请人" align="center" prop="transportApplyPersonName" width="110">
+      <el-table-column label="上牌城市" align="center" prop="licenseCity" width="120" v-if="columns[8].visible" />
+      <el-table-column label="发运申请人" align="center" prop="transportApplyPersonName" width="110" v-if="columns[9].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.transportApplyPersonName || '-' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="发运申请时间" align="center" width="160">
+      <el-table-column label="发运申请时间" align="center" width="160" v-if="columns[10].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.transportApplyTime) || '-' }}</span>
         </template>
@@ -124,6 +124,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listTransportOrder,
   applyTransport
@@ -134,11 +135,28 @@ import {
 } from "@/api/otd/order/assignvehicle";
 import { orderStateLabel } from "@/utils/otd/orderState";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "订单号" },
+  { key: 1, label: "订单状态" },
+  { key: 2, label: "下单时间" },
+  { key: 3, label: "锁单时间" },
+  { key: 4, label: "交付门店" },
+  { key: 5, label: "交付顾问" },
+  { key: 6, label: "交付车辆" },
+  { key: 7, label: "车型配置代码" },
+  { key: 8, label: "上牌城市" },
+  { key: 9, label: "发运申请人" },
+  { key: 10, label: "发运申请时间" }
+];
+
 export default {
   name: "Transport",
   dicts: ['iov_vehicle_sale_order_state'],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("Transport", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 遮罩层（交付中心员工）

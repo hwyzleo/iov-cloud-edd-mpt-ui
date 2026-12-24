@@ -18,11 +18,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['system:dictionaryData:add']"
         >新增</el-button>
@@ -47,21 +44,20 @@
           @click="handleClose"
         >关闭</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="dataList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" />
-      <el-table-column label="ID" align="center" prop="id" width="80" />
+      <el-table-column label="ID" align="center" prop="id" width="80" v-if="columns[0].visible" />
       <el-table-column
         v-for="column in tableColumns"
         :key="column.code"
         :label="column.name"
         :prop="column.name"
         align="center"
-        :show-overflow-tooltip="true"
-      />
-      <el-table-column label="操作" align="center" width="150">
+        :show-overflow-tooltip="true" v-if="columns[1].visible" />
+      <el-table-column label="操作" align="center" width="150" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -110,15 +106,24 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { getDictionaryData, getDataInfo, addData, updateData, delData } from "@/api/edd/dictionary/data";
 import { getDictionary } from "@/api/edd/dictionary/dictionary";
 import { getCategoryByCode } from "@/api/edd/dictionary/category";
 import { listColumn } from "@/api/edd/dictionary/column";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "ID" },
+  { key: 1, label: "列2" }
+];
+
 export default {
   name: "DictionaryData",
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("DictionaryData", COLUMN_DEFS),
       loading: false,
       showSearch: true,
       dataList: [],

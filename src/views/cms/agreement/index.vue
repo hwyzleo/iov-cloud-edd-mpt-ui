@@ -63,11 +63,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleCreate"
           v-hasPermi="['mkt:cms:agreement:add']"
         >新增协议内容
@@ -94,7 +91,7 @@
         >刷新当前包
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <!-- 当前发布包（按筛选范围精确查询；无当前包时明确提示，不跨语言/市场回退） -->
@@ -135,30 +132,30 @@
       <!-- 草稿 -->
       <el-tab-pane label="草稿" name="draft">
         <el-table v-loading="loading" :data="draftList">
-          <el-table-column label="类型" align="center" width="110">
+          <el-table-column label="类型" align="center" width="110" v-if="columns[0].visible" >
             <template slot-scope="scope">
               <el-tag size="mini" :type="scope.row.agreementType === 'PRIVACY_POLICY' ? '' : 'warning'">
                 {{ agreementTypeLabel(scope.row.agreementType) }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="内容语言" align="center" width="150">
+          <el-table-column label="内容语言" align="center" width="150" v-if="columns[1].visible" >
             <template slot-scope="scope">{{ localeLabel(scope.row.locale) }}</template>
           </el-table-column>
-          <el-table-column label="范围" align="center" width="220" show-overflow-tooltip>
+          <el-table-column label="范围" align="center" width="220" show-overflow-tooltip v-if="columns[2].visible" >
             <template slot-scope="scope">
               {{ scope.row.market }} / {{ scope.row.brandCode }} / {{ scope.row.carLineCode }}
             </template>
           </el-table-column>
-          <el-table-column label="标题" prop="title" min-width="180" show-overflow-tooltip/>
-          <el-table-column label="业务版本" align="center" width="100">
+          <el-table-column label="标题" prop="title" min-width="180" show-overflow-tooltip v-if="columns[3].visible" />
+          <el-table-column label="业务版本" align="center" width="100" v-if="columns[4].visible" >
             <template slot-scope="scope">V{{ scope.row.version }}</template>
           </el-table-column>
-          <el-table-column label="协议日期" align="center" width="110" prop="agreementDate"/>
-          <el-table-column label="乐观锁" align="center" width="90">
+          <el-table-column label="协议日期" align="center" width="110" prop="agreementDate" v-if="columns[5].visible" />
+          <el-table-column label="乐观锁" align="center" width="90" v-if="columns[6].visible" >
             <template slot-scope="scope">{{ scope.row.lockVersion }}</template>
           </el-table-column>
-          <el-table-column label="最近修改" align="center" width="160">
+          <el-table-column label="最近修改" align="center" width="160" v-if="columns[7].visible" >
             <template slot-scope="scope">{{ timeText(scope.row.updatedAt) }}</template>
           </el-table-column>
           <el-table-column label="操作" align="center" width="200" fixed="right" class-name="small-padding fixed-width">
@@ -194,24 +191,29 @@
       <!-- 修订 -->
       <el-tab-pane label="修订（不可变快照）" name="revision">
         <el-checkbox v-model="publishedOnly" @change="getRevisionList">仅看已发布</el-checkbox>
-        <el-table v-loading="loading" :data="revisionList">
-          <el-table-column label="类型" align="center" width="110">
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns2" @queryTable="getList" />
+    </el-row>
+
+    <el-table v-loading="loading" :data="revisionList">
+          <el-table-column label="类型" align="center" width="110" v-if="columns2[0].visible" >
             <template slot-scope="scope">{{ agreementTypeLabel(scope.row.agreementType) }}</template>
           </el-table-column>
-          <el-table-column label="内容语言" align="center" width="150">
+          <el-table-column label="内容语言" align="center" width="150" v-if="columns2[1].visible" >
             <template slot-scope="scope">{{ localeLabel(scope.row.locale) }}</template>
           </el-table-column>
-          <el-table-column label="范围" align="center" width="220" show-overflow-tooltip>
+          <el-table-column label="范围" align="center" width="220" show-overflow-tooltip v-if="columns2[2].visible" >
             <template slot-scope="scope">
               {{ scope.row.market }} / {{ scope.row.brandCode }} / {{ scope.row.carLineCode }}
             </template>
           </el-table-column>
-          <el-table-column label="标题" prop="title" min-width="160" show-overflow-tooltip/>
-          <el-table-column label="业务版本" align="center" width="100">
+          <el-table-column label="标题" prop="title" min-width="160" show-overflow-tooltip v-if="columns2[3].visible" />
+          <el-table-column label="业务版本" align="center" width="100" v-if="columns2[4].visible" >
             <template slot-scope="scope">V{{ scope.row.version }}</template>
           </el-table-column>
-          <el-table-column label="内容摘要" prop="contentHash" min-width="220" show-overflow-tooltip/>
-          <el-table-column label="定稿时间" align="center" width="160">
+          <el-table-column label="内容摘要" prop="contentHash" min-width="220" show-overflow-tooltip v-if="columns2[5].visible" />
+          <el-table-column label="定稿时间" align="center" width="160" v-if="columns2[6].visible" >
             <template slot-scope="scope">{{ timeText(scope.row.frozenAt) }}</template>
           </el-table-column>
           <el-table-column label="操作" align="center" width="110" fixed="right">
@@ -232,20 +234,25 @@
 
       <!-- 发布包 -->
       <el-tab-pane label="发布包" name="bundle">
-        <el-table v-loading="loading" :data="bundleList">
-          <el-table-column label="发布包" prop="bundleId" min-width="200" show-overflow-tooltip/>
-          <el-table-column label="内容语言" align="center" width="150">
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns3" @queryTable="getList" />
+    </el-row>
+
+    <el-table v-loading="loading" :data="bundleList">
+          <el-table-column label="发布包" prop="bundleId" min-width="200" show-overflow-tooltip v-if="columns3[0].visible" />
+          <el-table-column label="内容语言" align="center" width="150" v-if="columns3[1].visible" >
             <template slot-scope="scope">{{ localeLabel(scope.row.locale) }}</template>
           </el-table-column>
-          <el-table-column label="范围" align="center" width="220" show-overflow-tooltip>
+          <el-table-column label="范围" align="center" width="220" show-overflow-tooltip v-if="columns3[2].visible" >
             <template slot-scope="scope">
               {{ scope.row.market }} / {{ scope.row.brandCode }} / {{ scope.row.carLineCode }}
             </template>
           </el-table-column>
-          <el-table-column label="隐私政策修订" prop="privacyRevisionId" min-width="180" show-overflow-tooltip/>
-          <el-table-column label="用户协议修订" prop="userRevisionId" min-width="180" show-overflow-tooltip/>
-          <el-table-column label="发布人" prop="publishedBy" align="center" width="110"/>
-          <el-table-column label="发布时间" align="center" width="160">
+          <el-table-column label="隐私政策修订" prop="privacyRevisionId" min-width="180" show-overflow-tooltip v-if="columns3[3].visible" />
+          <el-table-column label="用户协议修订" prop="userRevisionId" min-width="180" show-overflow-tooltip v-if="columns3[4].visible" />
+          <el-table-column label="发布人" prop="publishedBy" align="center" width="110" v-if="columns3[5].visible" />
+          <el-table-column label="发布时间" align="center" width="160" v-if="columns3[6].visible" >
             <template slot-scope="scope">{{ timeText(scope.row.publishedAt) }}</template>
           </el-table-column>
         </el-table>
@@ -288,6 +295,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   getAgreementMetadata,
   listAgreementDraft,
@@ -309,11 +317,50 @@ import DraftEditDialog from './components/DraftEditDialog'
 import PublishDialog from './components/PublishDialog'
 import AgreementViewDrawer from './components/AgreementViewDrawer'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "类型" },
+  { key: 1, label: "内容语言" },
+  { key: 2, label: "范围" },
+  { key: 3, label: "标题" },
+  { key: 4, label: "业务版本" },
+  { key: 5, label: "协议日期" },
+  { key: 6, label: "乐观锁" },
+  { key: 7, label: "最近修改" }
+];
+
+// 列显隐定义（columns2，与表格列顺序一致）
+const COLUMN_DEFS_2 = [
+  { key: 0, label: "类型" },
+  { key: 1, label: "内容语言" },
+  { key: 2, label: "范围" },
+  { key: 3, label: "标题" },
+  { key: 4, label: "业务版本" },
+  { key: 5, label: "内容摘要" },
+  { key: 6, label: "定稿时间" }
+];
+
+// 列显隐定义（columns3，与表格列顺序一致）
+const COLUMN_DEFS_3 = [
+  { key: 0, label: "发布包" },
+  { key: 1, label: "内容语言" },
+  { key: 2, label: "范围" },
+  { key: 3, label: "隐私政策修订" },
+  { key: 4, label: "用户协议修订" },
+  { key: 5, label: "发布人" },
+  { key: 6, label: "发布时间" }
+];
+
 export default {
   name: 'CmsAgreement',
   components: { DraftEditDialog, PublishDialog, AgreementViewDrawer },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns2: loadListColumns("CmsAgreement#columns2", COLUMN_DEFS_2),
+      columns3: loadListColumns("CmsAgreement#columns3", COLUMN_DEFS_3),
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("CmsAgreement", COLUMN_DEFS),
       loading: false,
       showSearch: true,
       activeTab: 'draft',

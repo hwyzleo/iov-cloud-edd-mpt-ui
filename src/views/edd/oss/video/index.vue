@@ -87,7 +87,7 @@
           @click="getList"
         >刷新</el-button>
       </el-col>
-      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" />
+      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" :columns="columns" />
     </el-row>
 
     <el-alert
@@ -99,21 +99,21 @@
     />
 
     <el-table v-loading="loading" :data="videoList">
-      <el-table-column label="调用方服务" prop="serviceName" min-width="120">
+      <el-table-column label="调用方服务" prop="serviceName" min-width="120" v-if="columns[0].visible" >
         <template slot-scope="scope">{{ serviceNameLabel(scope.row.serviceName) }}</template>
       </el-table-column>
-      <el-table-column label="状态" width="120">
+      <el-table-column label="状态" width="120" v-if="columns[1].visible" align="center" >
         <template slot-scope="scope">
           <el-tag :type="videoStatusTagType(scope.row.status)" size="mini">{{ videoStatusLabel(scope.row.status) }}</el-tag>
           <el-tag v-if="isPendingExpired(scope.row)" type="danger" size="mini" style="margin-left: 4px">已过期</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="视频类型" width="150">
+      <el-table-column label="视频类型" width="150" v-if="columns[2].visible" align="center" >
         <template slot-scope="scope">
           {{ videoContentTypeLabel(scope.row.actualContentType || scope.row.declaredContentType) }}
         </template>
       </el-table-column>
-      <el-table-column label="原始文件名" min-width="180">
+      <el-table-column label="原始文件名" min-width="180" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <div class="cell-with-copy">
             <span class="cell-ellipsis" :title="scope.row.originalFilename || '-'">{{ scope.row.originalFilename || '-' }}</span>
@@ -129,10 +129,10 @@
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="视频大小" width="130">
+      <el-table-column label="视频大小" width="130" v-if="columns[4].visible" >
         <template slot-scope="scope">{{ formatFileSize(scope.row.actualSize || scope.row.declaredSize) }}</template>
       </el-table-column>
-      <el-table-column label="封面" width="90" align="center">
+      <el-table-column label="封面" width="90" align="center" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <el-image
             v-if="scope.row.coverAccessUrl"
@@ -147,10 +147,10 @@
           <span v-else>-</span>
         </template>
       </el-table-column>
-      <el-table-column label="上传时间" width="160">
+      <el-table-column label="上传时间" width="160" v-if="columns[6].visible" align="center" >
         <template slot-scope="scope">{{ parseTime(scope.row.uploadTime) || '-' }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="210" class-name="small-padding fixed-width">
+      <el-table-column label="操作" width="210" class-name="small-padding fixed-width" fixed="right" align="center" >
         <template slot-scope="scope">
           <el-button
             v-hasPermi="['oss:video:query']"
@@ -364,6 +364,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listVideoObject,
   getVideoObject,
@@ -388,10 +389,23 @@ import {
   validateCoverFile
 } from '@/utils/edd/videoUpload'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "调用方服务" },
+  { key: 1, label: "状态" },
+  { key: 2, label: "视频类型" },
+  { key: 3, label: "原始文件名" },
+  { key: 4, label: "视频大小" },
+  { key: 5, label: "封面" },
+  { key: 6, label: "上传时间" }
+];
+
 export default {
   name: 'OssVideo',
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("OssVideo", COLUMN_DEFS),
       statusOptions: VIDEO_STATUS_OPTIONS,
       contentTypeOptions: VIDEO_CONTENT_TYPE_OPTIONS,
       loading: false,

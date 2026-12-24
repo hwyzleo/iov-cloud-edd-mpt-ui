@@ -2,11 +2,8 @@
   <div class="app-container">
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['ota:fota:softwareBuildVersion:edit']"
         >新增测试报告
@@ -24,11 +21,11 @@
         >删除
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
     <el-table v-loading="loading" :data="list" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="报告类型" prop="reportType" width="120" align="center">
+      <el-table-column label="报告类型" prop="reportType" width="120" align="center" v-if="columns[0].visible" >
         <template slot-scope="scope">
           <el-tag v-if="scope.row.reportType === 'FUNCTIONAL'">功能测试</el-tag>
           <el-tag v-else-if="scope.row.reportType === 'PERFORMANCE'" type="warning">性能测试</el-tag>
@@ -36,7 +33,7 @@
           <el-tag v-else>{{ scope.row.reportType }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="测试状态" prop="testState" width="100" align="center">
+      <el-table-column label="测试状态" prop="testState" width="100" align="center" v-if="columns[1].visible" >
         <template slot-scope="scope">
           <el-tag v-if="scope.row.testState === 'PASSED'" type="success">通过</el-tag>
           <el-tag v-else-if="scope.row.testState === 'FAILED'" type="danger">失败</el-tag>
@@ -44,20 +41,20 @@
           <el-tag v-else>{{ scope.row.testState }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="测试结论" prop="verdict" min-width="200" show-overflow-tooltip/>
-      <el-table-column label="测试人员" prop="testedBy" width="120"/>
-      <el-table-column label="测试时间" align="center" prop="testedAt" width="120">
+      <el-table-column label="测试结论" prop="verdict" min-width="200" show-overflow-tooltip v-if="columns[2].visible" />
+      <el-table-column label="测试人员" prop="testedBy" width="120" v-if="columns[3].visible" align="center" />
+      <el-table-column label="测试时间" align="center" prop="testedAt" width="120" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.testedAt, '{y}-{m}-{d}') }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="报告URL" prop="reportUrl" min-width="150" show-overflow-tooltip>
+      <el-table-column label="报告URL" prop="reportUrl" min-width="150" show-overflow-tooltip v-if="columns[5].visible" >
         <template slot-scope="scope">
           <el-link v-if="scope.row.reportUrl" :href="scope.row.reportUrl" type="primary" target="_blank">查看报告</el-link>
           <span v-else>-</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -116,6 +113,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listTestReport,
   addTestReport,
@@ -124,11 +122,23 @@ import {
 } from "@/api/iov/ota/softwarebuildversion";
 import {toIsoDateTime} from "@/utils/ruoyi";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "报告类型" },
+  { key: 1, label: "测试状态" },
+  { key: 2, label: "测试结论" },
+  { key: 3, label: "测试人员" },
+  { key: 4, label: "测试时间" },
+  { key: 5, label: "报告URL" }
+];
+
 export default {
   name: "SoftwareBuildVersionTestReport",
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("SoftwareBuildVersionTestReport", COLUMN_DEFS),
       loading: true,
       ids: [],
       single: true,

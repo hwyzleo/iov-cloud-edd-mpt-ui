@@ -53,16 +53,13 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           v-hasPermi="['umr:template:add']"
-          type="primary"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
         >新增</el-button>
       </el-col>
-      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" />
+      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" :columns="columns" />
     </el-row>
 
     <el-alert
@@ -74,18 +71,18 @@
     />
 
     <el-table v-loading="loading" :data="list">
-      <el-table-column label="模板代码" prop="code" min-width="160" show-overflow-tooltip />
-      <el-table-column label="模板名称" prop="name" min-width="150" show-overflow-tooltip />
-      <el-table-column label="类型" prop="type" width="80" align="center" />
-      <el-table-column label="消息标题" prop="msgTitle" min-width="170" show-overflow-tooltip />
-      <el-table-column label="状态" width="90" align="center">
+      <el-table-column label="模板代码" prop="code" min-width="160" show-overflow-tooltip v-if="columns[0].visible" />
+      <el-table-column label="模板名称" prop="name" min-width="150" show-overflow-tooltip v-if="columns[1].visible" />
+      <el-table-column label="类型" prop="type" width="80" align="center" v-if="columns[2].visible" />
+      <el-table-column label="消息标题" prop="msgTitle" min-width="170" show-overflow-tooltip v-if="columns[3].visible" />
+      <el-table-column label="状态" width="90" align="center" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.rowValid ? 'success' : 'info'" size="mini">
             {{ scope.row.rowValid ? '有效' : '无效' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="备注" prop="description" min-width="160" show-overflow-tooltip />
+      <el-table-column label="备注" prop="description" min-width="160" show-overflow-tooltip v-if="columns[5].visible" />
       <el-table-column label="操作" width="220" align="center" fixed="right">
         <template slot-scope="scope">
           <el-button
@@ -131,6 +128,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 /**
  * 推送模板管理页（EDD-UMR-DSN-CR-003 §5.2）。
  *
@@ -142,11 +140,23 @@ import { buildTemplateQuery } from '@/utils/edd/umr/pushRecord'
 import TemplateFormDrawer from './components/TemplateFormDrawer'
 import TestPushDialog from './components/TestPushDialog'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "模板代码" },
+  { key: 1, label: "模板名称" },
+  { key: 2, label: "类型" },
+  { key: 3, label: "消息标题" },
+  { key: 4, label: "状态" },
+  { key: 5, label: "备注" }
+];
+
 export default {
   name: 'UmrTemplate',
   components: { TemplateFormDrawer, TestPushDialog },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("UmrTemplate", COLUMN_DEFS),
       loading: false,
       showSearch: true,
       total: 0,

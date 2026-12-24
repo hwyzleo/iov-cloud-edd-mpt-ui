@@ -37,42 +37,39 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['completeVehicle:order:agreement:edit']"
         >新增协议
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="agreementList">
-      <el-table-column label="协议代码" prop="agreementCode" min-width="160" fixed="left"/>
-      <el-table-column label="销售车型" align="center" width="140">
+      <el-table-column label="协议代码" prop="agreementCode" min-width="160" fixed="left" v-if="columns[0].visible" />
+      <el-table-column label="销售车型" align="center" width="140" v-if="columns[1].visible" >
         <template slot-scope="scope">
           <el-tag v-if="scope.row.saleModelCode === 'GLOBAL'" size="mini" type="info">全局</el-tag>
           <span v-else>{{ scope.row.saleModelCode }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="版本号" align="center" width="90">
+      <el-table-column label="版本号" align="center" width="90" v-if="columns[2].visible" >
         <template slot-scope="scope">V{{ scope.row.versionNo }}</template>
       </el-table-column>
-      <el-table-column label="协议标题" prop="title" min-width="200" show-overflow-tooltip/>
-      <el-table-column label="状态" align="center" width="100">
+      <el-table-column label="协议标题" prop="title" min-width="200" show-overflow-tooltip v-if="columns[3].visible" />
+      <el-table-column label="状态" align="center" width="100" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <el-tag size="mini" :type="statusTagType(scope.row.agreementStatus)">
             {{ agreementStatusLabel(scope.row.agreementStatus) }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="生效开始" align="center" width="160">
+      <el-table-column label="生效开始" align="center" width="160" v-if="columns[5].visible" >
         <template slot-scope="scope">{{ timeText(scope.row.effectiveFrom) }}</template>
       </el-table-column>
-      <el-table-column label="生效结束" align="center" width="160">
+      <el-table-column label="生效结束" align="center" width="160" v-if="columns[6].visible" >
         <template slot-scope="scope">{{ timeText(scope.row.effectiveTo) }}</template>
       </el-table-column>
       <el-table-column label="操作" align="center" width="170" fixed="right" class-name="small-padding fixed-width">
@@ -194,6 +191,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listPurchaseAgreement,
   savePurchaseAgreement,
@@ -207,11 +205,24 @@ const AGREEMENT_STATUS = {
   off_shelf: '下架'
 }
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "协议代码" },
+  { key: 1, label: "销售车型" },
+  { key: 2, label: "版本号" },
+  { key: 3, label: "协议标题" },
+  { key: 4, label: "状态" },
+  { key: 5, label: "生效开始" },
+  { key: 6, label: "生效结束" }
+];
+
 export default {
   name: 'PurchaseAgreement',
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("PurchaseAgreement", COLUMN_DEFS),
       AGREEMENT_STATUS: AGREEMENT_STATUS,
       // 遮罩层
       loading: true,

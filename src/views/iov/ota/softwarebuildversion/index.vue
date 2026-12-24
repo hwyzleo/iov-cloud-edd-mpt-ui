@@ -44,11 +44,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['ota:fota:softwareBuildVersion:add']"
         >新增
@@ -89,30 +86,30 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="list" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="设备" prop="deviceCode" width="200" fixed="left"/>
-      <el-table-column label="软件零件号" prop="softwarePn" width="120" fixed="left"/>
-      <el-table-column label="软件零件名称" prop="softwarePartName" min-width="120" fixed="left"/>
-      <el-table-column label="软件内部版本" prop="softwareBuildVer" width="100" fixed="left" align="center"/>
-      <el-table-column label="发布状态" prop="buildState" width="90" align="center" fixed="left">
+      <el-table-column label="设备" prop="deviceCode" width="200" fixed="left" v-if="columns[0].visible" />
+      <el-table-column label="软件零件号" prop="softwarePn" width="120" fixed="left" v-if="columns[1].visible" align="center" />
+      <el-table-column label="软件零件名称" prop="softwarePartName" min-width="120" fixed="left" v-if="columns[2].visible" />
+      <el-table-column label="软件内部版本" prop="softwareBuildVer" width="100" fixed="left" align="center" v-if="columns[3].visible" />
+      <el-table-column label="发布状态" prop="buildState" width="90" align="center" fixed="left" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <el-tag :type="getBuildStateTagType(scope.row.buildState)">{{ getBuildStateLabel(scope.row.buildState) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="发布时间" align="center" prop="releaseTime" width="120">
+      <el-table-column label="发布时间" align="center" prop="releaseTime" width="120" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.releaseTime, '{y}-{m}-{d}') }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="软件包数" prop="softwarePackageCount" width="80" align="center"/>
-      <el-table-column label="依赖数" prop="dependencyCount" width="80" align="center"/>
-      <el-table-column label="测试报告数" prop="testReportCount" width="90" align="center"/>
-      <el-table-column label="适配矩阵数" prop="adaptationCount" width="90" align="center"/>
-      <el-table-column label="软件来源" prop="softwareSource" width="80" align="center">
+      <el-table-column label="软件包数" prop="softwarePackageCount" width="80" align="center" v-if="columns[6].visible" />
+      <el-table-column label="依赖数" prop="dependencyCount" width="80" align="center" v-if="columns[7].visible" />
+      <el-table-column label="测试报告数" prop="testReportCount" width="90" align="center" v-if="columns[8].visible" />
+      <el-table-column label="适配矩阵数" prop="adaptationCount" width="90" align="center" v-if="columns[9].visible" />
+      <el-table-column label="软件来源" prop="softwareSource" width="80" align="center" v-if="columns[10].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.softwareSource === 1 ? 'BOM' : 'OTA' }}</span>
         </template>
@@ -237,6 +234,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   addSoftwareBuildVersion,
   delSoftwareBuildVersion,
@@ -250,11 +248,28 @@ import {
 import {listAllVehicleNode} from "@/api/mdm/vehicleNode";
 import {listPart} from "@/api/mdm/part";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "设备" },
+  { key: 1, label: "软件零件号" },
+  { key: 2, label: "软件零件名称" },
+  { key: 3, label: "软件内部版本" },
+  { key: 4, label: "发布状态" },
+  { key: 5, label: "发布时间" },
+  { key: 6, label: "软件包数" },
+  { key: 7, label: "依赖数" },
+  { key: 8, label: "测试报告数" },
+  { key: 9, label: "适配矩阵数" },
+  { key: 10, label: "软件来源" }
+];
+
 export default {
   name: "SoftwareBuildVersion",
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("SoftwareBuildVersion", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

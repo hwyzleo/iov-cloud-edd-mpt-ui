@@ -45,7 +45,7 @@
           @click="toggleExpandAll"
         >{{ $t('ui.expand_collapse') }}</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table
@@ -56,26 +56,26 @@
       :default-expand-all="isExpandAll"
       :tree-props="{children: 'children', hasChildren: 'hasChildren'}"
     >
-      <el-table-column prop="menuName" :label="$t('ui.menu_name')" :show-overflow-tooltip="true" width="160"></el-table-column>
-      <el-table-column prop="icon" label="图标" align="center" width="100">
+      <el-table-column prop="menuName" :label="$t('ui.menu_name')" :show-overflow-tooltip="true" width="160" v-if="columns[0].visible" ></el-table-column>
+      <el-table-column prop="icon" label="图标" align="center" width="100" v-if="columns[1].visible" >
         <template slot-scope="scope">
           <svg-icon :icon-class="scope.row.icon" />
         </template>
       </el-table-column>
-      <el-table-column prop="orderNum" :label="$t('ui.sort')" width="60"></el-table-column>
-      <el-table-column prop="perms" label="权限标识" :show-overflow-tooltip="true"></el-table-column>
-      <el-table-column prop="component" label="组件路径" :show-overflow-tooltip="true"></el-table-column>
-      <el-table-column prop="status" :label="$t('ui.status')" width="80">
+      <el-table-column prop="orderNum" :label="$t('ui.sort')" width="60" v-if="columns[2].visible" align="center" ></el-table-column>
+      <el-table-column prop="perms" label="权限标识" :show-overflow-tooltip="true" v-if="columns[3].visible" ></el-table-column>
+      <el-table-column prop="component" label="组件路径" :show-overflow-tooltip="true" v-if="columns[4].visible" ></el-table-column>
+      <el-table-column prop="status" :label="$t('ui.status')" width="80" v-if="columns[5].visible" align="center" >
         <template slot-scope="scope">
           <dict-tag :options="dict.type.sys_normal_disable" :value="scope.row.status"/>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.created_at')" align="center" prop="createTime">
+      <el-table-column :label="$t('ui.created_at')" align="center" prop="createTime" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width">
+      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -279,10 +279,22 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { listMenu, getMenu, delMenu, addMenu, updateMenu } from "@/api/system/menu";
 import Treeselect from "@riophae/vue-treeselect";
 import "@riophae/vue-treeselect/dist/vue-treeselect.css";
 import IconSelect from "@/components/IconSelect";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "菜单名称" },
+  { key: 1, label: "图标" },
+  { key: 2, label: "显示排序" },
+  { key: 3, label: "权限标识" },
+  { key: 4, label: "组件路径" },
+  { key: 5, label: "状态" },
+  { key: 6, label: "创建时间" }
+];
 
 export default {
   name: "Menu",
@@ -290,6 +302,8 @@ export default {
   components: { Treeselect, IconSelect },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("Menu", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 显示搜索条件

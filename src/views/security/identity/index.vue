@@ -53,38 +53,38 @@
           解锁
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="identityList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="50" align="center" />
-      <el-table-column label="工号" align="center" prop="employeeCode" width="120" />
-      <el-table-column label="姓名" align="center" prop="displayName" :show-overflow-tooltip="true" />
-      <el-table-column label="手机号" align="center" prop="phone" width="130" />
-      <el-table-column label="目录状态" align="center" prop="status" width="100">
+      <el-table-column label="工号" align="center" prop="employeeCode" width="120" v-if="columns[0].visible" />
+      <el-table-column label="姓名" align="center" prop="displayName" :show-overflow-tooltip="true" v-if="columns[1].visible" />
+      <el-table-column label="手机号" align="center" prop="phone" width="130" v-if="columns[2].visible" />
+      <el-table-column label="目录状态" align="center" prop="status" width="100" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <el-tag :type="statusTagType(scope.row.status)" size="mini">{{ statusLabel(scope.row.status) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="凭据状态" align="center" width="110">
+      <el-table-column label="凭据状态" align="center" width="110" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <el-tag v-if="scope.row.locked" type="danger" size="mini">已锁定</el-tag>
           <el-tag v-else-if="scope.row.credentialEnabled" type="success" size="mini">已开通</el-tag>
           <el-tag v-else type="info" size="mini">未开通</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="须改密" align="center" width="90">
+      <el-table-column label="须改密" align="center" width="90" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <el-tag v-if="scope.row.pwdResetRequired" type="warning" size="mini">是</el-tag>
           <span v-else>-</span>
         </template>
       </el-table-column>
-      <el-table-column label="最近改密时间" align="center" prop="lastChangeTime" width="170">
+      <el-table-column label="最近改密时间" align="center" prop="lastChangeTime" width="170" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.lastChangeTime ? parseTime(scope.row.lastChangeTime) : '-' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="260" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="260" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button size="mini" type="text" icon="el-icon-key" v-hasPermi="['security:identity:resetPassword']" @click="resetRow(scope.row)">重置密码</el-button>
           <el-button size="mini" type="text" icon="el-icon-circle-check" v-hasPermi="['security:identity:enable']" @click="enableRow(scope.row)">启用</el-button>
@@ -123,6 +123,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listIdentity,
   resetIdentityPassword,
@@ -131,10 +132,23 @@ import {
   unlockIdentity
 } from '@/api/security/identity'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "工号" },
+  { key: 1, label: "姓名" },
+  { key: 2, label: "手机号" },
+  { key: 3, label: "目录状态" },
+  { key: 4, label: "凭据状态" },
+  { key: 5, label: "须改密" },
+  { key: 6, label: "最近改密时间" }
+];
+
 export default {
   name: 'EiamIdentity',
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("EiamIdentity", COLUMN_DEFS),
       loading: true,
       showSearch: true,
       identityList: [],

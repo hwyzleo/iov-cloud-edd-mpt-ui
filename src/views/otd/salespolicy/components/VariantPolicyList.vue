@@ -36,24 +36,27 @@
       </el-col>
     </el-row>
 
+    
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns" @queryTable="getList" />
+    </el-row>
+
     <el-table
       v-loading="loading"
       :data="variantPolicyList"
-      size="small"
-      border
       style="width: 100%"
     >
-      <el-table-column label="版本代码" prop="variantCode" width="120"/>
-      <el-table-column label="版本名称" prop="variantName" min-width="150" show-overflow-tooltip/>
-      <el-table-column label="车型名称" prop="modelName" width="150"/>
-      <el-table-column label="MDM状态" align="center" width="100">
+      <el-table-column label="版本代码" prop="variantCode" width="120" v-if="columns[0].visible" align="center" />
+      <el-table-column label="版本名称" prop="variantName" min-width="150" show-overflow-tooltip v-if="columns[1].visible" />
+      <el-table-column label="车型名称" prop="modelName" width="150" v-if="columns[2].visible" />
+      <el-table-column label="MDM状态" align="center" width="100" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <el-tag v-if="scope.row.status && scope.row.status.toLowerCase() === 'active'" type="success" size="mini">启用</el-tag>
           <el-tag v-else-if="scope.row.status && scope.row.status.toLowerCase() === 'inactive'" type="info" size="mini">停用</el-tag>
           <span v-else>-</span>
         </template>
       </el-table-column>
-      <el-table-column label="销售状态" align="center" width="100">
+      <el-table-column label="销售状态" align="center" width="100" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <template v-if="scope.row.inPolicy">
             <el-tag v-if="scope.row.saleStatus === 'active'" type="success" size="mini">在售</el-tag>
@@ -63,24 +66,24 @@
           <el-tag v-else type="info" size="mini">未配置</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="营销名称" prop="marketingName" min-width="200"/>
-      <el-table-column label="版本价格" align="center" width="100">
+      <el-table-column label="营销名称" prop="marketingName" min-width="200" v-if="columns[5].visible" />
+      <el-table-column label="版本价格" align="center" width="100" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span style="color: #67C23A;">￥{{ scope.row.variantPrice || 0 }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="意向金" align="center" width="100">
+      <el-table-column label="意向金" align="center" width="100" v-if="columns[7].visible" >
         <template slot-scope="scope">
           <span>￥{{ scope.row.earnestMoneyPrice || 0 }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="定金" align="center" width="100">
+      <el-table-column label="定金" align="center" width="100" v-if="columns[8].visible" >
         <template slot-scope="scope">
           <span>￥{{ scope.row.downPaymentPrice || 0 }}</span>
         </template>
       </el-table-column>
 
-      <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             v-if="scope.row.inPolicy"
@@ -123,7 +126,7 @@
       :close-on-click-modal="false"
       @open="resetImageUploadState"
     >
-      <el-form ref="policyForm" :model="policyForm" :rules="policyRules" label-width="110px" size="small">
+      <el-form ref="policyForm" :model="policyForm" :rules="policyRules" label-width="110px" size="small" v-show="showSearch" >
         <el-alert
           title="提示"
           type="info"
@@ -264,8 +267,22 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { getVariantPolicy, getVariantPolicyDetail, createVariantPolicy, deleteVariantPolicy, getModelPolicy } from '@/api/otd/salespolicy'
 import MarketingImageField from './MarketingImageField.vue'
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "版本代码" },
+  { key: 1, label: "版本名称" },
+  { key: 2, label: "车型名称" },
+  { key: 3, label: "MDM状态" },
+  { key: 4, label: "销售状态" },
+  { key: 5, label: "营销名称" },
+  { key: 6, label: "版本价格" },
+  { key: 7, label: "意向金" },
+  { key: 8, label: "定金" }
+];
 
 export default {
   name: 'VariantPolicyList',
@@ -280,6 +297,10 @@ export default {
   },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("VariantPolicyList", COLUMN_DEFS),
+      // 显示搜索条件
+      showSearch: true,
       loading: false,
       variantPolicyList: [],
       modelOptions: [],

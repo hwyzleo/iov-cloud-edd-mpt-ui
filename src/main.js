@@ -8,6 +8,8 @@ import './assets/styles/element-variables.scss'
 
 import '@/assets/styles/index.scss' // global css
 import '@/assets/styles/ruoyi.scss' // ruoyi css
+import './assets/styles/list.scss' // 列表页统一规范样式
+import columnVisibility from './mixins/columnVisibility'
 import App from './App'
 import store from './store'
 import router from './router'
@@ -65,6 +67,8 @@ Vue.component('Editor', Editor)
 Vue.component('FileUpload', FileUpload)
 Vue.component('ImageUpload', ImageUpload)
 Vue.component('ImagePreview', ImagePreview)
+
+Vue.mixin(columnVisibility)
 
 Vue.use(directive)
 Vue.use(plugins)

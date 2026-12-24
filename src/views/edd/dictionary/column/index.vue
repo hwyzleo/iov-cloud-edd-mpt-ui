@@ -25,11 +25,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['system:dictionaryColumn:add']"
         >新增</el-button>
@@ -75,33 +72,33 @@
           @click="handleClose"
         >关闭</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="columnList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" />
-      <el-table-column label="字段名称" align="center" prop="name" :show-overflow-tooltip="true" />
-      <el-table-column label="字段代码" align="center" prop="code" :show-overflow-tooltip="true" />
-      <el-table-column label="字段类型" align="center" prop="type" :show-overflow-tooltip="true" />
-      <el-table-column label="长度" align="center" prop="len" />
-      <el-table-column label="可空" align="center" prop="nullable">
+      <el-table-column label="字段名称" align="center" prop="name" :show-overflow-tooltip="true" v-if="columns[0].visible" />
+      <el-table-column label="字段代码" align="center" prop="code" :show-overflow-tooltip="true" v-if="columns[1].visible" />
+      <el-table-column label="字段类型" align="center" prop="type" :show-overflow-tooltip="true" v-if="columns[2].visible" />
+      <el-table-column label="长度" align="center" prop="len" v-if="columns[3].visible" />
+      <el-table-column label="可空" align="center" prop="nullable" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.nullable ? 'success' : 'danger'">{{ scope.row.nullable ? '是' : '否' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="唯一" align="center" prop="uniq">
+      <el-table-column label="唯一" align="center" prop="uniq" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.uniq ? 'success' : 'danger'">{{ scope.row.uniq ? '是' : '否' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="值类型" align="center" prop="valueType">
+      <el-table-column label="值类型" align="center" prop="valueType" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.valueType === 0 ? '无限制' : '表关联' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="值范围" align="center" prop="valueRange" :show-overflow-tooltip="true" />
-      <el-table-column label="排序" align="center" prop="sort" />
-      <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+      <el-table-column label="值范围" align="center" prop="valueRange" :show-overflow-tooltip="true" v-if="columns[7].visible" />
+      <el-table-column label="排序" align="center" prop="sort" v-if="columns[8].visible" />
+      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -181,13 +178,29 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { listColumn, getColumn, delColumn, addColumn, updateColumn, generateTable } from "@/api/edd/dictionary/column";
 import { getCategory, getCategoryById } from '@/api/edd/dictionary/category'
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "字段名称" },
+  { key: 1, label: "字段代码" },
+  { key: 2, label: "字段类型" },
+  { key: 3, label: "长度" },
+  { key: 4, label: "可空" },
+  { key: 5, label: "唯一" },
+  { key: 6, label: "值类型" },
+  { key: 7, label: "值范围" },
+  { key: 8, label: "排序" }
+];
 
 export default {
   name: "DictionaryColumn",
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("DictionaryColumn", COLUMN_DEFS),
       loading: true,
       ids: [],
       single: true,

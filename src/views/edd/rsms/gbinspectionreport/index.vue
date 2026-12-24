@@ -65,11 +65,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['edd:rsms:gbInspectionReport:add']"
         >新增
@@ -110,43 +107,43 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="gbInspectionReportList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="检测开始时间" align="center" prop="startTime" width="180">
+      <el-table-column label="检测开始时间" align="center" prop="startTime" width="180" v-if="columns[0].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.startTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="检测结束时间" align="center" prop="endTime" width="180">
+      <el-table-column label="检测结束时间" align="center" prop="endTime" width="180" v-if="columns[1].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.endTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="报告类型" align="center" prop="reportType" width="150">
+      <el-table-column label="报告类型" align="center" prop="reportType" width="150" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <span>{{ getReportType(scope.row.reportType) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="场景" align="center" prop="scene" width="150">
+      <el-table-column label="场景" align="center" prop="scene" width="150" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <span>{{ getScene(scope.row.scene) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="车型或车架号" prop="vehicle"/>
-      <el-table-column label="报告状态" align="center" prop="reportState" width="150">
+      <el-table-column label="车型或车架号" prop="vehicle" v-if="columns[4].visible" />
+      <el-table-column label="报告状态" align="center" prop="reportState" width="150" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ getReportState(scope.row.reportState) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="180">
+      <el-table-column label="创建时间" align="center" prop="createTime" width="180" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -417,6 +414,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   addGbInspectionReport,
   delGbInspectionReport,
@@ -429,11 +427,24 @@ import {
   updateGbInspectionReport
 } from "@/api/edd/rsms/gbinspectionreport";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "检测开始时间" },
+  { key: 1, label: "检测结束时间" },
+  { key: 2, label: "报告类型" },
+  { key: 3, label: "场景" },
+  { key: 4, label: "车型或车架号" },
+  { key: 5, label: "报告状态" },
+  { key: 6, label: "创建时间" }
+];
+
 export default {
   name: "GbInspectionReport",
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("GbInspectionReport", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

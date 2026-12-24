@@ -34,34 +34,31 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['edd:opgw:openApi:add']"
         >新增</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="openApiList">
-      <el-table-column label="接口编码" prop="apiCode" :show-overflow-tooltip="true" />
-      <el-table-column label="接口名称" prop="apiName" :show-overflow-tooltip="true" />
-      <el-table-column label="外部路径" prop="externalPath" :show-overflow-tooltip="true" />
-      <el-table-column label="外部方法" align="center" prop="httpMethod" width="80" />
-      <el-table-column label="目标服务" prop="targetServiceName" :show-overflow-tooltip="true" width="120" align="center" />
-      <el-table-column label="目标路径" prop="targetPath" :show-overflow-tooltip="true" />
-      <el-table-column label="目标方法" align="center" prop="targetHttpMethod" width="80" />
-      <el-table-column label="限流(次/分)" align="center" prop="rateLimitPerMinute" width="100" />
-      <el-table-column label="版本" align="center" prop="configVersion" width="70" />
-      <el-table-column label="状态" align="center" prop="status" width="80">
+      <el-table-column label="接口编码" prop="apiCode" :show-overflow-tooltip="true" v-if="columns[0].visible" />
+      <el-table-column label="接口名称" prop="apiName" :show-overflow-tooltip="true" v-if="columns[1].visible" />
+      <el-table-column label="外部路径" prop="externalPath" :show-overflow-tooltip="true" v-if="columns[2].visible" />
+      <el-table-column label="外部方法" align="center" prop="httpMethod" width="80" v-if="columns[3].visible" />
+      <el-table-column label="目标服务" prop="targetServiceName" :show-overflow-tooltip="true" width="120" align="center" v-if="columns[4].visible" />
+      <el-table-column label="目标路径" prop="targetPath" :show-overflow-tooltip="true" v-if="columns[5].visible" />
+      <el-table-column label="目标方法" align="center" prop="targetHttpMethod" width="80" v-if="columns[6].visible" />
+      <el-table-column label="限流(次/分)" align="center" prop="rateLimitPerMinute" width="100" v-if="columns[7].visible" />
+      <el-table-column label="版本" align="center" prop="configVersion" width="70" v-if="columns[8].visible" />
+      <el-table-column label="状态" align="center" prop="status" width="80" v-if="columns[9].visible" >
         <template slot-scope="scope">
           <el-tag :type="statusTagType(scope.row.status)">{{ statusLabel(scope.row.status) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="200">
+      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="200" fixed="right" >
         <template slot-scope="scope">
           <el-button
             v-if="scope.row.status === 'DRAFT'"
@@ -153,12 +150,29 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { listOpenApi, getOpenApi, addOpenApi, updateOpenApi, enableOpenApi, disableOpenApi, delOpenApi } from "@/api/edd/opgw/openApi";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "接口编码" },
+  { key: 1, label: "接口名称" },
+  { key: 2, label: "外部路径" },
+  { key: 3, label: "外部方法" },
+  { key: 4, label: "目标服务" },
+  { key: 5, label: "目标路径" },
+  { key: 6, label: "目标方法" },
+  { key: 7, label: "限流(次/分)" },
+  { key: 8, label: "版本" },
+  { key: 9, label: "状态" }
+];
 
 export default {
   name: "OpgwOpenApi",
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("OpgwOpenApi", COLUMN_DEFS),
       loading: true,
       showSearch: true,
       total: 0,

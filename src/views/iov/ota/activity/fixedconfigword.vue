@@ -12,21 +12,21 @@
         >查询并添加固定配置字
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
     <el-table v-loading="loading" :data="list"
               @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="配置字代码" prop="configWordCode" width="120"/>
-      <el-table-column label="配置字名称" prop="configWordName" width="120"/>
-      <el-table-column label="设备" prop="deviceCode" width="100" align="center"/>
-      <el-table-column label="描述" prop="description"/>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="180">
+      <el-table-column label="配置字代码" prop="configWordCode" width="120" v-if="columns[0].visible" align="center" />
+      <el-table-column label="配置字名称" prop="configWordName" width="120" v-if="columns[1].visible" align="center" />
+      <el-table-column label="设备" prop="deviceCode" width="100" align="center" v-if="columns[2].visible" />
+      <el-table-column label="描述" prop="description" v-if="columns[3].visible" />
+      <el-table-column label="创建时间" align="center" prop="createTime" width="180" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -93,26 +93,26 @@
             </el-button>
           </el-col>
           <right-toolbar :showSearch.sync="showSearchFixedConfigWord"
-                         @queryTable="getListFixedConfigWord"></right-toolbar>
+                         @queryTable="getListFixedConfigWord" :columns="columns" ></right-toolbar>
         </el-row>
 
         <el-table ref="fixedConfigWordTable" v-loading="loadingFixedConfigWord"
                   :data="fixedConfigWordList"
                   @selection-change="handleSelectionChangeFixedConfigWord">
           <el-table-column type="selection" width="55" align="center"/>
-          <el-table-column label="配置字代码" prop="code" width="120"/>
-          <el-table-column label="配置字名称" prop="name" width="120"/>
-          <el-table-column label="设备" prop="deviceCode" width="100"/>
-          <el-table-column label="数据格式" prop="dataFormat" width="100"/>
-          <el-table-column label="数据长度" prop="byteLength" width="100"/>
-          <el-table-column label="读写能力" prop="rwCapability" width="100"/>
+          <el-table-column label="配置字代码" prop="code" width="120" align="center" />
+          <el-table-column label="配置字名称" prop="name" width="120" align="center" />
+          <el-table-column label="设备" prop="deviceCode" width="100" align="center" />
+          <el-table-column label="数据格式" prop="dataFormat" width="100" align="center" />
+          <el-table-column label="数据长度" prop="byteLength" width="100" align="center" />
+          <el-table-column label="读写能力" prop="rwCapability" width="100" align="center" />
           <el-table-column label="描述" prop="description"/>
           <el-table-column label="创建时间" align="center" prop="createTime" width="180">
             <template slot-scope="scope">
               <span>{{ parseTime(scope.row.createTime) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width">
+          <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width" fixed="right" >
             <template slot-scope="scope">
               <el-button
                 size="mini"
@@ -142,6 +142,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   addActivityFixedConfigWord,
   delActivityFixedConfigWord,
@@ -150,11 +151,22 @@ import {
 import {listConfigWord} from "@/api/iov/ota/configword";
 import {listAllVehicleNode} from "@/api/mdm/vehicleNode";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "配置字代码" },
+  { key: 1, label: "配置字名称" },
+  { key: 2, label: "设备" },
+  { key: 3, label: "描述" },
+  { key: 4, label: "创建时间" }
+];
+
 export default {
   name: "ActivityFixedConfigWord",
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("ActivityFixedConfigWord", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       loadingFixedConfigWord: true,

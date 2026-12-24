@@ -22,7 +22,7 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button v-hasPermi="['mdm:material:softwareBaseline:add']" type="primary" plain icon="el-icon-plus" size="mini" @click="handleAdd">新增</el-button>
+        <el-button type="primary" size="mini" icon="el-icon-plus" v-hasPermi="['mdm:material:softwareBaseline:add']" plain @click="handleAdd">新增</el-button>
       </el-col>
       <el-col :span="1.5">
         <el-button v-hasPermi="['mdm:material:softwareBaseline:export']" type="warning" plain icon="el-icon-download" size="mini" :loading="exportLoading" @click="handleExport">导出</el-button>
@@ -30,25 +30,25 @@
       <el-col :span="1.5">
         <el-button v-hasPermi="['mdm:material:softwareBaseline:republish']" type="success" plain icon="el-icon-refresh-right" size="mini" @click="handleBatchRepublish">批量补发</el-button>
       </el-col>
-      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" />
+      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" :columns="columns" />
     </el-row>
 
     <el-table v-loading="loading" :data="baselineList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" />
-      <el-table-column label="基线编码" prop="code" width="220" />
-      <el-table-column label="基线名称" prop="name" min-width="120" show-overflow-tooltip />
-      <el-table-column label="锚定层级" prop="anchorType" width="80" align="center">
+      <el-table-column label="基线编码" prop="code" width="220" v-if="columns[0].visible" />
+      <el-table-column label="基线名称" prop="name" min-width="120" show-overflow-tooltip v-if="columns[1].visible" />
+      <el-table-column label="锚定层级" prop="anchorType" width="80" align="center" v-if="columns[2].visible" >
         <template slot-scope="scope">{{ getAnchorTypeLabel(scope.row.anchorType) }}</template>
       </el-table-column>
-      <el-table-column label="锚点编码" prop="anchorCode" width="190" />
-      <el-table-column label="基线版本" prop="baselineVersion" width="80" align="center" />
-      <el-table-column label="基线状态" prop="baselineStatus" width="80" align="center">
+      <el-table-column label="锚点编码" prop="anchorCode" width="190" v-if="columns[3].visible" />
+      <el-table-column label="基线版本" prop="baselineVersion" width="80" align="center" v-if="columns[4].visible" />
+      <el-table-column label="基线状态" prop="baselineStatus" width="80" align="center" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <el-tag :type="getBaselineStatusTagType(scope.row.baselineStatus)">{{ getBaselineStatusLabel(scope.row.baselineStatus) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="版本" prop="version" width="60" align="center" />
-      <el-table-column label="发布时间" align="center" width="140">
+      <el-table-column label="版本" prop="version" width="60" align="center" v-if="columns[6].visible" />
+      <el-table-column label="发布时间" align="center" width="140" v-if="columns[7].visible" >
         <template slot-scope="scope"><span>{{ parseTime(scope.row.releasedAt, "{y}-{m}-{d} {h}:{i}") }}</span></template>
       </el-table-column>
       <el-table-column label="操作" align="center" width="320" fixed="right" class-name="small-padding fixed-width">
@@ -135,11 +135,11 @@
           </el-form-item>
         </el-form>
       </el-card>
-      <el-table v-loading="itemLoading" :data="itemList" size="small" border>
+      <el-table v-loading="itemLoading" :data="itemList">
         <el-table-column label="零件编码" prop="partCode" width="150" />
-        <el-table-column label="车载节点" prop="vehicleNodeCode" width="200" />
+        <el-table-column label="车载节点" prop="vehicleNodeCode" width="200" align="center" />
         <el-table-column label="备注" prop="remark" show-overflow-tooltip />
-        <el-table-column label="操作" align="center" width="80">
+        <el-table-column label="操作" align="center" width="80" fixed="right" >
           <template slot-scope="scope">
             <el-button v-if="currentBaselineStatus === 'DRAFT'" size="mini" type="text" icon="el-icon-delete" @click="handleUnbindItem(scope.row)">解绑</el-button>
           </template>
@@ -189,10 +189,15 @@
         <el-form-item label="状态">{{ data.status }}</el-form-item>
         <el-form-item label="强制删除">{{ data.forceDelete ? '是' : '否' }}</el-form-item>
         <el-form-item label="基线项快照">
-          <el-table v-if="data.itemsSnapshot && data.itemsSnapshot.length" :data="data.itemsSnapshot" size="mini" border>
-            <el-table-column label="零件编码" prop="partCode" width="140" />
-            <el-table-column label="车载节点" prop="vehicleNodeCode" width="100" />
-            <el-table-column label="备注" prop="remark" show-overflow-tooltip />
+          
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns2" @queryTable="getList" />
+    </el-row>
+
+    <el-table v-if="data.itemsSnapshot && data.itemsSnapshot.length" :data="data.itemsSnapshot">
+            <el-table-column label="零件编码" prop="partCode" width="140" v-if="columns2[0].visible" />
+            <el-table-column label="车载节点" prop="vehicleNodeCode" width="100" align="center" v-if="columns2[1].visible" />
+            <el-table-column label="备注" prop="remark" show-overflow-tooltip v-if="columns2[2].visible" />
           </el-table>
           <span v-else>无</span>
         </el-form-item>
@@ -202,6 +207,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listSoftwareBaseline,
   getSoftwareBaseline,
@@ -253,11 +259,34 @@ const BASELINE_STATUS_TAG_MAP = {
   'SUPERSEDED': 'info'
 }
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "基线编码" },
+  { key: 1, label: "基线名称" },
+  { key: 2, label: "锚定层级" },
+  { key: 3, label: "锚点编码" },
+  { key: 4, label: "基线版本" },
+  { key: 5, label: "基线状态" },
+  { key: 6, label: "版本" },
+  { key: 7, label: "发布时间" }
+];
+
+// 列显隐定义（columns2，与表格列顺序一致）
+const COLUMN_DEFS_2 = [
+  { key: 0, label: "零件编码" },
+  { key: 1, label: "车载节点" },
+  { key: 2, label: "备注" }
+];
+
 export default {
   name: 'MdmSoftwareBaseline',
   components: { HistorySnapshot },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns2: loadListColumns("MdmSoftwareBaseline#columns2", COLUMN_DEFS_2),
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("MdmSoftwareBaseline", COLUMN_DEFS),
       anchorTypeOptions: ANCHOR_TYPE_OPTIONS,
       baselineStatusOptions: BASELINE_STATUS_OPTIONS,
       anchorOptions: [],

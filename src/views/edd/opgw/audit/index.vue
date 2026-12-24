@@ -47,27 +47,32 @@
       </el-form-item>
     </el-form>
 
+    
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :show-search.sync="showSearch" :columns="columns" @queryTable="getList" />
+    </el-row>
+
     <el-table v-loading="loading" :data="auditList">
-      <el-table-column label="资源类型" align="center" prop="resourceType" width="120">
+      <el-table-column label="资源类型" align="center" prop="resourceType" width="120" v-if="columns[0].visible" >
         <template slot-scope="scope">
           <span>{{ resourceTypeLabel(scope.row.resourceType) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="资源ID" align="center" prop="resourceId" width="100" />
-      <el-table-column label="操作" align="center" prop="operation" width="90">
+      <el-table-column label="资源ID" align="center" prop="resourceId" width="100" v-if="columns[1].visible" />
+      <el-table-column label="操作" align="center" prop="operation" width="90" fixed="right" >
         <template slot-scope="scope">
           <span>{{ operationLabel(scope.row.operation) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="变更前" prop="beforeValue" :show-overflow-tooltip="true" />
-      <el-table-column label="变更后" prop="afterValue" :show-overflow-tooltip="true" />
+      <el-table-column label="变更前" prop="beforeValue" :show-overflow-tooltip="true" v-if="columns[2].visible" />
+      <el-table-column label="变更后" prop="afterValue" :show-overflow-tooltip="true" v-if="columns[3].visible" />
       <el-table-column label="操作人" align="center" prop="operator" width="120" />
-      <el-table-column label="操作时间" align="center" prop="operatedAt" width="160">
+      <el-table-column label="操作时间" align="center" prop="operatedAt" width="160" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.operatedAt) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="详情" align="center" width="80">
+      <el-table-column label="详情" align="center" width="80" fixed="right" >
         <template slot-scope="scope">
           <el-button size="mini" type="text" icon="el-icon-view" @click="handleView(scope.row)">查看</el-button>
         </template>
@@ -107,12 +112,23 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { listAudit } from "@/api/edd/opgw/audit";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "资源类型" },
+  { key: 1, label: "资源ID" },
+  { key: 2, label: "变更前" },
+  { key: 3, label: "变更后" }
+];
 
 export default {
   name: "OpgwAudit",
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("OpgwAudit", COLUMN_DEFS),
       loading: true,
       showSearch: true,
       total: 0,

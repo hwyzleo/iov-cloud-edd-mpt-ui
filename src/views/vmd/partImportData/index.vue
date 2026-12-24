@@ -55,11 +55,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['vmd:vehicle:importData:add']"
         >新增
@@ -100,22 +97,22 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="partImportDataList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="批次号" prop="batchNum" width="140" fixed="left"/>
-      <el-table-column label="硬件零件号" prop="partCode" width="130" fixed="left"/>
-      <el-table-column label="零件名称" prop="partName" min-width="250"/>
-      <el-table-column label="车载节点" prop="vehicleNodeCode" width="150" align="center"/>
-      <el-table-column label="数据版本" prop="version" align="center" width="80"/>
-      <el-table-column label="是否已处理" align="center" width="100">
+      <el-table-column label="批次号" prop="batchNum" width="140" fixed="left" v-if="columns[0].visible" />
+      <el-table-column label="硬件零件号" prop="partCode" width="130" fixed="left" v-if="columns[1].visible" />
+      <el-table-column label="零件名称" prop="partName" min-width="250" v-if="columns[2].visible" />
+      <el-table-column label="车载节点" prop="vehicleNodeCode" width="150" align="center" v-if="columns[3].visible" />
+      <el-table-column label="数据版本" prop="version" align="center" width="80" v-if="columns[4].visible" />
+      <el-table-column label="是否已处理" align="center" width="100" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.handle ? '是' : '否' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="140">
+      <el-table-column label="创建时间" align="center" prop="createTime" width="140" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d} {h}:{i}') }}</span>
         </template>
@@ -283,14 +280,12 @@
           <el-table
             ref="actionTable"
             :data="replayForm.actionPreview"
-            size="mini"
-            border
             row-key="actionType"
             @selection-change="handleActionSelectionChange"
           >
             <el-table-column type="selection" width="45" align="center" :selectable="row => row.applicable"/>
             <el-table-column label="动作" prop="label" min-width="150"/>
-            <el-table-column label="动作类型" prop="actionType" width="170"/>
+            <el-table-column label="动作类型" prop="actionType" width="170" align="center" />
             <el-table-column label="是否适用" align="center" width="90">
               <template slot-scope="scope">
                 <el-tag :type="scope.row.applicable ? 'success' : 'info'" size="mini">
@@ -346,7 +341,7 @@
         </el-descriptions>
 
         <div class="replay-section-title">动作明细</div>
-        <el-table :data="replayResult.items || []" size="mini" border max-height="340">
+        <el-table :data="replayResult.items || []" max-height="340">
           <el-table-column label="硬件零件号" prop="partCode" width="130"/>
           <el-table-column label="SN" prop="sn" min-width="150" show-overflow-tooltip/>
           <el-table-column label="动作" width="170">
@@ -403,6 +398,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listPartImportData,
   getPartImportData,
@@ -445,12 +441,25 @@ const ACTION_STATUS_OPTIONS = [
   { value: 'FAILED_FINAL', label: '终态失败', tag: 'danger' }
 ];
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "批次号" },
+  { key: 1, label: "硬件零件号" },
+  { key: 2, label: "零件名称" },
+  { key: 3, label: "车载节点" },
+  { key: 4, label: "数据版本" },
+  { key: 5, label: "是否已处理" },
+  { key: 6, label: "创建时间" }
+];
+
 export default {
   name: "VmdImportData",
   dicts: [],
   components: { ReimportDialog },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("VmdImportData", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

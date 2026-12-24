@@ -47,11 +47,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['system:dictionaryCategory:add']"
         >新增</el-button>
@@ -88,25 +85,25 @@
           v-hasPermi="['system:dictionaryCategory:export']"
         >导出</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="categoryList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" />
-      <el-table-column label="分类名称" prop="name" :show-overflow-tooltip="true" />
-      <el-table-column label="分类代码" align="center" :show-overflow-tooltip="true">
+      <el-table-column label="分类名称" prop="name" :show-overflow-tooltip="true" v-if="columns[0].visible" align="center" />
+      <el-table-column label="分类代码" align="center" :show-overflow-tooltip="true" v-if="columns[1].visible" >
         <template slot-scope="scope">
             <span>{{ scope.row.code }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="分类类型" align="center" prop="type" :show-overflow-tooltip="true" width="120" />
-      <el-table-column label="启用状态" align="center" prop="enable" width="80">
+      <el-table-column label="分类类型" align="center" prop="type" :show-overflow-tooltip="true" width="120" v-if="columns[2].visible" />
+      <el-table-column label="启用状态" align="center" prop="enable" width="80" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.enable ? 'success' : 'danger'">{{ scope.row.enable ? '启用' : '禁用' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="排序" align="center" prop="sort" width="80" />
-      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="200">
+      <el-table-column label="排序" align="center" prop="sort" width="80" v-if="columns[4].visible" />
+      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="200" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -178,12 +175,24 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { listCategory, getCategoryById, delCategory, addCategory, updateCategory } from "@/api/edd/dictionary/category";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "分类名称" },
+  { key: 1, label: "分类代码" },
+  { key: 2, label: "分类类型" },
+  { key: 3, label: "启用状态" },
+  { key: 4, label: "排序" }
+];
 
 export default {
   name: "DictionaryCategory",
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("DictionaryCategory", COLUMN_DEFS),
       loading: true,
       ids: [],
       single: true,

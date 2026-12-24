@@ -1,7 +1,7 @@
 <template>
   <div class="app-container">
     <h4 class="form-header h4">{{ $t('ui.basic_information') }}</h4>
-    <el-form ref="form" :model="form" label-width="80px">
+    <el-form ref="form" :model="form" label-width="80px" v-show="showSearch" >
       <el-row>
         <el-col :span="8" :offset="2">
           <el-form-item :label="$t('ui.nickname')" prop="nickName">
@@ -17,17 +17,22 @@
     </el-form>
 
     <h4 class="form-header h4">角色信息</h4>
+    
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns" />
+    </el-row>
+
     <el-table v-loading="loading" :row-key="getRowKey" @row-click="clickRow" ref="table" @selection-change="handleSelectionChange" :data="roles.slice((pageNum-1)*pageSize,pageNum*pageSize)">
       <el-table-column :label="$t('ui.no')" type="index" align="center">
         <template slot-scope="scope">
           <span>{{(pageNum - 1) * pageSize + scope.$index + 1}}</span>
         </template>
       </el-table-column>
-      <el-table-column type="selection" :reserve-selection="true" width="55"></el-table-column>
-      <el-table-column :label="$t('ui.role_id')" align="center" prop="roleId" />
-      <el-table-column :label="$t('ui.role_name')" align="center" prop="roleName" />
-      <el-table-column :label="$t('ui.permission_key')" align="center" prop="roleKey" />
-      <el-table-column :label="$t('ui.created_at')" align="center" prop="createTime" width="180">
+      <el-table-column type="selection" :reserve-selection="true" width="55" align="center" ></el-table-column>
+      <el-table-column :label="$t('ui.role_id')" align="center" prop="roleId" v-if="columns[0].visible" />
+      <el-table-column :label="$t('ui.role_name')" align="center" prop="roleName" v-if="columns[1].visible" />
+      <el-table-column :label="$t('ui.permission_key')" align="center" prop="roleKey" v-if="columns[2].visible" />
+      <el-table-column :label="$t('ui.created_at')" align="center" prop="createTime" width="180" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
@@ -46,12 +51,25 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { getAuthRole, updateAuthRole } from "@/api/system/user";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "角色编号" },
+  { key: 1, label: "角色名称" },
+  { key: 2, label: "权限字符" },
+  { key: 3, label: "创建时间" }
+];
 
 export default {
   name: "AuthRole",
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("AuthRole", COLUMN_DEFS),
+      // 显示搜索条件
+      showSearch: true,
        // 遮罩层
       loading: true,
       // 分页信息

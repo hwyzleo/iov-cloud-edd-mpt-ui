@@ -44,11 +44,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['edd:rsms:clientPlatform:add']"
         >新增
@@ -89,25 +86,25 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="clientPlatformList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="服务端平台" prop="serverPlatformCode">
+      <el-table-column label="服务端平台" prop="serverPlatformCode" v-if="columns[0].visible" align="center" >
         <template slot-scope="scope">
           <span>{{ getServerPlatformName(scope.row.serverPlatformCode) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="企业编码" prop="uniqueCode" width="170"/>
-      <el-table-column label="采集频率" align="center" prop="collectFrequency" width="80"/>
-      <el-table-column label="上报频率" align="center" prop="reportFrequency" width="80"/>
-      <el-table-column label="数据加密方式" align="center" prop="encryptType" width="100">
+      <el-table-column label="企业编码" prop="uniqueCode" width="170" v-if="columns[1].visible" />
+      <el-table-column label="采集频率" align="center" prop="collectFrequency" width="80" v-if="columns[2].visible" />
+      <el-table-column label="上报频率" align="center" prop="reportFrequency" width="80" v-if="columns[3].visible" />
+      <el-table-column label="数据加密方式" align="center" prop="encryptType" width="100" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <span>{{ getDataEncryptType(scope.row.encryptType) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="是否启用" align="center" width="100">
+      <el-table-column label="是否启用" align="center" width="100" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <el-switch
             v-model="scope.row.enable"
@@ -116,14 +113,14 @@
           ></el-switch>
         </template>
       </el-table-column>
-      <el-table-column label="连接状态" align="center" prop="connectStat" width="120"/>
-      <el-table-column label="登录状态" align="center" prop="loginStat" width="120"/>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="180">
+      <el-table-column label="连接状态" align="center" prop="connectStat" width="120" v-if="columns[6].visible" />
+      <el-table-column label="登录状态" align="center" prop="loginStat" width="120" v-if="columns[7].visible" />
+      <el-table-column label="创建时间" align="center" prop="createTime" width="180" v-if="columns[8].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="250" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="250" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -349,11 +346,8 @@
                :append-to-body="true" :before-close="closeAccount">
       <el-row :gutter="10" class="mb8">
         <el-col :span="1.5">
-          <el-button
-            type="primary"
+          <el-button type="primary" size="mini" icon="el-icon-plus"
             plain
-            icon="el-icon-plus"
-            size="mini"
             @click="handleAddAccount"
             v-hasPermi="['edd:rsms:clientPlatform:addAccount']"
           >新增
@@ -378,7 +372,7 @@
             <span>{{ parseTime(scope.row.createTime) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" width="180" class-name="small-padding fixed-width">
+        <el-table-column label="操作" align="center" width="180" class-name="small-padding fixed-width" fixed="right" >
           <template slot-scope="scope">
             <el-button
               size="mini"
@@ -405,7 +399,7 @@
     <el-drawer title="节点列表" :visible.sync="openNode" direction="rtl" size="30%" :modal="true"
                :append-to-body="true" :before-close="closeNode">
       <el-table :data="clientPlatformNodeList">
-        <el-table-column label="节点主机名" prop="hostname"/>
+        <el-table-column label="节点主机名" prop="hostname" align="center" />
         <el-table-column label="是否连接" align="center" width="100">
           <template slot-scope="scope">
             <el-switch
@@ -433,11 +427,8 @@
                :append-to-body="true">
       <el-row :gutter="10" class="mb8">
         <el-col :span="1.5">
-          <el-button
-            type="primary"
+          <el-button type="primary" size="mini" icon="el-icon-plus"
             plain
-            icon="el-icon-plus"
-            size="mini"
             @click="handleAddVehicle"
             v-hasPermi="['edd:rsms:clientPlatform:addVehicle']"
           >新增
@@ -475,7 +466,7 @@
             <span>{{ parseTime(scope.row.createTime) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" width="100" class-name="small-padding fixed-width">
+        <el-table-column label="操作" align="center" width="100" class-name="small-padding fixed-width" fixed="right" >
           <template slot-scope="scope">
             <el-button
               size="mini"
@@ -501,7 +492,7 @@
     <el-drawer title="登录历史" :visible.sync="openLoginHistory" direction="rtl" size="50%" :modal="true"
                :append-to-body="true">
       <el-table v-loading="loadingLoginHistory" :data="clientPlatformLoginHistoryList">
-        <el-table-column label="节点主机名" prop="hostname"/>
+        <el-table-column label="节点主机名" prop="hostname" align="center" />
         <el-table-column label="登录时间" align="center" prop="loginTime" width="180">
           <template slot-scope="scope">
             <span>{{ parseTime(scope.row.loginTime) }}</span>
@@ -533,6 +524,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   addClientPlatform,
   addClientPlatformAccount, addRegisteredVehicle,
@@ -551,11 +543,26 @@ import {
 } from "@/api/edd/rsms/clientplatform";
 import {listAllServerPlatform} from "@/api/edd/rsms/serverplatform";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "服务端平台" },
+  { key: 1, label: "企业编码" },
+  { key: 2, label: "采集频率" },
+  { key: 3, label: "上报频率" },
+  { key: 4, label: "数据加密方式" },
+  { key: 5, label: "是否启用" },
+  { key: 6, label: "连接状态" },
+  { key: 7, label: "登录状态" },
+  { key: 8, label: "创建时间" }
+];
+
 export default {
   name: "ClientPlatform",
   dicts: ['iov_rsms_data_encrypt_type'],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("ClientPlatform", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       loadingAccount: true,

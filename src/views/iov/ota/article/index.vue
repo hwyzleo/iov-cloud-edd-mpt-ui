@@ -41,11 +41,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['ota:fota:article:add']"
         >新增
@@ -86,13 +83,13 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="articleList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="文章标题" prop="title"/>
-      <el-table-column label="文章类型" prop="type" width="120" align="center">
+      <el-table-column label="文章标题" prop="title" v-if="columns[0].visible" />
+      <el-table-column label="文章类型" prop="type" width="120" align="center" v-if="columns[1].visible" >
         <template slot-scope="scope">
           <span v-if="scope.row.type === 1">活动条款</span>
           <span v-else-if="scope.row.type === 2">升级须知</span>
@@ -100,12 +97,12 @@
           <span v-else>未知</span>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="180">
+      <el-table-column label="创建时间" align="center" prop="createTime" width="180" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -168,6 +165,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   addArticle,
   delArticle,
@@ -176,12 +174,21 @@ import {
   updateArticle
 } from "@/api/iov/ota/article";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "文章标题" },
+  { key: 1, label: "文章类型" },
+  { key: 2, label: "创建时间" }
+];
+
 export default {
   name: "FotaArticle",
   dicts: [],
   components: {},
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("FotaArticle", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

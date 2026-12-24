@@ -35,22 +35,27 @@
       </el-col>
     </el-row>
 
+    
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns" @queryTable="loadData" />
+    </el-row>
+
     <el-table v-loading="loading" :data="versionList">
-      <el-table-column label="版本号" align="center" prop="version" width="100" />
-      <el-table-column label="状态" align="center" prop="status" width="100">
+      <el-table-column label="版本号" align="center" prop="version" width="100" v-if="columns[0].visible" />
+      <el-table-column label="状态" align="center" prop="status" width="100" v-if="columns[1].visible" >
         <template slot-scope="scope">
           <el-tag :type="statusTagType(scope.row.status)">{{ statusLabel(scope.row.status) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="发布人" align="center" prop="publishedBy" width="140" />
-      <el-table-column label="发布时间" align="center" prop="publishedAt" width="160">
+      <el-table-column label="发布人" align="center" prop="publishedBy" width="140" v-if="columns[2].visible" />
+      <el-table-column label="发布时间" align="center" prop="publishedAt" width="160" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.publishedAt) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="失败原因" prop="failureReason" :show-overflow-tooltip="true" />
-      <el-table-column label="描述" prop="description" :show-overflow-tooltip="true" />
-      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="120">
+      <el-table-column label="失败原因" prop="failureReason" :show-overflow-tooltip="true" v-if="columns[4].visible" />
+      <el-table-column label="描述" prop="description" :show-overflow-tooltip="true" v-if="columns[5].visible" />
+      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="120" fixed="right" >
         <template slot-scope="scope">
           <el-button
             v-if="current && scope.row.version !== current.version"
@@ -67,12 +72,27 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { publishConfig, getCurrentVersion, listVersion, rollbackConfig } from "@/api/edd/opgw/publish";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "版本号" },
+  { key: 1, label: "状态" },
+  { key: 2, label: "发布人" },
+  { key: 3, label: "发布时间" },
+  { key: 4, label: "失败原因" },
+  { key: 5, label: "描述" }
+];
 
 export default {
   name: "OpgwPublish",
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("OpgwPublish", COLUMN_DEFS),
+      // 显示搜索条件
+      showSearch: true,
       loading: true,
       versionList: [],
       current: null

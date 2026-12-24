@@ -38,25 +38,25 @@
           v-hasPermi="['edd:opgw:permission:add']"
         >授权</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="permissionList">
-      <el-table-column label="调用方编码" prop="clientCode" :show-overflow-tooltip="true" width="150" />
-      <el-table-column label="开放接口编码" prop="openApiCode" :show-overflow-tooltip="true" />
-      <el-table-column label="状态" align="center" prop="status" width="100">
+      <el-table-column label="调用方编码" prop="clientCode" :show-overflow-tooltip="true" width="150" v-if="columns[0].visible" />
+      <el-table-column label="开放接口编码" prop="openApiCode" :show-overflow-tooltip="true" v-if="columns[1].visible" />
+      <el-table-column label="状态" align="center" prop="status" width="100" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.status === 'ENABLED' ? 'success' : 'danger'">
             {{ scope.row.status === 'ENABLED' ? '启用' : '停用' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="160">
+      <el-table-column label="创建时间" align="center" prop="createTime" width="160" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="120">
+      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="120" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -110,14 +110,25 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { listPermission, grantPermission, revokePermission } from "@/api/edd/opgw/permission";
 import { listClient } from "@/api/edd/opgw/client";
 import { listOpenApi } from "@/api/edd/opgw/openApi";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "调用方编码" },
+  { key: 1, label: "开放接口编码" },
+  { key: 2, label: "状态" },
+  { key: 3, label: "创建时间" }
+];
 
 export default {
   name: "OpgwPermission",
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("OpgwPermission", COLUMN_DEFS),
       loading: true,
       showSearch: true,
       total: 0,

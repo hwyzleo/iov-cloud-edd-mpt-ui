@@ -104,32 +104,32 @@
           v-hasPermi="['system:dict:remove']"
         >{{ $t('ui.refresh_cache') }}</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="typeList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" />
-      <el-table-column label="字典编号" align="center" prop="dictId" />
-      <el-table-column :label="$t('ui.dictionary_name')" align="center" prop="dictName" :show-overflow-tooltip="true" />
-      <el-table-column :label="$t('ui.dictionary_type')" align="center" :show-overflow-tooltip="true">
+      <el-table-column label="字典编号" align="center" prop="dictId" v-if="columns[0].visible" />
+      <el-table-column :label="$t('ui.dictionary_name')" align="center" prop="dictName" :show-overflow-tooltip="true" v-if="columns[1].visible" />
+      <el-table-column :label="$t('ui.dictionary_type')" align="center" :show-overflow-tooltip="true" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <router-link :to="'/system/dict-data/index/' + scope.row.dictId" class="link-type">
             <span>{{ scope.row.dictType }}</span>
           </router-link>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.status')" align="center" prop="status">
+      <el-table-column :label="$t('ui.status')" align="center" prop="status" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <dict-tag :options="dict.type.sys_normal_disable" :value="scope.row.status"/>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.remark')" align="center" prop="remark" :show-overflow-tooltip="true" />
-      <el-table-column :label="$t('ui.created_at')" align="center" prop="createTime" width="180">
+      <el-table-column :label="$t('ui.remark')" align="center" prop="remark" :show-overflow-tooltip="true" v-if="columns[4].visible" />
+      <el-table-column :label="$t('ui.created_at')" align="center" prop="createTime" width="180" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width">
+      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -188,13 +188,26 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { listType, getType, delType, addType, updateType, refreshCache } from "@/api/system/dict/type";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "字典编号" },
+  { key: 1, label: "字典名称" },
+  { key: 2, label: "列3" },
+  { key: 3, label: "状态" },
+  { key: 4, label: "备注" },
+  { key: 5, label: "创建时间" }
+];
 
 export default {
   name: "Dict",
   dicts: ['sys_normal_disable'],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("Dict", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

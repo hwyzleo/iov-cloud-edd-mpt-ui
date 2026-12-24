@@ -58,34 +58,34 @@
           @click="handleExport"
         >导出配置</el-button>
       </el-col>
-      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" />
+      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" :columns="columns" />
     </el-row>
 
     <el-table v-loading="loading" :data="versionList">
-      <el-table-column label="版本号" prop="versionNo" width="90" align="center" />
-      <el-table-column label="操作类型" width="100" align="center">
+      <el-table-column label="版本号" prop="versionNo" width="90" align="center" v-if="columns[0].visible" />
+      <el-table-column label="操作类型" width="100" align="center" >
         <template slot-scope="scope">{{ operationText(scope.row.operation) }}</template>
       </el-table-column>
-      <el-table-column label="当前" width="80" align="center">
+      <el-table-column label="当前" width="80" align="center" v-if="columns[1].visible" >
         <template slot-scope="scope">
           <el-tag v-if="scope.row.current" type="success" size="mini">生效中</el-tag>
           <span v-else>-</span>
         </template>
       </el-table-column>
-      <el-table-column label="来源版本" prop="sourceVersionNo" width="100" align="center">
+      <el-table-column label="来源版本" prop="sourceVersionNo" width="100" align="center" v-if="columns[2].visible" >
         <template slot-scope="scope">{{ scope.row.sourceVersionNo || '-' }}</template>
       </el-table-column>
-      <el-table-column label="校验和" width="140" align="center">
+      <el-table-column label="校验和" width="140" align="center" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <span :title="scope.row.checksum">{{ shortChecksum(scope.row.checksum) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="说明" prop="description" :show-overflow-tooltip="true" min-width="160" />
-      <el-table-column label="创建者" prop="createBy" width="120" align="center" />
-      <el-table-column label="创建时间" width="170" align="center">
+      <el-table-column label="说明" prop="description" :show-overflow-tooltip="true" min-width="160" v-if="columns[4].visible" />
+      <el-table-column label="创建者" prop="createBy" width="120" align="center" v-if="columns[5].visible" />
+      <el-table-column label="创建时间" width="170" align="center" v-if="columns[6].visible" >
         <template slot-scope="scope">{{ parseTime(scope.row.createTime) }}</template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="170" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="170" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             v-hasPermi="['edd:sgw:config:query']"
@@ -145,7 +145,7 @@
           <el-button type="primary" size="mini" icon="el-icon-s-operation" @click="loadDiff">对 比</el-button>
         </el-form-item>
       </el-form>
-      <el-table :data="diffItems" size="mini" max-height="420">
+      <el-table :data="diffItems" max-height="420">
         <el-table-column label="对象类型" width="140" align="center">
           <template slot-scope="scope">{{ objectTypeText(scope.row.objectType) }}</template>
         </el-table-column>
@@ -200,6 +200,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   diffConfigVersions,
   draftDiffConfigVersions,
@@ -216,11 +217,24 @@ import DraftDiffPanel from '@/views/edd/sgw/components/DraftDiffPanel'
 import { CHANGE_TYPES, CONFIG_OPERATIONS, OBJECT_TYPES } from '@/views/edd/sgw/sgw-options'
 import { isDraftConflict } from '@/utils/sgw/draftDiff'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "版本号" },
+  { key: 1, label: "当前" },
+  { key: 2, label: "来源版本" },
+  { key: 3, label: "校验和" },
+  { key: 4, label: "说明" },
+  { key: 5, label: "创建者" },
+  { key: 6, label: "创建时间" }
+];
+
 export default {
   name: 'SgwConfigVersion',
   components: { VersionSnapshot, PublicationDetail, DraftDiffPanel },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("SgwConfigVersion", COLUMN_DEFS),
       loading: false,
       showSearch: true,
       workspace: null,

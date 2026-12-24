@@ -66,35 +66,34 @@
           v-hasPermi="['system:notice:remove']"
         >{{ $t('ui.delete') }}</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="noticeList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" />
-      <el-table-column :label="$t('ui.no')" align="center" prop="noticeId" width="100" />
+      <el-table-column :label="$t('ui.no')" align="center" prop="noticeId" width="100" v-if="columns[0].visible" />
       <el-table-column
         :label="$t('ui.notice_title')"
         align="center"
         prop="noticeTitle"
-        :show-overflow-tooltip="true"
-      />
-      <el-table-column :label="$t('ui.notice_type')" align="center" prop="noticeType" width="100">
+        :show-overflow-tooltip="true" v-if="columns[1].visible" />
+      <el-table-column :label="$t('ui.notice_type')" align="center" prop="noticeType" width="100" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <dict-tag :options="dict.type.sys_notice_type" :value="scope.row.noticeType"/>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.status')" align="center" prop="status" width="100">
+      <el-table-column :label="$t('ui.status')" align="center" prop="status" width="100" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <dict-tag :options="dict.type.sys_notice_status" :value="scope.row.status"/>
         </template>
       </el-table-column>
-      <el-table-column label="创建者" align="center" prop="createBy" width="100" />
-      <el-table-column :label="$t('ui.created_at')" align="center" prop="createTime" width="100">
+      <el-table-column label="创建者" align="center" prop="createBy" width="100" v-if="columns[4].visible" />
+      <el-table-column :label="$t('ui.created_at')" align="center" prop="createTime" width="100" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d}') }}</span>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width">
+      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -170,13 +169,26 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { listNotice, getNotice, delNotice, addNotice, updateNotice } from "@/api/system/notice";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "公告编号" },
+  { key: 1, label: "公告标题" },
+  { key: 2, label: "公告类型" },
+  { key: 3, label: "状态" },
+  { key: 4, label: "创建者" },
+  { key: 5, label: "创建时间" }
+];
 
 export default {
   name: "Notice",
   dicts: ['sys_notice_status', 'sys_notice_type'],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("Notice", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

@@ -68,43 +68,43 @@
     </el-form>
 
     <el-row :gutter="10" class="mb8">
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="tokenList">
-      <el-table-column label="刷新令牌 ID" prop="refreshTokenId" width="160" show-overflow-tooltip>
+      <el-table-column label="刷新令牌 ID" prop="refreshTokenId" width="160" show-overflow-tooltip v-if="columns[0].visible" >
         <template slot-scope="scope">
           <el-button type="text" icon="el-icon-document" style="padding: 0; margin-right: 5px;" @click="copyText(scope.row.refreshTokenId)" title="复制"></el-button>
           <span>{{ scope.row.refreshTokenId }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="账号 ID" prop="userId" width="160" show-overflow-tooltip>
+      <el-table-column label="账号 ID" prop="userId" width="160" show-overflow-tooltip v-if="columns[1].visible" >
         <template slot-scope="scope">
           <el-button type="text" icon="el-icon-document" style="padding: 0; margin-right: 5px;" @click="copyText(scope.row.userId)" title="复制"></el-button>
           <span>{{ scope.row.userId }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="会话 ID" prop="sessionId" width="160" show-overflow-tooltip>
+      <el-table-column label="会话 ID" prop="sessionId" width="160" show-overflow-tooltip v-if="columns[2].visible" >
         <template slot-scope="scope">
           <el-button type="text" icon="el-icon-document" style="padding: 0; margin-right: 5px;" @click="copyText(scope.row.sessionId)" title="复制"></el-button>
           <span>{{ scope.row.sessionId }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="客户端 ID" prop="clientId" width="120" show-overflow-tooltip/>
-      <el-table-column label="令牌指纹" prop="tokenFingerprint" />
-      <el-table-column label="令牌状态" prop="tokenStatus" width="80" align="center">
+      <el-table-column label="客户端 ID" prop="clientId" width="120" show-overflow-tooltip v-if="columns[3].visible" align="center" />
+      <el-table-column label="令牌指纹" prop="tokenFingerprint" v-if="columns[4].visible" />
+      <el-table-column label="令牌状态" prop="tokenStatus" width="80" align="center" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <el-tag :type="getTokenStatusType(scope.row.tokenStatus)">
             {{ getTokenStatusLabel(scope.row.tokenStatus) }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="签发时间" align="center" prop="issueTime" width="160">
+      <el-table-column label="签发时间" align="center" prop="issueTime" width="160" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.issueTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="使用时间" align="center" prop="usedTime" width="160">
+      <el-table-column label="使用时间" align="center" prop="usedTime" width="160" v-if="columns[7].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.usedTime) }}</span>
         </template>
@@ -122,12 +122,27 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { listToken, getToken, getUserTokens, getSessionTokens } from "@/api/customer/account/token";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "刷新令牌 ID" },
+  { key: 1, label: "账号 ID" },
+  { key: 2, label: "会话 ID" },
+  { key: 3, label: "客户端 ID" },
+  { key: 4, label: "令牌指纹" },
+  { key: 5, label: "令牌状态" },
+  { key: 6, label: "签发时间" },
+  { key: 7, label: "使用时间" }
+];
 
 export default {
   name: "Token",
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("Token", COLUMN_DEFS),
       loading: true,
       showSearch: true,
       total: 0,

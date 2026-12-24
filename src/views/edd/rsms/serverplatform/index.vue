@@ -53,11 +53,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['edd:rsms:serverPlatform:add']"
         >新增
@@ -98,41 +95,41 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="serverPlatformList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="平台代码" align="center" prop="code" width="100"/>
-      <el-table-column label="平台名称" prop="name"/>
-      <el-table-column label="平台类型" align="center" prop="type" width="80">
+      <el-table-column label="平台代码" align="center" prop="code" width="100" v-if="columns[0].visible" />
+      <el-table-column label="平台名称" prop="name" v-if="columns[1].visible" align="center" />
+      <el-table-column label="平台类型" align="center" prop="type" width="80" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <span>{{ getServerPlatformType(scope.row.type) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="平台地址" prop="url" width="140"/>
-      <el-table-column label="平台端口" align="center" prop="port" width="80"/>
-      <el-table-column label="平台协议" align="center" prop="protocol" width="80">
+      <el-table-column label="平台地址" prop="url" width="140" v-if="columns[3].visible" align="center" />
+      <el-table-column label="平台端口" align="center" prop="port" width="80" v-if="columns[4].visible" />
+      <el-table-column label="平台协议" align="center" prop="protocol" width="80" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ getProtocolType(scope.row.protocol) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="读写同步" align="center" prop="readWriteSync" width="80">
+      <el-table-column label="读写同步" align="center" prop="readWriteSync" width="80" v-if="columns[6].visible" >
         <template slot-scope="scope">
           {{ scope.row.readWriteSync ? '是' : '否' }}
         </template>
       </el-table-column>
-      <el-table-column label="维持心跳" align="center" prop="heartbeat" width="80">
+      <el-table-column label="维持心跳" align="center" prop="heartbeat" width="80" v-if="columns[7].visible" >
         <template slot-scope="scope">
           {{ scope.row.heartbeat ? '是' : '否' }}
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="180">
+      <el-table-column label="创建时间" align="center" prop="createTime" width="180" v-if="columns[8].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="240" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="240" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -274,6 +271,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listServerPlatform,
   getServerPlatform,
@@ -283,11 +281,26 @@ import {
   syncServerPlatformInfo
 } from "@/api/edd/rsms/serverplatform";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "平台代码" },
+  { key: 1, label: "平台名称" },
+  { key: 2, label: "平台类型" },
+  { key: 3, label: "平台地址" },
+  { key: 4, label: "平台端口" },
+  { key: 5, label: "平台协议" },
+  { key: 6, label: "读写同步" },
+  { key: 7, label: "维持心跳" },
+  { key: 8, label: "创建时间" }
+];
+
 export default {
   name: "ServerPlatform",
   dicts: ['iov_rsms_server_platform_type','iov_rsms_protocol_type'],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("ServerPlatform", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

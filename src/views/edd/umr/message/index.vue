@@ -93,16 +93,13 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           v-hasPermi="['umr:message:add']"
-          type="primary"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
         >新增</el-button>
       </el-col>
-      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" />
+      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" :columns="columns" />
     </el-row>
 
     <el-alert
@@ -114,34 +111,34 @@
     />
 
     <el-table v-loading="loading" :data="list">
-      <el-table-column label="ID" prop="id" width="80" align="center" />
-      <el-table-column label="分类" prop="categoryCode" width="130" show-overflow-tooltip />
-      <el-table-column label="标题" prop="title" min-width="200" show-overflow-tooltip />
-      <el-table-column label="模板代码" prop="templateCode" min-width="190" show-overflow-tooltip />
-      <el-table-column label="目标类型" width="100" align="center">
+      <el-table-column label="ID" prop="id" width="80" align="center" v-if="columns[0].visible" />
+      <el-table-column label="分类" prop="categoryCode" width="130" show-overflow-tooltip v-if="columns[1].visible" align="center" />
+      <el-table-column label="标题" prop="title" min-width="200" show-overflow-tooltip v-if="columns[2].visible" />
+      <el-table-column label="模板代码" prop="templateCode" min-width="190" show-overflow-tooltip v-if="columns[3].visible" />
+      <el-table-column label="目标类型" width="100" align="center" v-if="columns[4].visible" >
         <template slot-scope="scope">{{ targetLabel(scope.row.targetType) }}</template>
       </el-table-column>
-      <el-table-column label="状态" width="90" align="center">
+      <el-table-column label="状态" width="90" align="center" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <el-tag :type="stateTagType(scope.row.state)" size="mini">
             {{ stateLabel(scope.row.state) }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="推送" width="80" align="center">
+      <el-table-column label="推送" width="80" align="center" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.pushEnabled ? 'success' : 'info'" size="mini">
             {{ scope.row.pushEnabled ? '是' : '否' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="来源" width="100" align="center">
+      <el-table-column label="来源" width="100" align="center" v-if="columns[7].visible" >
         <template slot-scope="scope">{{ sourceLabel(scope.row.source) }}</template>
       </el-table-column>
-      <el-table-column label="发布时间" width="170" align="center">
+      <el-table-column label="发布时间" width="170" align="center" v-if="columns[8].visible" >
         <template slot-scope="scope">{{ time(scope.row.publishTime) }}</template>
       </el-table-column>
-      <el-table-column label="过期时间" width="170" align="center">
+      <el-table-column label="过期时间" width="170" align="center" v-if="columns[9].visible" >
         <template slot-scope="scope">{{ time(scope.row.expireTime) }}</template>
       </el-table-column>
       <el-table-column label="操作" width="260" align="center" fixed="right">
@@ -204,6 +201,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 /**
  * 消息中心消息管理页（EDD-UMR-DSN-CR-004 §5.3）。
  *
@@ -236,11 +234,27 @@ import {
 import MessageFormDrawer from './components/MessageFormDrawer'
 import MessageDetailDrawer from './components/MessageDetailDrawer'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "ID" },
+  { key: 1, label: "分类" },
+  { key: 2, label: "标题" },
+  { key: 3, label: "模板代码" },
+  { key: 4, label: "目标类型" },
+  { key: 5, label: "状态" },
+  { key: 6, label: "推送" },
+  { key: 7, label: "来源" },
+  { key: 8, label: "发布时间" },
+  { key: 9, label: "过期时间" }
+];
+
 export default {
   name: 'UmrMessage',
   components: { MessageFormDrawer, MessageDetailDrawer },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("UmrMessage", COLUMN_DEFS),
       loading: false,
       showSearch: true,
       total: 0,

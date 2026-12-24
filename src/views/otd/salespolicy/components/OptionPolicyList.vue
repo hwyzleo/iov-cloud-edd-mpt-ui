@@ -76,16 +76,19 @@
               </div>
             </div>
 
-            <el-table
+            
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns" @queryTable="handleQuery" />
+    </el-row>
+
+    <el-table
               :data="family.options"
-              size="small"
-              border
               style="width: 100%"
             >
-              <el-table-column label="选项值代码" prop="optionCode" width="250" show-overflow-tooltip/>
-              <el-table-column label="选项值名称" prop="optionName" width="250" show-overflow-tooltip/>
-              <el-table-column label="营销标题" prop="marketingTitle" min-width="150" show-overflow-tooltip/>
-              <el-table-column label="策略状态" align="center" width="100">
+              <el-table-column label="选项值代码" prop="optionCode" width="250" show-overflow-tooltip v-if="columns[0].visible" />
+              <el-table-column label="选项值名称" prop="optionName" width="250" show-overflow-tooltip v-if="columns[1].visible" />
+              <el-table-column label="营销标题" prop="marketingTitle" min-width="150" show-overflow-tooltip v-if="columns[2].visible" />
+              <el-table-column label="策略状态" align="center" width="100" v-if="columns[3].visible" >
                 <template slot-scope="scope">
                   <el-tag v-if="scope.row.inPolicy && scope.row.saleStatus === 'active'" type="success" size="mini">已上架</el-tag>
                   <el-tag v-else-if="scope.row.inPolicy && scope.row.saleStatus === 'off_shelf'" type="info" size="mini">已下架</el-tag>
@@ -93,13 +96,13 @@
                   <el-tag v-else type="info" size="mini">未配置</el-tag>
                 </template>
               </el-table-column>
-              <el-table-column label="价格" align="center" width="100">
+              <el-table-column label="价格" align="center" width="100" v-if="columns[4].visible" >
                 <template slot-scope="scope">
                   <span v-if="scope.row.optionPrice" style="color: #67C23A;">￥{{ scope.row.optionPrice }}</span>
                   <span v-else style="color: #909399;">-</span>
                 </template>
               </el-table-column>
-              <el-table-column label="操作" align="center" width="120">
+              <el-table-column label="操作" align="center" width="120" fixed="right" >
                 <template slot-scope="scope">
                   <el-button
                     size="mini"
@@ -118,7 +121,7 @@
 
       <!-- 已配置的销售策略列表 -->
       <el-tab-pane label="已配置策略" name="configured">
-        <el-form :model="queryParams" ref="queryForm" size="small" :inline="true">
+        <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" >
           <el-form-item label="选项族代码" prop="optionFamilyCode">
             <el-input
               v-model="queryParams.optionFamilyCode"
@@ -141,35 +144,40 @@
           </el-form-item>
         </el-form>
 
-        <el-table v-loading="loadingConfigured" :data="optionPolicyList" size="small" border style="width: 100%">
-          <el-table-column label="选项值代码" prop="optionCode" width="160" show-overflow-tooltip/>
-          <el-table-column label="选项族代码" prop="optionFamilyCode" width="160" show-overflow-tooltip/>
-          <el-table-column label="营销标题" prop="marketingTitle" width="150" show-overflow-tooltip/>
-          <el-table-column label="销售状态" align="center" width="120">
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns2" @queryTable="handleQuery" />
+    </el-row>
+
+    <el-table v-loading="loadingConfigured" :data="optionPolicyList" style="width: 100%">
+          <el-table-column label="选项值代码" prop="optionCode" width="160" show-overflow-tooltip v-if="columns2[0].visible" />
+          <el-table-column label="选项族代码" prop="optionFamilyCode" width="160" show-overflow-tooltip v-if="columns2[1].visible" />
+          <el-table-column label="营销标题" prop="marketingTitle" width="150" show-overflow-tooltip v-if="columns2[2].visible" />
+          <el-table-column label="销售状态" align="center" width="120" v-if="columns2[3].visible" >
             <template slot-scope="scope">
               <el-tag v-if="scope.row.saleStatus === 'active'" type="success" size="mini">上架</el-tag>
               <el-tag v-else-if="scope.row.saleStatus === 'off_shelf'" type="info" size="mini">下架</el-tag>
               <el-tag v-else type="warning" size="mini">即将上市</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="选项值价格" align="center" width="120">
+          <el-table-column label="选项值价格" align="center" width="120" v-if="columns2[4].visible" >
             <template slot-scope="scope">
               <span style="color: #67C23A;">￥{{ scope.row.optionPrice || 0 }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="可售区域" prop="availableRegions" show-overflow-tooltip/>
-          <el-table-column label="销售渠道" prop="channels" show-overflow-tooltip/>
-          <el-table-column label="生效时间" width="160">
+          <el-table-column label="可售区域" prop="availableRegions" show-overflow-tooltip v-if="columns2[5].visible" />
+          <el-table-column label="销售渠道" prop="channels" show-overflow-tooltip align="center" v-if="columns2[6].visible" />
+          <el-table-column label="生效时间" width="160" align="center" v-if="columns2[7].visible" >
             <template slot-scope="scope">
               <span>{{ scope.row.effectiveFrom }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="失效时间" width="160">
+          <el-table-column label="失效时间" width="160" align="center" v-if="columns2[8].visible" >
             <template slot-scope="scope">
               <span>{{ scope.row.effectiveTo }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width">
+          <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width" fixed="right" >
             <template slot-scope="scope">
               <el-button
                 size="mini"
@@ -224,11 +232,34 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { getAvailableOptionPolicies, getOptionPolicy, getOptionPolicyDetail, deleteOptionPolicy } from '@/api/otd/salespolicy'
 import { getVariantPolicy } from '@/api/otd/salespolicy'
 import { getOptionFamilyPolicyList, deleteOptionFamilyPolicy } from '@/api/otd/optionFamilyPolicy'
 import OptionPolicyForm from './OptionPolicyForm.vue'
 import OptionFamilyMarketingForm from './OptionFamilyMarketingForm.vue'
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "选项值代码" },
+  { key: 1, label: "选项值名称" },
+  { key: 2, label: "营销标题" },
+  { key: 3, label: "策略状态" },
+  { key: 4, label: "价格" }
+];
+
+// 列显隐定义（columns2，与表格列顺序一致）
+const COLUMN_DEFS_2 = [
+  { key: 0, label: "选项值代码" },
+  { key: 1, label: "选项族代码" },
+  { key: 2, label: "营销标题" },
+  { key: 3, label: "销售状态" },
+  { key: 4, label: "选项值价格" },
+  { key: 5, label: "可售区域" },
+  { key: 6, label: "销售渠道" },
+  { key: 7, label: "生效时间" },
+  { key: 8, label: "失效时间" }
+];
 
 export default {
   name: 'OptionPolicyList',
@@ -244,6 +275,12 @@ export default {
   },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns2: loadListColumns("OptionPolicyList#columns2", COLUMN_DEFS_2),
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("OptionPolicyList", COLUMN_DEFS),
+      // 显示搜索条件
+      showSearch: true,
       activeView: 'available',
       loadingAvailable: false,
       loadingConfigured: false,

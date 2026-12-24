@@ -1,6 +1,6 @@
 <template>
   <div class="app-container article-page">
-    <el-form :inline="true" size="mini" class="filter-bar">
+    <el-form :inline="true" size="mini" class="filter-bar" v-show="showSearch" >
       <el-form-item label="来源">
         <el-select
           v-model="query.sourceType"
@@ -30,37 +30,39 @@
       </el-form-item>
       <el-form-item>
         <el-button type="primary" size="mini" icon="el-icon-search" @click="handleSearch">搜索</el-button>
-        <el-button
+        <el-button type="primary" size="mini" icon="el-icon-plus" plain
           v-hasPermi="['mkt:cms:explore:add']"
-          type="success"
-          size="mini"
-          icon="el-icon-plus"
           @click="handleAdd"
         >新增文章</el-button>
       </el-form-item>
     </el-form>
 
-    <el-table v-loading="loading" :data="list" size="mini" border>
-      <el-table-column label="封面" width="100">
+    
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns" @queryTable="getList" />
+    </el-row>
+
+    <el-table v-loading="loading" :data="list">
+      <el-table-column label="封面" width="100" v-if="columns[0].visible" align="center" >
         <template slot-scope="scope">
           <img v-if="scope.row.cover" :src="scope.row.cover.url" class="thumb" alt="cover">
         </template>
       </el-table-column>
-      <el-table-column prop="title" label="标题" min-width="180" show-overflow-tooltip />
-      <el-table-column label="来源" width="130">
+      <el-table-column prop="title" label="标题" min-width="180" show-overflow-tooltip v-if="columns[1].visible" />
+      <el-table-column label="来源" width="130" v-if="columns[2].visible" align="center" >
         <template slot-scope="scope">{{ sourceTypeLabel(scope.row.sourceType) }}</template>
       </el-table-column>
-      <el-table-column prop="summary" label="摘要" min-width="160" show-overflow-tooltip />
-      <el-table-column prop="revisionNo" label="修订号" width="80" />
-      <el-table-column label="修订状态" width="100">
+      <el-table-column prop="summary" label="摘要" min-width="160" show-overflow-tooltip v-if="columns[3].visible" />
+      <el-table-column prop="revisionNo" label="修订号" width="80" v-if="columns[4].visible" align="center" />
+      <el-table-column label="修订状态" width="100" v-if="columns[5].visible" align="center" >
         <template slot-scope="scope">{{ revisionStatusLabel(scope.row.revisionStatus) }}</template>
       </el-table-column>
-      <el-table-column label="发布状态" width="110">
+      <el-table-column label="发布状态" width="110" v-if="columns[6].visible" align="center" >
         <template slot-scope="scope">
           <el-tag :type="publishStateTag(scope.row)" size="mini">{{ publishStateLabel(scope.row) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="300" fixed="right">
+      <el-table-column label="操作" width="300" fixed="right" align="center" >
         <template slot-scope="scope">
           <el-button
             v-hasPermi="['mkt:cms:explore:edit']"
@@ -117,7 +119,7 @@
       :page-size="query.pageSize"
       :total="total"
       :page-sizes="[10, 20, 50]"
-      layout="total, sizes, prev, pager, next"
+      layout="total, sizes, prev, pager, next, jumper"
       @current-change="handlePageChange"
       @size-change="handleSizeChange"
     />
@@ -189,20 +191,20 @@
         show-icon
         title="文章已被页面或卡片引用，不能删除；清理引用后需重新发布页面才生效。"
       />
-      <el-table v-loading="referenceLoading" :data="referenceRows" size="mini" border class="reference-table">
-        <el-table-column label="来源类型" width="120">
+      <el-table v-loading="referenceLoading" :data="referenceRows" class="reference-table">
+        <el-table-column label="来源类型" width="120" align="center" >
           <template slot-scope="scope">{{ referenceSourceTypeLabel(scope.row.sourceType) }}</template>
         </el-table-column>
         <el-table-column label="页面（频道 · 版本）" min-width="180">
           <template slot-scope="scope">{{ referencePageLocation(scope.row) }}</template>
         </el-table-column>
-        <el-table-column label="组件 / 排序" min-width="150">
+        <el-table-column label="组件 / 排序" min-width="150" align="center" >
           <template slot-scope="scope">{{ referenceComponentText(scope.row) }}</template>
         </el-table-column>
         <el-table-column label="卡片 / 修订" min-width="170">
           <template slot-scope="scope">{{ referenceCardText(scope.row) }}</template>
         </el-table-column>
-        <el-table-column label="跳转目标" width="110">
+        <el-table-column label="跳转目标" width="110" align="center" >
           <template slot-scope="scope">{{ referenceTargetText(scope.row) }}</template>
         </el-table-column>
       </el-table>
@@ -215,6 +217,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import ImageListField from '../explore/components/ImageListField'
 import { getExploreMetadata } from '@/api/cms/explore'
 import {
@@ -241,11 +244,26 @@ import {
   referenceTargetText
 } from '@/utils/cms/articleReference'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "封面" },
+  { key: 1, label: "标题" },
+  { key: 2, label: "来源" },
+  { key: 3, label: "摘要" },
+  { key: 4, label: "修订号" },
+  { key: 5, label: "修订状态" },
+  { key: 6, label: "发布状态" }
+];
+
 export default {
   name: 'CmsArticle',
   components: { ImageListField },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("CmsArticle", COLUMN_DEFS),
+      // 显示搜索条件
+      showSearch: true,
       loading: false,
       saving: false,
       list: [],

@@ -6,11 +6,8 @@
     <!-- 操作栏 -->
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5" v-if="!isBaseline">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['ota:fota:activity:edit']"
         >新增升级对象
@@ -56,7 +53,7 @@
         >组策略维护
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <!-- 升级对象表格 -->
@@ -65,15 +62,13 @@
       v-loading="loading"
       :data="list"
       @selection-change="handleSelectionChange"
-      border
-      size="small"
       row-key="id"
     >
       <el-table-column type="selection" width="55" align="center"/>
       <el-table-column label="序号" type="index" width="60" align="center"/>
-      <el-table-column label="车辆节点/ECU" prop="vehicleNodeCode" width="200" align="center"/>
-      <el-table-column label="软件零件号" prop="partCode" width="130" align="center"/>
-      <el-table-column label="目标软件版本" prop="softwareBuildVersionId" min-width="180">
+      <el-table-column label="车辆节点/ECU" prop="vehicleNodeCode" width="200" align="center" v-if="columns[0].visible" />
+      <el-table-column label="软件零件号" prop="partCode" width="130" align="center" v-if="columns[1].visible" />
+      <el-table-column label="目标软件版本" prop="softwareBuildVersionId" min-width="180" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <el-select
             v-model="scope.row.softwareBuildVersionId"
@@ -94,7 +89,7 @@
           </el-select>
         </template>
       </el-table-column>
-      <el-table-column label="强制升级" prop="forceUpgrade" width="80" align="center">
+      <el-table-column label="强制升级" prop="forceUpgrade" width="80" align="center" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <el-switch
             v-model="scope.row.forceUpgrade"
@@ -157,12 +152,11 @@
         v-loading="loadingSoftwareBuildVersion"
         :data="softwareBuildVersionList"
         @selection-change="handleSelectionChangeSoftwareBuildVersion"
-        size="small"
       >
         <el-table-column type="selection" width="55" align="center"/>
-        <el-table-column label="设备" prop="deviceCode" width="80"/>
+        <el-table-column label="设备" prop="deviceCode" width="80" align="center" />
         <el-table-column label="软件零件号" prop="softwarePn" min-width="120"/>
-        <el-table-column label="软件内部版本" prop="softwareBuildVer" width="110"/>
+        <el-table-column label="软件内部版本" prop="softwareBuildVer" width="110" align="center" />
         <el-table-column label="软件来源" prop="softwareSource" width="80" align="center">
           <template slot-scope="scope">
             <span>{{ scope.row.softwareSource === 1 ? 'BOM' : 'OTA' }}</span>
@@ -259,6 +253,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   getActivity,
   listUpgradeTarget,
@@ -275,10 +270,20 @@ import {listSoftwareBuildVersion} from "@/api/iov/ota/softwarebuildversion";
 import {listAllVehicleNode} from "@/api/mdm/vehicleNode";
 import Sortable from 'sortablejs';
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "车辆节点/ECU" },
+  { key: 1, label: "软件零件号" },
+  { key: 2, label: "目标软件版本" },
+  { key: 3, label: "强制升级" }
+];
+
 export default {
   name: "ActivityUpgradeTarget",
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("ActivityUpgradeTarget", COLUMN_DEFS),
       loading: true,
       loadingSoftwareBuildVersion: true,
       list: [],

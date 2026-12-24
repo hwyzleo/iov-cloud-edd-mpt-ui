@@ -66,11 +66,8 @@
     <!-- 操作按钮区域 -->
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['vmd:partInfo:add']"
         >新增
@@ -111,21 +108,21 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <!-- 数据表格 -->
     <el-table v-loading="loading" :data="partInfoList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" />
-      <el-table-column label="总成零件编码" prop="partCode" width="130" fixed="left" />
-      <el-table-column label="零件名称" prop="partName" min-width="250" fixed="left" />
-      <el-table-column label="序列号" prop="sn" min-width="180" fixed="left" />
-      <el-table-column label="供应商编码" prop="supplierCode" width="120" />
-      <el-table-column label="批次号" prop="batchNum" width="130" />
-      <el-table-column label="硬件零件号" prop="hardwarePn" width="130" />
-      <el-table-column label="硬件版本" prop="hardwareVer" width="80" align="center" />
-      <el-table-column label="软件版本" prop="softwareVer" width="80" align="center" />
-      <el-table-column label="零件状态" prop="instanceState" width="80" align="center">
+      <el-table-column label="总成零件编码" prop="partCode" width="130" fixed="left" v-if="columns[0].visible" />
+      <el-table-column label="零件名称" prop="partName" min-width="250" fixed="left" v-if="columns[1].visible" />
+      <el-table-column label="序列号" prop="sn" min-width="180" fixed="left" v-if="columns[2].visible" />
+      <el-table-column label="供应商编码" prop="supplierCode" width="120" v-if="columns[3].visible" align="center" />
+      <el-table-column label="批次号" prop="batchNum" width="130" v-if="columns[4].visible" />
+      <el-table-column label="硬件零件号" prop="hardwarePn" width="130" v-if="columns[5].visible" />
+      <el-table-column label="硬件版本" prop="hardwareVer" width="80" align="center" v-if="columns[6].visible" />
+      <el-table-column label="软件版本" prop="softwareVer" width="80" align="center" v-if="columns[7].visible" />
+      <el-table-column label="零件状态" prop="instanceState" width="80" align="center" v-if="columns[8].visible" >
         <template slot-scope="scope">
           <span v-if="scope.row.instanceState === 0">在库</span>
           <span v-if="scope.row.instanceState === 1">在用</span>
@@ -134,13 +131,13 @@
         </template>
       </el-table-column>
       <!-- CR-072：设备类别为只读快照，节点已知但历史未补齐时为空（展示为未补齐，非 OTHER） -->
-      <el-table-column label="设备类别" prop="deviceCategory" width="100" align="center">
+      <el-table-column label="设备类别" prop="deviceCategory" width="100" align="center" v-if="columns[9].visible" >
         <template slot-scope="scope">
           <span v-if="scope.row.deviceCategory">{{ scope.row.deviceCategory }}</span>
           <el-tag v-else type="info" size="mini">未补齐</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" prop="createTime" width="140" align="center">
+      <el-table-column label="创建时间" prop="createTime" width="140" align="center" v-if="columns[10].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d} {h}:{i}') }}</span>
         </template>
@@ -274,12 +271,30 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { listPartInfo, getPartInfo, addPartInfo, updatePartInfo, delPartInfo } from "@/api/vmd/partInfo";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "总成零件编码" },
+  { key: 1, label: "零件名称" },
+  { key: 2, label: "序列号" },
+  { key: 3, label: "供应商编码" },
+  { key: 4, label: "批次号" },
+  { key: 5, label: "硬件零件号" },
+  { key: 6, label: "硬件版本" },
+  { key: 7, label: "软件版本" },
+  { key: 8, label: "零件状态" },
+  { key: 9, label: "设备类别" },
+  { key: 10, label: "创建时间" }
+];
 
 export default {
   name: "PartInfo",
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("PartInfo", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

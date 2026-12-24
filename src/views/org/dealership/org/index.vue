@@ -23,11 +23,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['org:dealership:org:add']"
         >新增</el-button>
@@ -41,7 +38,7 @@
           @click="toggleExpandAll"
         >展开/折叠</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table
@@ -52,9 +49,9 @@
       :default-expand-all="isExpandAll"
       :tree-props="{children: 'children', hasChildren: 'hasChildren'}"
     >
-      <el-table-column prop="name" label="组织名称" width="260"></el-table-column>
-      <el-table-column prop="sort" label="排序" width="200"></el-table-column>
-      <el-table-column label="状态" align="center" width="100">
+      <el-table-column prop="name" label="组织名称" width="260" v-if="columns[0].visible" ></el-table-column>
+      <el-table-column prop="sort" label="排序" width="200" v-if="columns[1].visible" align="center" ></el-table-column>
+      <el-table-column label="状态" align="center" width="100" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <el-switch
             v-model="scope.row.enable"
@@ -63,12 +60,12 @@
           ></el-switch>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="200">
+      <el-table-column label="创建时间" align="center" prop="createTime" width="200" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -149,6 +146,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listOrg,
   getOrg,
@@ -160,12 +158,22 @@ import {
 import Treeselect from "@riophae/vue-treeselect";
 import "@riophae/vue-treeselect/dist/vue-treeselect.css";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "组织名称" },
+  { key: 1, label: "排序" },
+  { key: 2, label: "状态" },
+  { key: 3, label: "创建时间" }
+];
+
 export default {
   name: "Org",
   dicts: ['iov_org_type'],
   components: { Treeselect },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("Org", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 显示搜索条件

@@ -47,7 +47,7 @@
       <el-col :span="1.5">
         <span class="snapshot-hint">连接状态按最近上报新鲜度估算，非实时 MQTT 会话</span>
       </el-col>
-      <right-toolbar :show-search.sync="showSearch" @queryTable="getSnapshot" />
+      <right-toolbar :show-search.sync="showSearch" @queryTable="getSnapshot" :columns="columns" />
     </el-row>
 
     <el-alert
@@ -103,8 +103,8 @@
         <div slot="header" class="group-header">
           <span>{{ group.label }}</span>
         </div>
-        <el-table :data="group.fields" border size="small">
-          <el-table-column label="字段" min-width="140">
+        <el-table :data="group.fields">
+          <el-table-column label="字段" min-width="140" v-if="columns[0].visible" >
             <template slot-scope="scope">
               <span>{{ fieldLabel(scope.row.fieldCode) }}</span>
               <el-tooltip :content="scope.row.fieldCode" placement="top">
@@ -112,17 +112,17 @@
               </el-tooltip>
             </template>
           </el-table-column>
-          <el-table-column label="值" min-width="140">
+          <el-table-column label="值" min-width="140" v-if="columns[1].visible" >
             <template slot-scope="scope">
               <span>{{ formatFieldValue(scope.row) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="质量" width="100" align="center">
+          <el-table-column label="质量" width="100" align="center" v-if="columns[2].visible" >
             <template slot-scope="scope">
               <el-tag :type="qualityType(scope.row.quality)" size="mini">{{ qualityText(scope.row.quality) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="来源" width="110" align="center">
+          <el-table-column label="来源" width="110" align="center" v-if="columns[3].visible" >
             <template slot-scope="scope">
               <el-tag v-if="scope.row.source" :type="sourceType(scope.row.source)" size="mini">
                 {{ sourceText(scope.row.source) }}
@@ -130,22 +130,22 @@
               <span v-else>--</span>
             </template>
           </el-table-column>
-          <el-table-column label="采集时间" width="160" align="center">
+          <el-table-column label="采集时间" width="160" align="center" v-if="columns[4].visible" >
             <template slot-scope="scope">
               <span>{{ formatVehicleStateWallClock(scope.row.collectedAt) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="接收时间" width="160" align="center">
+          <el-table-column label="接收时间" width="160" align="center" v-if="columns[5].visible" >
             <template slot-scope="scope">
               <span>{{ formatVehicleStateWallClock(scope.row.receivedAt) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="过期时间" width="160" align="center">
+          <el-table-column label="过期时间" width="160" align="center" v-if="columns[6].visible" >
             <template slot-scope="scope">
               <span>{{ formatVehicleStateWallClock(scope.row.expiresAt) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="原因码" min-width="140">
+          <el-table-column label="原因码" min-width="140" v-if="columns[7].visible" >
             <template slot-scope="scope">
               <span>{{ scope.row.reasonCode ? reasonText(scope.row.reasonCode) : '--' }}</span>
             </template>
@@ -173,7 +173,7 @@
           show-icon
           style="margin-bottom: 12px"
         />
-        <el-table :data="overrideRows" border size="small">
+        <el-table :data="overrideRows">
           <el-table-column label="字段" min-width="180">
             <template slot-scope="scope">
               <el-select
@@ -234,7 +234,7 @@
               <span v-else>--</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="80" align="center">
+          <el-table-column label="操作" width="80" align="center" fixed="right" >
             <template slot-scope="scope">
               <el-button type="text" size="small" @click="removeRow(scope.$index)">删除</el-button>
             </template>
@@ -254,6 +254,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   getVehicleStateSnapshot,
   patchVehicleStateTestOverrides,
@@ -282,10 +283,24 @@ import {
   emptyOverrideRow
 } from './vehicleStateDisplay'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "字段" },
+  { key: 1, label: "值" },
+  { key: 2, label: "质量" },
+  { key: 3, label: "来源" },
+  { key: 4, label: "采集时间" },
+  { key: 5, label: "接收时间" },
+  { key: 6, label: "过期时间" },
+  { key: 7, label: "原因码" }
+];
+
 export default {
   name: 'TspVehicleStateSnapshot',
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("TspVehicleStateSnapshot", COLUMN_DEFS),
       showSearch: true,
       loading: false,
       queryParams: {

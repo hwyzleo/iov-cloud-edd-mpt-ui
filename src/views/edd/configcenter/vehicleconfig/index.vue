@@ -39,24 +39,24 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="list" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="车架号" prop="vin"/>
-      <el-table-column label="配置版本" prop="version"/>
-      <el-table-column label="配置状态" prop="state" width="120" align="center">
+      <el-table-column label="车架号" prop="vin" v-if="columns[0].visible" />
+      <el-table-column label="配置版本" prop="version" v-if="columns[1].visible" />
+      <el-table-column label="配置状态" prop="state" width="120" align="center" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <span v-if="scope.row.state==='ACTIVE'">有效</span>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="140">
+      <el-table-column label="创建时间" align="center" prop="createTime" width="140" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d} {h}:{i}') }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="220" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="220" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -112,13 +112,24 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {getVehicleConfig, listVehicleConfig} from "@/api/edd/configcenter/vehicleconfig";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "车架号" },
+  { key: 1, label: "配置版本" },
+  { key: 2, label: "配置状态" },
+  { key: 3, label: "创建时间" }
+];
 
 export default {
   name: "VehicleConfig",
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("VehicleConfig", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

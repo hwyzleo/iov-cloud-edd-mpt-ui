@@ -77,23 +77,23 @@
     </el-form>
 
     <el-row :gutter="10" class="mb8">
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="outboundOrderList">
-      <el-table-column label="出库单号" prop="orderNum" width="220" show-overflow-tooltip/>
-      <el-table-column label="来源系统" prop="sourceSystem" width="140" show-overflow-tooltip/>
-      <el-table-column label="来源单号" prop="sourceOrderNum" width="200" show-overflow-tooltip/>
-      <el-table-column label="仓库代码" prop="warehouseCode" width="140" show-overflow-tooltip/>
-      <el-table-column label="状态" align="center" width="120">
+      <el-table-column label="出库单号" prop="orderNum" width="220" show-overflow-tooltip v-if="columns[0].visible" />
+      <el-table-column label="来源系统" prop="sourceSystem" width="140" show-overflow-tooltip v-if="columns[1].visible" align="center" />
+      <el-table-column label="来源单号" prop="sourceOrderNum" width="200" show-overflow-tooltip v-if="columns[2].visible" align="center" />
+      <el-table-column label="仓库代码" prop="warehouseCode" width="140" show-overflow-tooltip v-if="columns[3].visible" />
+      <el-table-column label="状态" align="center" width="120" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <el-tooltip :content="scope.row.state || '-'" placement="top">
             <span>{{ outboundOrderStateLabel(scope.row.state) }}</span>
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column label="聚合版本" align="center" prop="aggregateVersion" width="100"/>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="160">
+      <el-table-column label="聚合版本" align="center" prop="aggregateVersion" width="100" v-if="columns[5].visible" />
+      <el-table-column label="创建时间" align="center" prop="createTime" width="160" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
@@ -137,11 +137,11 @@
         <el-descriptions-item label="创建时间">{{ parseTime(order.createTime) || '-' }}</el-descriptions-item>
       </el-descriptions>
 
-      <el-table v-loading="detailLoading" :data="detailList" size="small" style="margin-top: 16px">
+      <el-table v-loading="detailLoading" :data="detailList" style="margin-top: 16px">
         <el-table-column label="车架号" prop="vin" min-width="180" show-overflow-tooltip/>
         <el-table-column label="生产配置代码" prop="buildConfigCode" min-width="170" show-overflow-tooltip/>
-        <el-table-column label="储区代码" prop="storageAreaCode" width="100"/>
-        <el-table-column label="储位代码" prop="storageLocationCode" width="110"/>
+        <el-table-column label="储区代码" prop="storageAreaCode" width="100" align="center" />
+        <el-table-column label="储位代码" prop="storageLocationCode" width="110" align="center" />
         <el-table-column label="明细状态" align="center" width="100">
           <template slot-scope="scope">
             <el-tooltip :content="scope.row.state || '-'" placement="top">
@@ -235,6 +235,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listOutboundOrder,
   getOutboundOrder,
@@ -250,11 +251,24 @@ import {
   outboundDetailStateLabel
 } from "@/views/completevehicle/warehouse/wmsLabels";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "出库单号" },
+  { key: 1, label: "来源系统" },
+  { key: 2, label: "来源单号" },
+  { key: 3, label: "仓库代码" },
+  { key: 4, label: "状态" },
+  { key: 5, label: "聚合版本" },
+  { key: 6, label: "创建时间" }
+];
+
 export default {
   name: "OutboundOrder",
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("OutboundOrder", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 显示搜索条件

@@ -69,29 +69,29 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="inventoryList">
-      <el-table-column label="车架号" prop="vin" width="180"/>
-      <el-table-column label="生产配置代码" prop="buildConfigCode" min-width="180" show-overflow-tooltip/>
-      <el-table-column label="仓库名称" prop="warehouseName" min-width="160" show-overflow-tooltip/>
-      <el-table-column label="储区代码" prop="storageAreaCode" width="110"/>
-      <el-table-column label="储位代码" prop="storageLocationCode" width="120"/>
-      <el-table-column label="储存状态" align="center" width="110">
+      <el-table-column label="车架号" prop="vin" width="180" v-if="columns[0].visible" />
+      <el-table-column label="生产配置代码" prop="buildConfigCode" min-width="180" show-overflow-tooltip v-if="columns[1].visible" />
+      <el-table-column label="仓库名称" prop="warehouseName" min-width="160" show-overflow-tooltip v-if="columns[2].visible" />
+      <el-table-column label="储区代码" prop="storageAreaCode" width="110" v-if="columns[3].visible" align="center" />
+      <el-table-column label="储位代码" prop="storageLocationCode" width="120" v-if="columns[4].visible" align="center" />
+      <el-table-column label="储存状态" align="center" width="110" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <el-tooltip :content="scope.row.stateName || String(scope.row.state)" placement="top">
             <span>{{ inventoryStateLabel(scope.row.state, scope.row.stateName) }}</span>
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column label="预留出库单号" prop="reservedOrderNum" min-width="200" show-overflow-tooltip/>
-      <el-table-column label="入库时间" align="center" prop="inboundTime" width="160">
+      <el-table-column label="预留出库单号" prop="reservedOrderNum" min-width="200" show-overflow-tooltip v-if="columns[6].visible" />
+      <el-table-column label="入库时间" align="center" prop="inboundTime" width="160" v-if="columns[7].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.inboundTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="出库时间" align="center" prop="outboundTime" width="160">
+      <el-table-column label="出库时间" align="center" prop="outboundTime" width="160" v-if="columns[8].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.outboundTime) }}</span>
         </template>
@@ -244,6 +244,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listInventory,
   getInventory
@@ -259,11 +260,26 @@ import {
   inventoryStateLabel
 } from "@/views/completevehicle/warehouse/wmsLabels";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "车架号" },
+  { key: 1, label: "生产配置代码" },
+  { key: 2, label: "仓库名称" },
+  { key: 3, label: "储区代码" },
+  { key: 4, label: "储位代码" },
+  { key: 5, label: "储存状态" },
+  { key: 6, label: "预留出库单号" },
+  { key: 7, label: "入库时间" },
+  { key: 8, label: "出库时间" }
+];
+
 export default {
   name: "PdcInventory",
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("PdcInventory", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 显示搜索条件

@@ -98,31 +98,31 @@
           @click="handleClose"
         >{{ $t('ui.close') }}</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="jobLogList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" />
-      <el-table-column :label="$t('ui.log_id')" width="80" align="center" prop="jobLogId" />
-      <el-table-column :label="$t('ui.job_name')" align="center" prop="jobName" :show-overflow-tooltip="true" />
-      <el-table-column :label="$t('ui.job_group')" align="center" prop="jobGroup" :show-overflow-tooltip="true">
+      <el-table-column :label="$t('ui.log_id')" width="80" align="center" prop="jobLogId" v-if="columns[0].visible" />
+      <el-table-column :label="$t('ui.job_name')" align="center" prop="jobName" :show-overflow-tooltip="true" v-if="columns[1].visible" />
+      <el-table-column :label="$t('ui.job_group')" align="center" prop="jobGroup" :show-overflow-tooltip="true" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <dict-tag :options="dict.type.sys_job_group" :value="scope.row.jobGroup"/>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.invoke_target')" align="center" prop="invokeTarget" :show-overflow-tooltip="true" />
-      <el-table-column label="日志信息" align="center" prop="jobMessage" :show-overflow-tooltip="true" />
-      <el-table-column :label="$t('ui.execution_status')" align="center" prop="status">
+      <el-table-column :label="$t('ui.invoke_target')" align="center" prop="invokeTarget" :show-overflow-tooltip="true" v-if="columns[3].visible" />
+      <el-table-column label="日志信息" align="center" prop="jobMessage" :show-overflow-tooltip="true" v-if="columns[4].visible" />
+      <el-table-column :label="$t('ui.execution_status')" align="center" prop="status" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <dict-tag :options="dict.type.sys_common_status" :value="scope.row.status"/>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.execution_time')" align="center" prop="createTime" width="180">
+      <el-table-column :label="$t('ui.execution_time')" align="center" prop="createTime" width="180" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width">
+      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -180,14 +180,28 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { getJob} from "@/api/monitor/job";
 import { listJobLog, delJobLog, cleanJobLog } from "@/api/monitor/jobLog";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "日志编号" },
+  { key: 1, label: "任务名称" },
+  { key: 2, label: "任务组名" },
+  { key: 3, label: "调用目标字符串" },
+  { key: 4, label: "日志信息" },
+  { key: 5, label: "状态" },
+  { key: 6, label: "创建时间" }
+];
 
 export default {
   name: "JobLog",
   dicts: ['sys_common_status', 'sys_job_group'],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("JobLog", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

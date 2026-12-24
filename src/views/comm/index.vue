@@ -3,7 +3,7 @@
     <el-tabs v-model="activeTab" @tab-click="handleTabClick">
       <!-- ================= 帖子审核 ================= -->
       <el-tab-pane label="帖子审核" name="postReview">
-        <el-form :inline="true" size="small">
+        <el-form :inline="true" size="small" v-show="showSearch" >
           <el-form-item label="状态">
             <el-select v-model="postQuery.status" clearable placeholder="全部" style="width: 140px" @change="handlePostSearch">
               <el-option label="待审核" value="PENDING_REVIEW" />
@@ -28,19 +28,24 @@
             <el-tag type="info">先审后发：通过后进入信息流；拒绝必须填写原因并通知作者</el-tag>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading" :data="posts" border size="small" @selection-change="handlePostSelection">
-          <el-table-column type="selection" width="46" />
-          <el-table-column prop="postId" label="帖子标识" width="120" show-overflow-tooltip />
-          <el-table-column label="作者" width="120" show-overflow-tooltip>
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns" @queryTable="loadPosts" />
+    </el-row>
+
+    <el-table v-loading="loading" :data="posts" @selection-change="handlePostSelection">
+          <el-table-column type="selection" width="46" align="center" />
+          <el-table-column prop="postId" label="帖子标识" width="120" show-overflow-tooltip v-if="columns[0].visible" align="center" />
+          <el-table-column label="作者" width="120" show-overflow-tooltip v-if="columns[1].visible" align="center" >
             <template slot-scope="scope">{{ scope.row.authorName || scope.row.userId || '-' }}</template>
           </el-table-column>
-          <el-table-column label="正文" min-width="260">
+          <el-table-column label="正文" min-width="260" v-if="columns[2].visible" >
             <template slot-scope="scope">
               <span class="content-cell">{{ scope.row.content || '（仅图片/转发）' }}</span>
               <el-tag v-if="scope.row.sensitiveHit" type="warning" size="mini" class="gap-left">命中敏感词</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="地点" width="130">
+          <el-table-column label="地点" width="130" v-if="columns[3].visible" >
             <template slot-scope="scope">
               <el-tooltip v-if="!isPostLocationEmpty(scope.row.location)" :content="postLocationDetailText(scope.row.location)" placement="top">
                 <span>{{ postLocationLabel(scope.row.location) }}</span>
@@ -48,18 +53,18 @@
               <span v-else>-</span>
             </template>
           </el-table-column>
-          <el-table-column label="图片" width="80" align="center">
+          <el-table-column label="图片" width="80" align="center" v-if="columns[4].visible" >
             <template slot-scope="scope">{{ (scope.row.images || []).length }}</template>
           </el-table-column>
-          <el-table-column label="状态" width="110" align="center">
+          <el-table-column label="状态" width="110" align="center" v-if="columns[5].visible" >
             <template slot-scope="scope">
               <el-tag :type="postStatusTag(scope.row.status)" size="mini">{{ postStatusLabel(scope.row.status) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="创建时间" width="170">
+          <el-table-column label="创建时间" width="170" v-if="columns[6].visible" align="center" >
             <template slot-scope="scope">{{ formatTime(scope.row.createdAt) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="220" fixed="right">
+          <el-table-column label="操作" width="220" fixed="right" align="center" >
             <template slot-scope="scope">
               <el-button type="text" size="mini" @click="openPostDetail(scope.row.postId)">详情</el-button>
               <el-button v-if="scope.row.status === 'PENDING_REVIEW'" v-hasPermi="['mkt:comm:review']" type="text" size="mini" @click="openReview('single', scope.row, true)">通过</el-button>
@@ -69,7 +74,7 @@
             </template>
           </el-table-column>
         </el-table>
-        <el-pagination class="pager" background layout="total, sizes, prev, pager, next" :total="postTotal" :page-size="postQuery.size" :current-page="postQuery.page + 1" :page-sizes="[10, 20, 50]" @current-change="handlePostPage" @size-change="handlePostSize" />
+        <el-pagination class="pager" background layout="total, sizes, prev, pager, next, jumper" :total="postTotal" :page-size="postQuery.size" :current-page="postQuery.page + 1" :page-sizes="[10, 20, 50]" @current-change="handlePostPage" @size-change="handlePostSize" />
       </el-tab-pane>
 
       <!-- ================= 评论审核 ================= -->
@@ -104,38 +109,43 @@
             <el-tag type="info">帖子评论后审（命中转人工才待审）；活动评论先审后发，不支持批量时请逐条处理</el-tag>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading" :data="comments" border size="small" @selection-change="handleCommentSelection">
-          <el-table-column type="selection" width="46" />
-          <el-table-column prop="commentId" label="评论标识" width="180" show-overflow-tooltip />
-          <el-table-column label="来源" width="90">
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns2" @queryTable="handleCommentSearch" />
+    </el-row>
+
+    <el-table v-loading="loading" :data="comments" @selection-change="handleCommentSelection">
+          <el-table-column type="selection" width="46" align="center" />
+          <el-table-column prop="commentId" label="评论标识" width="180" show-overflow-tooltip v-if="columns2[0].visible" />
+          <el-table-column label="来源" width="90" align="center" v-if="columns2[1].visible" >
             <template slot-scope="scope">
               <el-tag :type="scope.row.bizType === 'ACTIVITY' ? 'warning' : 'info'" size="mini">{{ commentSourceLabel(scope.row.bizType) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="所属对象" width="210" show-overflow-tooltip>
+          <el-table-column label="所属对象" width="210" show-overflow-tooltip v-if="columns2[2].visible" >
             <template slot-scope="scope">
               <span class="link-text" title="点击查看所属对象内容" @click="openCommentTarget(scope.row)">{{ commentTargetText(scope.row) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="评论人" width="190" show-overflow-tooltip>
+          <el-table-column label="评论人" width="190" show-overflow-tooltip v-if="columns2[3].visible" >
             <template slot-scope="scope">
               <span v-if="scope.row.userId" class="link-text" title="点击查看评论人账号信息" @click="openUserProfile(scope.row.userId)">{{ commentAuthorText(scope.row) }}</span>
               <span v-else>-</span>
             </template>
           </el-table-column>
-          <el-table-column prop="content" label="内容" min-width="240" show-overflow-tooltip />
-          <el-table-column label="楼中楼" width="110">
+          <el-table-column prop="content" label="内容" min-width="240" show-overflow-tooltip v-if="columns2[4].visible" />
+          <el-table-column label="楼中楼" width="110" align="center" v-if="columns2[5].visible" >
             <template slot-scope="scope">{{ scope.row.rootId === '0' ? '一级' : '回复' }}</template>
           </el-table-column>
-          <el-table-column label="状态" width="100">
+          <el-table-column label="状态" width="100" align="center" v-if="columns2[6].visible" >
             <template slot-scope="scope">
               <el-tag :type="commentStatusTag(scope.row.status)" size="mini">{{ commentStatusLabel(scope.row.status) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="创建时间" width="170">
+          <el-table-column label="创建时间" width="170" align="center" v-if="columns2[7].visible" >
             <template slot-scope="scope">{{ formatTime(scope.row.createdAt) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="230" fixed="right">
+          <el-table-column label="操作" width="230" fixed="right" align="center" >
             <template slot-scope="scope">
               <el-button v-if="scope.row.status === 'PENDING'" v-hasPermi="['mkt:comm:review']" type="text" size="mini" @click="handleCommentReview(scope.row, true)">通过</el-button>
               <el-button v-if="scope.row.status === 'PENDING'" v-hasPermi="['mkt:comm:review']" type="text" size="mini" class="danger-text" @click="handleCommentReview(scope.row, false)">拒绝</el-button>
@@ -145,7 +155,7 @@
             </template>
           </el-table-column>
         </el-table>
-        <el-pagination class="pager" background layout="total, sizes, prev, pager, next" :total="commentTotal" :page-size="commentQuery.size" :current-page="commentQuery.page + 1" :page-sizes="[10, 20, 50]" @current-change="handleCommentPage" @size-change="handleCommentSize" />
+        <el-pagination class="pager" background layout="total, sizes, prev, pager, next, jumper" :total="commentTotal" :page-size="commentQuery.size" :current-page="commentQuery.page + 1" :page-sizes="[10, 20, 50]" @current-change="handleCommentPage" @size-change="handleCommentSize" />
       </el-tab-pane>
 
       <!-- ================= 举报处理 ================= -->
@@ -170,34 +180,39 @@
             <el-tag type="info">处理结果「下架内容」将同时下架被举报帖子/评论并回执举报人</el-tag>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading" :data="reports" border size="small">
-          <el-table-column prop="reportId" label="举报标识" width="180" show-overflow-tooltip />
-          <el-table-column prop="userId" label="举报人" width="120" />
-          <el-table-column label="目标" width="180">
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns3" @queryTable="handleReportSearch" />
+    </el-row>
+
+    <el-table v-loading="loading" :data="reports">
+          <el-table-column prop="reportId" label="举报标识" width="180" show-overflow-tooltip v-if="columns3[0].visible" />
+          <el-table-column prop="userId" label="举报人" width="120" align="center" v-if="columns3[1].visible" />
+          <el-table-column label="目标" width="180" v-if="columns3[2].visible" >
             <template slot-scope="scope">{{ scope.row.targetType === 'POST' ? '帖子' : '评论' }} {{ scope.row.targetId }}</template>
           </el-table-column>
-          <el-table-column prop="reason" label="举报原因" min-width="200" show-overflow-tooltip />
-          <el-table-column label="状态" width="100">
+          <el-table-column prop="reason" label="举报原因" min-width="200" show-overflow-tooltip v-if="columns3[3].visible" />
+          <el-table-column label="状态" width="100" align="center" v-if="columns3[4].visible" >
             <template slot-scope="scope">
               <el-tag :type="scope.row.status === 'PENDING' ? 'warning' : 'success'" size="mini">{{ scope.row.status === 'PENDING' ? '待处理' : '已处理' }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="处理结果" width="140">
+          <el-table-column label="处理结果" width="140" align="center" v-if="columns3[5].visible" >
             <template slot-scope="scope">
               <span v-if="scope.row.handleResult">{{ scope.row.handleResult === 'OFFLINE' ? '已下架内容' : '忽略' }}</span>
               <span v-else>-</span>
             </template>
           </el-table-column>
-          <el-table-column label="创建时间" width="170">
+          <el-table-column label="创建时间" width="170" align="center" v-if="columns3[6].visible" >
             <template slot-scope="scope">{{ formatTime(scope.row.createdAt) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="120" fixed="right">
+          <el-table-column label="操作" width="120" fixed="right" align="center" >
             <template slot-scope="scope">
               <el-button v-if="scope.row.status === 'PENDING'" v-hasPermi="['mkt:comm:report']" type="text" size="mini" @click="openReportHandle(scope.row)">处理</el-button>
             </template>
           </el-table-column>
         </el-table>
-        <el-pagination class="pager" background layout="total, sizes, prev, pager, next" :total="reportTotal" :page-size="reportQuery.size" :current-page="reportQuery.page + 1" :page-sizes="[10, 20, 50]" @current-change="handleReportPage" @size-change="handleReportSize" />
+        <el-pagination class="pager" background layout="total, sizes, prev, pager, next, jumper" :total="reportTotal" :page-size="reportQuery.size" :current-page="reportQuery.page + 1" :page-sizes="[10, 20, 50]" @current-change="handleReportPage" @size-change="handleReportSize" />
       </el-tab-pane>
 
       <!-- ================= 内容管理 ================= -->
@@ -226,18 +241,23 @@
             <el-button v-hasPermi="['mkt:comm:publish']" type="primary" size="mini" icon="el-icon-edit-outline" @click="openPostEditor()">发布帖子</el-button>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading" :data="contentPosts" border size="small">
-          <el-table-column prop="postId" label="帖子标识" width="120" show-overflow-tooltip />
-          <el-table-column label="作者" width="120" show-overflow-tooltip>
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns4" @queryTable="handleContentSearch" />
+    </el-row>
+
+    <el-table v-loading="loading" :data="contentPosts">
+          <el-table-column prop="postId" label="帖子标识" width="120" show-overflow-tooltip align="center" v-if="columns4[0].visible" />
+          <el-table-column label="作者" width="120" show-overflow-tooltip align="center" v-if="columns4[1].visible" >
             <template slot-scope="scope">{{ scope.row.authorName || scope.row.userId || '-' }}</template>
           </el-table-column>
-          <el-table-column label="来源" width="90" align="center">
+          <el-table-column label="来源" width="90" align="center" v-if="columns4[2].visible" >
             <template slot-scope="scope">
               <el-tag :type="scope.row.source === 'OPERATOR' ? 'warning' : 'info'" size="mini">{{ scope.row.source === 'OPERATOR' ? '运营' : '用户' }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="content" label="正文" min-width="240" show-overflow-tooltip />
-          <el-table-column label="地点" width="130">
+          <el-table-column prop="content" label="正文" min-width="240" show-overflow-tooltip v-if="columns4[3].visible" />
+          <el-table-column label="地点" width="130" v-if="columns4[4].visible" >
             <template slot-scope="scope">
               <el-tooltip v-if="!isPostLocationEmpty(scope.row.location)" :content="postLocationDetailText(scope.row.location)" placement="top">
                 <span>{{ postLocationLabel(scope.row.location) }}</span>
@@ -245,15 +265,15 @@
               <span v-else>-</span>
             </template>
           </el-table-column>
-          <el-table-column label="状态" width="110" align="center">
+          <el-table-column label="状态" width="110" align="center" v-if="columns4[5].visible" >
             <template slot-scope="scope">
               <el-tag :type="postStatusTag(scope.row.status)" size="mini">{{ postStatusLabel(scope.row.status) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="创建时间" width="170" align="center">
+          <el-table-column label="创建时间" width="170" align="center" v-if="columns4[6].visible" >
             <template slot-scope="scope">{{ formatTime(scope.row.createdAt) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="200" fixed="right">
+          <el-table-column label="操作" width="200" fixed="right" align="center" >
             <template slot-scope="scope">
               <el-button v-if="scope.row.status === 'PUBLISHED' && scope.row.source === 'OPERATOR'" v-hasPermi="['mkt:comm:publish']" type="text" size="mini" @click="openPostEditor(scope.row)">编辑</el-button>
               <el-button v-if="scope.row.status === 'PUBLISHED'" v-hasPermi="['mkt:comm:manage']" type="text" size="mini" @click="handlePostOffline(scope.row)">下架</el-button>
@@ -262,7 +282,7 @@
             </template>
           </el-table-column>
         </el-table>
-        <el-pagination class="pager" background layout="total, sizes, prev, pager, next" :total="contentTotal" :page-size="contentQuery.size" :current-page="contentQuery.page + 1" :page-sizes="[10, 20, 50]" @current-change="handleContentPage" @size-change="handleContentSize" />
+        <el-pagination class="pager" background layout="total, sizes, prev, pager, next, jumper" :total="contentTotal" :page-size="contentQuery.size" :current-page="contentQuery.page + 1" :page-sizes="[10, 20, 50]" @current-change="handleContentPage" @size-change="handleContentSize" />
       </el-tab-pane>
 
       <!-- ================= 用户管理 ================= -->
@@ -285,32 +305,37 @@
             <el-tag type="info">禁言禁止发帖/评论；封禁禁止社区全功能；可设失效时间，到期自动生效解除</el-tag>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading" :data="bans" border size="small">
-          <el-table-column prop="userId" label="用户" width="140" />
-          <el-table-column label="类型" width="100">
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns5" @queryTable="handleBanSearch" />
+    </el-row>
+
+    <el-table v-loading="loading" :data="bans">
+          <el-table-column prop="userId" label="用户" width="140" v-if="columns5[0].visible" />
+          <el-table-column label="类型" width="100" align="center" v-if="columns5[1].visible" >
             <template slot-scope="scope">
               <el-tag :type="scope.row.banType === 'BAN' ? 'danger' : 'warning'" size="mini">{{ scope.row.banType === 'BAN' ? '封禁' : '禁言' }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="reason" label="原因" min-width="180" show-overflow-tooltip />
-          <el-table-column label="生效时间" width="170">
+          <el-table-column prop="reason" label="原因" min-width="180" show-overflow-tooltip v-if="columns5[2].visible" />
+          <el-table-column label="生效时间" width="170" align="center" v-if="columns5[3].visible" >
             <template slot-scope="scope">{{ formatTime(scope.row.startTime) }}</template>
           </el-table-column>
-          <el-table-column label="失效时间" width="170">
+          <el-table-column label="失效时间" width="170" align="center" v-if="columns5[4].visible" >
             <template slot-scope="scope">{{ scope.row.endTime ? formatTime(scope.row.endTime) : '长期' }}</template>
           </el-table-column>
-          <el-table-column label="状态" width="100">
+          <el-table-column label="状态" width="100" align="center" v-if="columns5[5].visible" >
             <template slot-scope="scope">
               <el-tag :type="scope.row.status === 'ACTIVE' ? 'danger' : 'info'" size="mini">{{ scope.row.status === 'ACTIVE' ? '生效中' : '已解除' }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="100" fixed="right">
+          <el-table-column label="操作" width="100" fixed="right" align="center" >
             <template slot-scope="scope">
               <el-button v-if="scope.row.status === 'ACTIVE'" v-hasPermi="['mkt:comm:user']" type="text" size="mini" @click="handleUnban(scope.row)">解除</el-button>
             </template>
           </el-table-column>
         </el-table>
-        <el-pagination class="pager" background layout="total, sizes, prev, pager, next" :total="banTotal" :page-size="banQuery.size" :current-page="banQuery.page + 1" :page-sizes="[10, 20, 50]" @current-change="handleBanPage" @size-change="handleBanSize" />
+        <el-pagination class="pager" background layout="total, sizes, prev, pager, next, jumper" :total="banTotal" :page-size="banQuery.size" :current-page="banQuery.page + 1" :page-sizes="[10, 20, 50]" @current-change="handleBanPage" @size-change="handleBanSize" />
       </el-tab-pane>
 
       <!-- ================= 话题管理 ================= -->
@@ -327,31 +352,36 @@
           </el-form-item>
           <el-form-item>
             <el-button type="primary" size="mini" icon="el-icon-search" @click="handleTopicSearch">搜索</el-button>
-            <el-button v-hasPermi="['mkt:comm:topic']" type="primary" size="mini" icon="el-icon-plus" @click="openTopic()">新增话题</el-button>
+            <el-button type="primary" size="mini" icon="el-icon-plus" plain v-hasPermi="['mkt:comm:topic']" @click="openTopic()">新增话题</el-button>
           </el-form-item>
           <el-form-item>
             <el-tag type="info">封禁话题禁止新帖，存量帖子可查看</el-tag>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading" :data="topics" border size="small">
-          <el-table-column prop="name" label="话题" min-width="160" />
-          <el-table-column prop="description" label="简介" min-width="200" show-overflow-tooltip />
-          <el-table-column prop="postCount" label="帖子数" width="100" />
-          <el-table-column label="置顶" width="90">
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns6" @queryTable="handleTopicSearch" />
+    </el-row>
+
+    <el-table v-loading="loading" :data="topics">
+          <el-table-column prop="name" label="话题" min-width="160" v-if="columns6[0].visible" />
+          <el-table-column prop="description" label="简介" min-width="200" show-overflow-tooltip v-if="columns6[1].visible" />
+          <el-table-column prop="postCount" label="帖子数" width="100" align="center" v-if="columns6[2].visible" />
+          <el-table-column label="置顶" width="90" align="center" v-if="columns6[3].visible" >
             <template slot-scope="scope">
               <el-tag v-if="scope.row.top" type="success" size="mini">置顶</el-tag>
               <span v-else>-</span>
             </template>
           </el-table-column>
-          <el-table-column label="状态" width="100">
+          <el-table-column label="状态" width="100" align="center" v-if="columns6[4].visible" >
             <template slot-scope="scope">
               <el-tag :type="scope.row.status === 'NORMAL' ? 'success' : 'danger'" size="mini">{{ scope.row.status === 'NORMAL' ? '正常' : '封禁' }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="创建时间" width="170">
+          <el-table-column label="创建时间" width="170" align="center" v-if="columns6[5].visible" >
             <template slot-scope="scope">{{ formatTime(scope.row.createdAt) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="220" fixed="right">
+          <el-table-column label="操作" width="220" fixed="right" align="center" >
             <template slot-scope="scope">
               <el-button v-hasPermi="['mkt:comm:topic']" type="text" size="mini" @click="openTopic(scope.row)">编辑</el-button>
               <el-button v-hasPermi="['mkt:comm:topic']" type="text" size="mini" @click="handleTopicTop(scope.row)">{{ scope.row.top ? '取消置顶' : '置顶' }}</el-button>
@@ -359,7 +389,7 @@
             </template>
           </el-table-column>
         </el-table>
-        <el-pagination class="pager" background layout="total, sizes, prev, pager, next" :total="topicTotal" :page-size="topicQuery.size" :current-page="topicQuery.page + 1" :page-sizes="[10, 20, 50]" @current-change="handleTopicPage" @size-change="handleTopicSize" />
+        <el-pagination class="pager" background layout="total, sizes, prev, pager, next, jumper" :total="topicTotal" :page-size="topicQuery.size" :current-page="topicQuery.page + 1" :page-sizes="[10, 20, 50]" @current-change="handleTopicPage" @size-change="handleTopicSize" />
       </el-tab-pane>
 
       <!-- ================= 敏感词管理 ================= -->
@@ -382,36 +412,41 @@
           </el-form-item>
           <el-form-item>
             <el-button type="primary" size="mini" icon="el-icon-search" @click="handleWordSearch">搜索</el-button>
-            <el-button v-hasPermi="['mkt:comm:sensitive']" type="primary" size="mini" icon="el-icon-plus" @click="openWord()">新增敏感词</el-button>
+            <el-button type="primary" size="mini" icon="el-icon-plus" plain v-hasPermi="['mkt:comm:sensitive']" @click="openWord()">新增敏感词</el-button>
           </el-form-item>
           <el-form-item>
             <el-tag type="info">词库变更即时生效（服务端刷新过滤快照）</el-tag>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading" :data="words" border size="small">
-          <el-table-column prop="word" label="敏感词" min-width="160" />
-          <el-table-column prop="category" label="分类" width="140" />
-          <el-table-column label="等级" width="130">
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns7" @queryTable="handleWordSearch" />
+    </el-row>
+
+    <el-table v-loading="loading" :data="words">
+          <el-table-column prop="word" label="敏感词" min-width="160" v-if="columns7[0].visible" />
+          <el-table-column prop="category" label="分类" width="140" align="center" v-if="columns7[1].visible" />
+          <el-table-column label="等级" width="130" v-if="columns7[2].visible" >
             <template slot-scope="scope">
               <el-tag :type="scope.row.level === 'BLOCK' ? 'danger' : 'warning'" size="mini">{{ scope.row.level === 'BLOCK' ? '命中即拦截' : '命中转人工' }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="状态" width="100">
+          <el-table-column label="状态" width="100" align="center" v-if="columns7[3].visible" >
             <template slot-scope="scope">
               <el-tag :type="scope.row.status === 'ENABLED' ? 'success' : 'info'" size="mini">{{ scope.row.status === 'ENABLED' ? '生效' : '停用' }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="更新时间" width="170">
+          <el-table-column label="更新时间" width="170" align="center" v-if="columns7[4].visible" >
             <template slot-scope="scope">{{ formatTime(scope.row.updatedAt) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="140" fixed="right">
+          <el-table-column label="操作" width="140" fixed="right" align="center" >
             <template slot-scope="scope">
               <el-button v-hasPermi="['mkt:comm:sensitive']" type="text" size="mini" @click="openWord(scope.row)">编辑</el-button>
               <el-button v-hasPermi="['mkt:comm:sensitive']" type="text" size="mini" class="danger-text" @click="handleWordDelete(scope.row)">删除</el-button>
             </template>
           </el-table-column>
         </el-table>
-        <el-pagination class="pager" background layout="total, sizes, prev, pager, next" :total="wordTotal" :page-size="wordQuery.size" :current-page="wordQuery.page + 1" :page-sizes="[10, 20, 50]" @current-change="handleWordPage" @size-change="handleWordSize" />
+        <el-pagination class="pager" background layout="total, sizes, prev, pager, next, jumper" :total="wordTotal" :page-size="wordQuery.size" :current-page="wordQuery.page + 1" :page-sizes="[10, 20, 50]" @current-change="handleWordPage" @size-change="handleWordSize" />
       </el-tab-pane>
 
       <!-- ================= 群组管理 ================= -->
@@ -435,40 +470,45 @@
           </el-form-item>
           <el-form-item>
             <el-button type="primary" size="mini" icon="el-icon-search" @click="handleGroupSearch">搜索</el-button>
-            <el-button v-hasPermi="['mkt:comm:group']" type="primary" size="mini" icon="el-icon-plus" @click="openGroup()">创建群组</el-button>
+            <el-button type="primary" size="mini" icon="el-icon-plus" plain v-hasPermi="['mkt:comm:group']" @click="openGroup()">创建群组</el-button>
           </el-form-item>
           <el-form-item>
             <el-tag type="info">车友群绑定车系（EDD-MDM 只读引用）；封群后禁止新成员与新增内容，存量可查看</el-tag>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading" :data="groups" border size="small">
-          <el-table-column prop="name" label="群组名称" min-width="180" show-overflow-tooltip />
-          <el-table-column label="类型" width="100">
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns8" @queryTable="handleGroupSearch" />
+    </el-row>
+
+    <el-table v-loading="loading" :data="groups">
+          <el-table-column prop="name" label="群组名称" min-width="180" show-overflow-tooltip v-if="columns8[0].visible" />
+          <el-table-column label="类型" width="100" align="center" v-if="columns8[1].visible" >
             <template slot-scope="scope">
               <el-tag size="mini" :type="scope.row.groupType === 'CAR_FRIEND' ? 'warning' : 'success'">{{ groupTypeLabel(scope.row.groupType) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="加入方式" width="110">
+          <el-table-column label="加入方式" width="110" align="center" v-if="columns8[2].visible" >
             <template slot-scope="scope">{{ groupJoinModeLabel(scope.row.joinMode) }}</template>
           </el-table-column>
-          <el-table-column label="绑定车系" width="150" show-overflow-tooltip>
+          <el-table-column label="绑定车系" width="150" show-overflow-tooltip v-if="columns8[3].visible" >
             <template slot-scope="scope">{{ scope.row.vehicleSeriesName || scope.row.vehicleSeriesId || '-' }}</template>
           </el-table-column>
-          <el-table-column label="成员" width="110">
+          <el-table-column label="成员" width="110" align="center" v-if="columns8[4].visible" >
             <template slot-scope="scope">{{ scope.row.memberCount }} / {{ scope.row.memberLimit }}</template>
           </el-table-column>
-          <el-table-column label="状态" width="110">
+          <el-table-column label="状态" width="110" align="center" v-if="columns8[5].visible" >
             <template slot-scope="scope">
               <el-tag :type="groupStatusTag(scope.row.status)" size="mini">{{ groupStatusLabel(scope.row.status) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="群主" width="150" show-overflow-tooltip>
+          <el-table-column label="群主" width="150" show-overflow-tooltip v-if="columns8[6].visible" >
             <template slot-scope="scope">{{ ownerText(scope.row) }}</template>
           </el-table-column>
-          <el-table-column label="创建时间" width="170">
+          <el-table-column label="创建时间" width="170" align="center" v-if="columns8[7].visible" >
             <template slot-scope="scope">{{ formatTime(scope.row.createdAt) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="260" fixed="right">
+          <el-table-column label="操作" width="260" fixed="right" align="center" >
             <template slot-scope="scope">
               <el-button v-hasPermi="['mkt:comm:group']" type="text" size="mini" @click="openGroup(scope.row)">编辑</el-button>
               <el-button v-hasPermi="['mkt:comm:query']" type="text" size="mini" @click="openGroupPosts(scope.row)">内容</el-button>
@@ -478,7 +518,7 @@
             </template>
           </el-table-column>
         </el-table>
-        <el-pagination class="pager" background layout="total, sizes, prev, pager, next" :total="groupTotal" :page-size="groupQuery.size" :current-page="groupQuery.page + 1" :page-sizes="[10, 20, 50]" @current-change="handleGroupPage" @size-change="handleGroupSize" />
+        <el-pagination class="pager" background layout="total, sizes, prev, pager, next, jumper" :total="groupTotal" :page-size="groupQuery.size" :current-page="groupQuery.page + 1" :page-sizes="[10, 20, 50]" @current-change="handleGroupPage" @size-change="handleGroupSize" />
       </el-tab-pane>
 
       <!-- ================= 数据看板 ================= -->
@@ -515,12 +555,17 @@
           <el-col :span="6"><div class="metric"><div class="metric-value">{{ dashboard.rejectedCount }}</div><div class="metric-label">审核拒绝</div></div></el-col>
           <el-col :span="6"><div class="metric"><div class="metric-value">{{ (dashboard.approvalRate * 100).toFixed(2) }}%</div><div class="metric-label">审核通过率</div></div></el-col>
         </el-row>
-        <el-table v-loading="loading" :data="dashboard.trend" border size="small">
-          <el-table-column prop="period" label="周期" width="160" />
-          <el-table-column prop="postCount" label="发帖量" />
-          <el-table-column prop="likeCount" label="点赞量" />
-          <el-table-column prop="commentCount" label="评论量" />
-          <el-table-column prop="reportCount" label="举报量" />
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns9" @queryTable="loadDashboard" />
+    </el-row>
+
+    <el-table v-loading="loading" :data="dashboard.trend">
+          <el-table-column prop="period" label="周期" width="160" v-if="columns9[0].visible" />
+          <el-table-column prop="postCount" label="发帖量" v-if="columns9[1].visible" />
+          <el-table-column prop="likeCount" label="点赞量" v-if="columns9[2].visible" />
+          <el-table-column prop="commentCount" label="评论量" v-if="columns9[3].visible" />
+          <el-table-column prop="reportCount" label="举报量" v-if="columns9[4].visible" />
         </el-table>
       </el-tab-pane>
     </el-tabs>
@@ -545,11 +590,11 @@
         </div>
         <p><strong>互动：</strong>浏览 {{ postDetail.post.stat.viewCount }} / 点赞 {{ postDetail.post.stat.likeCount }} / 评论 {{ postDetail.post.stat.commentCount }} / 收藏 {{ postDetail.post.stat.favoriteCount }} / 转发 {{ postDetail.post.stat.shareCount }}</p>
         <el-divider content-position="left">评论（{{ postDetail.comments.total }}）</el-divider>
-        <el-table :data="postDetail.comments.items" border size="small">
-          <el-table-column prop="userId" label="用户" width="120" />
+        <el-table :data="postDetail.comments.items">
+          <el-table-column prop="userId" label="用户" width="120" align="center" />
           <el-table-column prop="content" label="内容" min-width="240" show-overflow-tooltip />
-          <el-table-column prop="replyCount" label="回复数" width="90" />
-          <el-table-column label="创建时间" width="170">
+          <el-table-column prop="replyCount" label="回复数" width="90" align="center" />
+          <el-table-column label="创建时间" width="170" align="center" >
             <template slot-scope="scope">{{ formatTime(scope.row.createdAt) }}</template>
           </el-table-column>
         </el-table>
@@ -893,11 +938,11 @@
           <el-tag type="info">仅展示该群组帖子；处置复用内容管理（下架/恢复）</el-tag>
         </el-form-item>
       </el-form>
-      <el-table v-loading="loading" :data="groupPostsDialog.items" border size="small">
+      <el-table v-loading="loading" :data="groupPostsDialog.items">
         <el-table-column prop="postId" label="帖子标识" width="180" show-overflow-tooltip />
-        <el-table-column prop="userId" label="作者" width="110" show-overflow-tooltip />
+        <el-table-column prop="userId" label="作者" width="110" show-overflow-tooltip align="center" />
         <el-table-column prop="content" label="正文" min-width="220" show-overflow-tooltip />
-        <el-table-column label="地点" width="120">
+        <el-table-column label="地点" width="120" align="center" >
           <template slot-scope="scope">
             <el-tooltip v-if="!isPostLocationEmpty(scope.row.location)" :content="postLocationDetailText(scope.row.location)" placement="top">
               <span>{{ postLocationLabel(scope.row.location) }}</span>
@@ -905,28 +950,29 @@
             <span v-else>-</span>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="110">
+        <el-table-column label="状态" width="110" align="center" >
           <template slot-scope="scope">
             <el-tag :type="postStatusTag(scope.row.status)" size="mini">{{ postStatusLabel(scope.row.status) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="创建时间" width="170">
+        <el-table-column label="创建时间" width="170" align="center" >
           <template slot-scope="scope">{{ formatTime(scope.row.createdAt) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="140" fixed="right">
+        <el-table-column label="操作" width="140" fixed="right" align="center" >
           <template slot-scope="scope">
             <el-button v-if="scope.row.status === 'PUBLISHED'" v-hasPermi="['mkt:comm:manage']" type="text" size="mini" @click="handleGroupPostOffline(scope.row)">下架</el-button>
             <el-button v-if="scope.row.status === 'OFFLINE'" v-hasPermi="['mkt:comm:manage']" type="text" size="mini" @click="handleGroupPostRestore(scope.row)">恢复</el-button>
           </template>
         </el-table-column>
       </el-table>
-      <el-pagination class="pager" background layout="total, prev, pager, next" :total="groupPostsDialog.total" :page-size="groupPostsDialog.size" :current-page="groupPostsDialog.page + 1" @current-change="handleGroupPostsPage" />
+      <el-pagination :page-sizes="[10, 20, 30, 50]" class="pager" background layout="total, sizes, prev, pager, next, jumper" :total="groupPostsDialog.total" :page-size="groupPostsDialog.size" :current-page="groupPostsDialog.page + 1" @current-change="handleGroupPostsPage" />
     </el-dialog>
 
   </div>
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listCommPostReviews, getCommPost, reviewCommPost, batchReviewCommPosts,
   offlineCommPost, restoreCommPost, forceDeleteCommPost, createCommPost, updateCommPost,
@@ -967,11 +1013,119 @@ import {
   buildLocationPayload
 } from '@/utils/comm/postLocation'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "帖子标识" },
+  { key: 1, label: "作者" },
+  { key: 2, label: "正文" },
+  { key: 3, label: "地点" },
+  { key: 4, label: "图片" },
+  { key: 5, label: "状态" },
+  { key: 6, label: "创建时间" }
+];
+
+// 列显隐定义（columns2，与表格列顺序一致）
+const COLUMN_DEFS_2 = [
+  { key: 0, label: "评论标识" },
+  { key: 1, label: "来源" },
+  { key: 2, label: "所属对象" },
+  { key: 3, label: "评论人" },
+  { key: 4, label: "内容" },
+  { key: 5, label: "楼中楼" },
+  { key: 6, label: "状态" },
+  { key: 7, label: "创建时间" }
+];
+
+// 列显隐定义（columns3，与表格列顺序一致）
+const COLUMN_DEFS_3 = [
+  { key: 0, label: "举报标识" },
+  { key: 1, label: "举报人" },
+  { key: 2, label: "目标" },
+  { key: 3, label: "举报原因" },
+  { key: 4, label: "状态" },
+  { key: 5, label: "处理结果" },
+  { key: 6, label: "创建时间" }
+];
+
+// 列显隐定义（columns4，与表格列顺序一致）
+const COLUMN_DEFS_4 = [
+  { key: 0, label: "帖子标识" },
+  { key: 1, label: "作者" },
+  { key: 2, label: "来源" },
+  { key: 3, label: "正文" },
+  { key: 4, label: "地点" },
+  { key: 5, label: "状态" },
+  { key: 6, label: "创建时间" }
+];
+
+// 列显隐定义（columns5，与表格列顺序一致）
+const COLUMN_DEFS_5 = [
+  { key: 0, label: "用户" },
+  { key: 1, label: "类型" },
+  { key: 2, label: "原因" },
+  { key: 3, label: "生效时间" },
+  { key: 4, label: "失效时间" },
+  { key: 5, label: "状态" }
+];
+
+// 列显隐定义（columns6，与表格列顺序一致）
+const COLUMN_DEFS_6 = [
+  { key: 0, label: "话题" },
+  { key: 1, label: "简介" },
+  { key: 2, label: "帖子数" },
+  { key: 3, label: "置顶" },
+  { key: 4, label: "状态" },
+  { key: 5, label: "创建时间" }
+];
+
+// 列显隐定义（columns7，与表格列顺序一致）
+const COLUMN_DEFS_7 = [
+  { key: 0, label: "敏感词" },
+  { key: 1, label: "分类" },
+  { key: 2, label: "等级" },
+  { key: 3, label: "状态" },
+  { key: 4, label: "更新时间" }
+];
+
+// 列显隐定义（columns8，与表格列顺序一致）
+const COLUMN_DEFS_8 = [
+  { key: 0, label: "群组名称" },
+  { key: 1, label: "类型" },
+  { key: 2, label: "加入方式" },
+  { key: 3, label: "绑定车系" },
+  { key: 4, label: "成员" },
+  { key: 5, label: "状态" },
+  { key: 6, label: "群主" },
+  { key: 7, label: "创建时间" }
+];
+
+// 列显隐定义（columns9，与表格列顺序一致）
+const COLUMN_DEFS_9 = [
+  { key: 0, label: "周期" },
+  { key: 1, label: "发帖量" },
+  { key: 2, label: "点赞量" },
+  { key: 3, label: "评论量" },
+  { key: 4, label: "举报量" }
+];
+
 export default {
   name: 'CommManage',
   components: { CommImageUpload },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns2: loadListColumns("CommManage#columns2", COLUMN_DEFS_2),
+      columns3: loadListColumns("CommManage#columns3", COLUMN_DEFS_3),
+      columns4: loadListColumns("CommManage#columns4", COLUMN_DEFS_4),
+      columns5: loadListColumns("CommManage#columns5", COLUMN_DEFS_5),
+      columns6: loadListColumns("CommManage#columns6", COLUMN_DEFS_6),
+      columns7: loadListColumns("CommManage#columns7", COLUMN_DEFS_7),
+      columns8: loadListColumns("CommManage#columns8", COLUMN_DEFS_8),
+      columns9: loadListColumns("CommManage#columns9", COLUMN_DEFS_9),
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("CommManage", COLUMN_DEFS),
+      // 显示搜索条件
+      showSearch: true,
       activeTab: 'postReview',
       loading: false,
       submitting: false,

@@ -77,7 +77,7 @@
           v-hasPermi="['tool:gen:remove']"
         >{{ $t('ui.delete') }}</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="tableList" @selection-change="handleSelectionChange">
@@ -92,25 +92,22 @@
         align="center"
         prop="tableName"
         :show-overflow-tooltip="true"
-        width="120"
-      />
+        width="120" v-if="columns[0].visible" />
       <el-table-column
         :label="$t('ui.table_description')"
         align="center"
         prop="tableComment"
         :show-overflow-tooltip="true"
-        width="120"
-      />
+        width="120" v-if="columns[1].visible" />
       <el-table-column
         label="实体"
         align="center"
         prop="className"
         :show-overflow-tooltip="true"
-        width="120"
-      />
-      <el-table-column :label="$t('ui.created_at')" align="center" prop="createTime" width="160" />
-      <el-table-column :label="$t('ui.updated_at')" align="center" prop="updateTime" width="160" />
-      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width">
+        width="120" v-if="columns[2].visible" />
+      <el-table-column :label="$t('ui.created_at')" align="center" prop="createTime" width="160" v-if="columns[3].visible" />
+      <el-table-column :label="$t('ui.updated_at')" align="center" prop="updateTime" width="160" v-if="columns[4].visible" />
+      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             type="text"
@@ -176,6 +173,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { listTable, previewTable, delTable, genCode, synchDb } from "@/api/tool/gen";
 import importTable from "./importTable";
 import hljs from "highlight.js/lib/highlight";
@@ -187,11 +185,22 @@ hljs.registerLanguage("vue", require("highlight.js/lib/languages/xml"));
 hljs.registerLanguage("javascript", require("highlight.js/lib/languages/javascript"));
 hljs.registerLanguage("sql", require("highlight.js/lib/languages/sql"));
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "表名称" },
+  { key: 1, label: "表描述" },
+  { key: 2, label: "实体" },
+  { key: 3, label: "创建时间" },
+  { key: 4, label: "更新时间" }
+];
+
 export default {
   name: "Gen",
   components: { importTable },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("Gen", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 唯一标识符

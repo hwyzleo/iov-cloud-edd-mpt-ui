@@ -22,11 +22,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['mdm:eead:swinScheme:add']"
         >新增</el-button>
@@ -63,33 +60,33 @@
           v-hasPermi="['mdm:eead:swinScheme:export']"
         >导出</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="swinSchemeList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="编码方案代码" prop="code" width="250"/>
-      <el-table-column label="方案名称" prop="name"/>
-      <el-table-column label="本地化名称" prop="nameLocal"/>
-      <el-table-column label="编码路线" prop="route" width="100" align="center">
+      <el-table-column label="编码方案代码" prop="code" width="250" v-if="columns[0].visible" />
+      <el-table-column label="方案名称" prop="name" v-if="columns[1].visible" />
+      <el-table-column label="本地化名称" prop="nameLocal" v-if="columns[2].visible" />
+      <el-table-column label="编码路线" prop="route" width="100" align="center" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.route === 'SINGLE_SWIN' ? '单一SWIN' : scope.row.route === 'MULTI_SWIN' ? '多SWIN' : scope.row.route }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="数据来源" prop="source" width="100" align="center"/>
-      <el-table-column label="状态" align="center" width="80">
+      <el-table-column label="数据来源" prop="source" width="100" align="center" v-if="columns[4].visible" />
+      <el-table-column label="状态" align="center" width="80" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.status === 'ACTIVE' ? 'success' : scope.row.status === 'INACTIVE' ? 'info' : 'warning'">
             {{ scope.row.status === 'ACTIVE' ? '启用' : scope.row.status === 'INACTIVE' ? '停用' : '草稿' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" width="160">
+      <el-table-column label="创建时间" align="center" width="160" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="260" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="260" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -209,6 +206,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listSwinScheme,
   getSwinScheme,
@@ -221,6 +219,17 @@ import {
 } from '@/api/mdm/swinScheme'
 import HistorySnapshot from '@/components/HistorySnapshot/index.vue'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "编码方案代码" },
+  { key: 1, label: "方案名称" },
+  { key: 2, label: "本地化名称" },
+  { key: 3, label: "编码路线" },
+  { key: 4, label: "数据来源" },
+  { key: 5, label: "状态" },
+  { key: 6, label: "创建时间" }
+];
+
 export default {
   name: 'MdmSwinScheme',
   components: {
@@ -229,6 +238,8 @@ export default {
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("MdmSwinScheme", COLUMN_DEFS),
       loading: true,
       ids: [],
       codes: [],

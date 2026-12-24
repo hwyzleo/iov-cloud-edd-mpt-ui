@@ -4,7 +4,7 @@
     <el-card shadow="never" style="margin-bottom: 12px;">
       <div class="query-section">
         <span class="section-label">① 证书维度定位（从车辆证书入口，可选）</span>
-        <el-form :inline="true" size="small" @submit.native.prevent>
+        <el-form :inline="true" size="small" @submit.native.prevent v-show="showSearch" >
           <el-form-item label="证书申请 requestId">
             <el-input
               v-model="certRequestId"
@@ -73,22 +73,27 @@
       </el-descriptions>
       <template v-if="resolution.candidates && resolution.candidates.length">
         <div style="margin: 12px 0 6px; font-weight: bold;">候选批次（按发起时间倒序）</div>
-        <el-table :data="resolution.candidates" size="mini" border>
-          <el-table-column label="批次 requestId" prop="requestId" min-width="240" show-overflow-tooltip />
-          <el-table-column label="状态" prop="status" align="center" width="130">
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns" @queryTable="handleQuery" />
+    </el-row>
+
+    <el-table :data="resolution.candidates">
+          <el-table-column label="批次 requestId" prop="requestId" min-width="240" show-overflow-tooltip v-if="columns[0].visible" />
+          <el-table-column label="状态" prop="status" align="center" width="130" v-if="columns[1].visible" >
             <template slot-scope="scope">
               <el-tag :type="statusTagType(scope.row.status)" size="mini">{{ statusLabel(scope.row.status) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="未终结" prop="open" align="center" width="90">
+          <el-table-column label="未终结" prop="open" align="center" width="90" v-if="columns[2].visible" >
             <template slot-scope="scope">
               <el-tag :type="scope.row.open ? 'warning' : 'info'" size="mini">{{ scope.row.open ? '是' : '否' }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="开始时间" align="center" width="160">
+          <el-table-column label="开始时间" align="center" width="160" v-if="columns[3].visible" >
             <template slot-scope="scope">{{ fmtTime(scope.row.startedAt) }}</template>
           </el-table-column>
-          <el-table-column label="完成时间" align="center" width="160">
+          <el-table-column label="完成时间" align="center" width="160" v-if="columns[4].visible" >
             <template slot-scope="scope">{{ fmtTime(scope.row.completedAt) }}</template>
           </el-table-column>
         </el-table>
@@ -144,26 +149,31 @@
 
       <template v-if="batch.items && batch.items.length">
         <div style="margin: 14px 0 6px; font-weight: bold;">用途明细与目录状态</div>
-        <el-table :data="batch.items" size="mini" border>
-          <el-table-column label="用途" prop="purpose" width="140" />
-          <el-table-column label="业务版本" prop="businessKeyVersion" align="center" width="100" />
-          <el-table-column label="设备确认" prop="deviceResult" align="center" width="110">
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns2" @queryTable="handleQuery" />
+    </el-row>
+
+    <el-table :data="batch.items">
+          <el-table-column label="用途" prop="purpose" width="140" v-if="columns2[0].visible" />
+          <el-table-column label="业务版本" prop="businessKeyVersion" align="center" width="100" v-if="columns2[1].visible" />
+          <el-table-column label="设备确认" prop="deviceResult" align="center" width="110" v-if="columns2[2].visible" >
             <template slot-scope="scope">
               <el-tag :type="deviceResultTagType(scope.row.deviceResult)" size="mini">{{ scope.row.deviceResult }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="确认时间" align="center" width="160">
+          <el-table-column label="确认时间" align="center" width="160" v-if="columns2[3].visible" >
             <template slot-scope="scope">{{ fmtTime(scope.row.confirmedAt) }}</template>
           </el-table-column>
-          <el-table-column label="目录行状态" prop="directoryKeyState" align="center" width="150">
+          <el-table-column label="目录行状态" prop="directoryKeyState" align="center" width="150" v-if="columns2[4].visible" >
             <template slot-scope="scope">
               <el-tag :type="directoryStateTagType(scope.row.directoryKeyState)" size="mini">
                 {{ scope.row.directoryKeyState || '-' }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="目录版本" prop="directoryBusinessKeyVersion" align="center" width="100" />
-          <el-table-column label="信封格式" prop="envelopeFormat" min-width="170" show-overflow-tooltip />
+          <el-table-column label="目录版本" prop="directoryBusinessKeyVersion" align="center" width="100" v-if="columns2[5].visible" />
+          <el-table-column label="信封格式" prop="envelopeFormat" min-width="170" show-overflow-tooltip v-if="columns2[6].visible" />
         </el-table>
       </template>
 
@@ -253,6 +263,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   queryProvisioning,
   getBlockingDiagnosis,
@@ -262,6 +273,26 @@ import {
 
 /** 可清阻断的批次状态（与后端门禁一致） */
 const CLEARABLE_STATES = ['RECONCILE_REQUIRED', 'FAILED']
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "批次 requestId" },
+  { key: 1, label: "状态" },
+  { key: 2, label: "未终结" },
+  { key: 3, label: "开始时间" },
+  { key: 4, label: "完成时间" }
+];
+
+// 列显隐定义（columns2，与表格列顺序一致）
+const COLUMN_DEFS_2 = [
+  { key: 0, label: "用途" },
+  { key: 1, label: "业务版本" },
+  { key: 2, label: "设备确认" },
+  { key: 3, label: "确认时间" },
+  { key: 4, label: "目录行状态" },
+  { key: 5, label: "目录版本" },
+  { key: 6, label: "信封格式" }
+];
 
 export default {
   name: 'BlockingGovernance',
@@ -279,6 +310,12 @@ export default {
   },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns2: loadListColumns("BlockingGovernance#columns2", COLUMN_DEFS_2),
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("BlockingGovernance", COLUMN_DEFS),
+      // 显示搜索条件
+      showSearch: true,
       // 查询输入
       queryRequestId: '',
       certRequestId: '',

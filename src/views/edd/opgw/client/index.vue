@@ -33,35 +33,32 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['edd:opgw:client:add']"
         >新增</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="clientList">
-      <el-table-column label="调用方编码" prop="clientCode" :show-overflow-tooltip="true" width="150" />
-      <el-table-column label="调用方名称" prop="clientName" :show-overflow-tooltip="true" />
-      <el-table-column label="状态" align="center" prop="status" width="80">
+      <el-table-column label="调用方编码" prop="clientCode" :show-overflow-tooltip="true" width="150" v-if="columns[0].visible" />
+      <el-table-column label="调用方名称" prop="clientName" :show-overflow-tooltip="true" v-if="columns[1].visible" />
+      <el-table-column label="状态" align="center" prop="status" width="80" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.status === 'ENABLED' ? 'success' : 'danger'">
             {{ scope.row.status === 'ENABLED' ? '启用' : '停用' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="描述" prop="description" :show-overflow-tooltip="true" />
-      <el-table-column label="创建时间" align="center" prop="createTime" width="140">
+      <el-table-column label="描述" prop="description" :show-overflow-tooltip="true" v-if="columns[3].visible" />
+      <el-table-column label="创建时间" align="center" prop="createTime" width="140" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d} {h}:{i}') }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="320">
+      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="320" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -142,11 +139,8 @@
     <el-dialog :title="'调用方[' + currentClientCode + ']凭证管理'" :visible.sync="credentialOpen" width="900px" append-to-body>
       <el-row :gutter="10" class="mb8">
         <el-col :span="1.5">
-          <el-button
-            type="primary"
+          <el-button type="primary" size="mini" icon="el-icon-plus"
             plain
-            icon="el-icon-plus"
-            size="mini"
             @click="handleAddCredential"
             v-hasPermi="['edd:opgw:credential:add']"
           >创建凭证</el-button>
@@ -176,7 +170,7 @@
             <span>{{ parseTime(scope.row.createTime) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="160">
+        <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="160" fixed="right" >
           <template slot-scope="scope">
             <el-button
               v-if="scope.row.status === 'ENABLED'"
@@ -224,13 +218,25 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { listClient, getClient, addClient, updateClient, enableClient, disableClient, delClient } from "@/api/edd/opgw/client";
 import { listCredential, addCredential, resetCredential, disableCredential } from "@/api/edd/opgw/credential";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "调用方编码" },
+  { key: 1, label: "调用方名称" },
+  { key: 2, label: "状态" },
+  { key: 3, label: "描述" },
+  { key: 4, label: "创建时间" }
+];
 
 export default {
   name: "OpgwClient",
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("OpgwClient", COLUMN_DEFS),
       loading: true,
       showSearch: true,
       total: 0,

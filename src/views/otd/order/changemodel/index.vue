@@ -44,19 +44,19 @@
     </el-form>
 
     <el-row :gutter="10" class="mb8">
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="orderChangeConfigList">
-      <el-table-column label="订单号" prop="orderNo" fixed="left" width="170"/>
-      <el-table-column label="订单状态" align="center" width="150">
+      <el-table-column label="订单号" prop="orderNo" fixed="left" width="170" v-if="columns[0].visible" />
+      <el-table-column label="订单状态" align="center" width="150" v-if="columns[1].visible" >
         <template slot-scope="scope">
           <el-tooltip :content="'状态时间：' + timeText(scope.row.orderStateTime)" placement="top">
             <span>{{ getVehicleSaleOrderStateLabel(scope.row.orderState) }}</span>
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column label="车型配置代码" align="center" width="200">
+      <el-table-column label="车型配置代码" align="center" width="200" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <el-link
             type="primary"
@@ -65,7 +65,7 @@
           </el-link>
         </template>
       </el-table-column>
-      <el-table-column label="销售车型" align="center" width="150">
+      <el-table-column label="销售车型" align="center" width="150" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <el-link
             type="primary"
@@ -74,17 +74,17 @@
           </el-link>
         </template>
       </el-table-column>
-      <el-table-column label="上牌城市" align="center" width="130">
+      <el-table-column label="上牌城市" align="center" width="130" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <span>{{ dash(scope.row.licenseCity) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="交付门店" prop="deliveryStoreName" width="180">
+      <el-table-column label="交付门店" prop="deliveryStoreName" width="180" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ dash(scope.row.deliveryStoreName) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="锁单时间" align="center" prop="lockTime" width="160">
+      <el-table-column label="锁单时间" align="center" prop="lockTime" width="160" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ timeText(scope.row.lockTime) }}</span>
         </template>
@@ -193,6 +193,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listModelConfigChangeableOrder,
   modifyOrderConfig
@@ -202,12 +203,25 @@ import { getVariantPolicy, getAvailableOptionPolicies } from '@/api/otd/salespol
 import { orderStateLabel, orderStateOptions } from '@/utils/otd/orderState'
 import OrderDetailDrawer from '../info/detail'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "订单号" },
+  { key: 1, label: "订单状态" },
+  { key: 2, label: "车型配置代码" },
+  { key: 3, label: "销售车型" },
+  { key: 4, label: "上牌城市" },
+  { key: 5, label: "交付门店" },
+  { key: 6, label: "锁单时间" }
+];
+
 export default {
   name: 'OrderChangeConfig',
   components: { OrderDetailDrawer },
   dicts: ['iov_vehicle_sale_order_state'],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("OrderChangeConfig", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 显示搜索条件

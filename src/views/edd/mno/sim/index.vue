@@ -29,11 +29,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['edd:mno:sim:add']"
         >新增
@@ -74,43 +71,43 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="list" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="ICCID" prop="iccid"/>
-      <el-table-column label="IMSI" prop="imsi"/>
-      <el-table-column label="手机号" prop="msisdn"/>
-      <el-table-column label="短信能力" prop="smsAbility" width="100" align="center">
+      <el-table-column label="ICCID" prop="iccid" v-if="columns[0].visible" />
+      <el-table-column label="IMSI" prop="imsi" v-if="columns[1].visible" />
+      <el-table-column label="手机号" prop="msisdn" v-if="columns[2].visible" />
+      <el-table-column label="短信能力" prop="smsAbility" width="100" align="center" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.smsAbility ? '启用' : '未启用' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="数据能力" prop="dataAbility" width="100" align="center">
+      <el-table-column label="数据能力" prop="dataAbility" width="100" align="center" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.dataAbility ? '启用' : '未启用' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="语音能力" prop="voiceAbility" width="100" align="center">
+      <el-table-column label="语音能力" prop="voiceAbility" width="100" align="center" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.voiceAbility ? '启用' : '未启用' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="运营商" prop="mnoCode" width="120" align="center"/>
-      <el-table-column label="状态" prop="simState" width="120" align="center">
+      <el-table-column label="运营商" prop="mnoCode" width="120" align="center" v-if="columns[6].visible" />
+      <el-table-column label="状态" prop="simState" width="120" align="center" v-if="columns[7].visible" >
         <template slot-scope="scope">
           <span v-if="scope.row.simState===1">测试</span>
           <span v-if="scope.row.simState===2">库存</span>
           <span v-if="scope.row.simState===3">激活</span>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="180">
+      <el-table-column label="创建时间" align="center" prop="createTime" width="180" v-if="columns[8].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -203,13 +200,29 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {addSim, delSim, getSim, listSim, updateSim} from "@/api/edd/mno/sim";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "ICCID" },
+  { key: 1, label: "IMSI" },
+  { key: 2, label: "手机号" },
+  { key: 3, label: "短信能力" },
+  { key: 4, label: "数据能力" },
+  { key: 5, label: "语音能力" },
+  { key: 6, label: "运营商" },
+  { key: 7, label: "状态" },
+  { key: 8, label: "创建时间" }
+];
 
 export default {
   name: "Sim",
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("Sim", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

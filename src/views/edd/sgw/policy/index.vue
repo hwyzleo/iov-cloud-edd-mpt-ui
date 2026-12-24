@@ -30,12 +30,9 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           v-hasPermi="['edd:sgw:policy:add']"
-          type="primary"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
         >新增</el-button>
       </el-col>
@@ -68,7 +65,7 @@
       <el-table-column v-if="activeType === 'auth' && columns[4].visible" key="credentialRequirement" label="凭据要求" width="140" align="center">
         <template slot-scope="scope">{{ credentialRequirementText(scope.row.credentialRequirement) }}</template>
       </el-table-column>
-      <el-table-column v-if="activeType === 'auth' && columns[5].visible" key="allowedClientTypes" label="客户端类型" min-width="140">
+      <el-table-column v-if="activeType === 'auth' && columns[5].visible" key="allowedClientTypes" label="客户端类型" min-width="140" align="center" >
         <template slot-scope="scope">{{ joinText(scope.row.allowedClientTypes) }}</template>
       </el-table-column>
       <el-table-column v-if="activeType === 'auth' && columns[6].visible" key="scopes" label="scope / 权限点" min-width="220">

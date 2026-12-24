@@ -1,6 +1,6 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" label-width="68px">
+    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" label-width="68px" v-show="showSearch" >
       <el-form-item :label="$t('ui.login_ip')" prop="ipaddr">
         <el-input
           v-model="queryParams.ipaddr"
@@ -23,6 +23,11 @@
       </el-form-item>
 
     </el-form>
+    
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns" @queryTable="getList" />
+    </el-row>
+
     <el-table
       v-loading="loading"
       :data="list.slice((pageNum-1)*pageSize,pageNum*pageSize)"
@@ -33,15 +38,15 @@
           <span>{{(pageNum - 1) * pageSize + scope.$index + 1}}</span>
         </template>
       </el-table-column>
-      <el-table-column label="会话编号" align="center" prop="tokenId" :show-overflow-tooltip="true" />
-      <el-table-column label="登录名称" align="center" prop="userName" :show-overflow-tooltip="true" />
-      <el-table-column label="主机" align="center" prop="ipaddr" :show-overflow-tooltip="true" />
-      <el-table-column :label="$t('ui.login_time')" align="center" prop="loginTime" width="180">
+      <el-table-column label="会话编号" align="center" prop="tokenId" :show-overflow-tooltip="true" v-if="columns[0].visible" />
+      <el-table-column label="登录名称" align="center" prop="userName" :show-overflow-tooltip="true" v-if="columns[1].visible" />
+      <el-table-column label="主机" align="center" prop="ipaddr" :show-overflow-tooltip="true" v-if="columns[2].visible" />
+      <el-table-column :label="$t('ui.login_time')" align="center" prop="loginTime" width="180" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.loginTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width">
+      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -59,12 +64,25 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { list, forceLogout } from "@/api/monitor/online";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "会话编号" },
+  { key: 1, label: "登录名称" },
+  { key: 2, label: "主机" },
+  { key: 3, label: "登录时间" }
+];
 
 export default {
   name: "Online",
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("Online", COLUMN_DEFS),
+      // 显示搜索条件
+      showSearch: true,
       // 遮罩层
       loading: true,
       // 总条数

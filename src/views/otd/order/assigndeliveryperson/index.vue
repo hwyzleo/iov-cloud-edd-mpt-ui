@@ -36,37 +36,37 @@
     </el-form>
 
     <el-row :gutter="10" class="mb8">
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="orderWithoutDeliveryPersonList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="订单号" prop="orderNo" fixed="left" width="180"/>
-      <el-table-column label="订单状态" align="center" width="180">
+      <el-table-column label="订单号" prop="orderNo" fixed="left" width="180" v-if="columns[0].visible" />
+      <el-table-column label="订单状态" align="center" width="180" v-if="columns[1].visible" >
         <template slot-scope="scope">
           <el-tooltip :content="parseTime(scope.row.orderStateTime)" placement="top">
             <span>{{ getVehicleSaleOrderStateLabel(scope.row.orderState) }}</span>
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column label="车型配置代码" align="center" width="200">
+      <el-table-column label="车型配置代码" align="center" width="200" v-if="columns[2].visible" >
         <template slot-scope="scope">
           {{ scope.row.modelConfigCode || scope.row.configurationCode || '-' }}
         </template>
       </el-table-column>
-      <el-table-column label="上牌城市" prop="licenseCity" width="150"/>
-      <el-table-column label="交付门店" prop="deliveryStoreName" width="220"/>
-      <el-table-column label="交付人员" align="center" width="150">
+      <el-table-column label="上牌城市" prop="licenseCity" width="150" v-if="columns[3].visible" />
+      <el-table-column label="交付门店" prop="deliveryStoreName" width="220" v-if="columns[4].visible" />
+      <el-table-column label="交付人员" align="center" width="150" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.deliveryPersonName || scope.row.deliveryPersonId || '-' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="预约时间" align="center" width="170">
+      <el-table-column label="预约时间" align="center" width="170" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.appointmentTime) || '-' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="预约状态" align="center" width="110">
+      <el-table-column label="预约状态" align="center" width="110" v-if="columns[7].visible" >
         <template slot-scope="scope">
           <el-tag v-if="scope.row.appointmentStatus" size="mini" type="success">
             {{ appointmentStatusLabel(scope.row.appointmentStatus) }}
@@ -74,7 +74,7 @@
           <span v-else>-</span>
         </template>
       </el-table-column>
-      <el-table-column label="锁单时间" align="center" prop="lockTime" width="170">
+      <el-table-column label="锁单时间" align="center" prop="lockTime" width="170" v-if="columns[8].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.lockTime) || '-' }}</span>
         </template>
@@ -109,7 +109,7 @@
           <el-table-column label="员工姓名" prop="employeeName" />
           <el-table-column label="手机号码" prop="phone" />
           <el-table-column label="未交付订单数" align="center" prop="notDeliveryOrderCount" />
-          <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width">
+          <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width" fixed="right" >
             <template slot-scope="scope">
               <el-button
                 size="mini"
@@ -138,6 +138,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   bindingDeliveryPerson,
   listOrderWithoutDeliveryPerson,
@@ -145,11 +146,26 @@ import {
 } from "@/api/otd/order/assigndeliveryperson";
 import { orderStateLabel } from "@/utils/otd/orderState";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "订单号" },
+  { key: 1, label: "订单状态" },
+  { key: 2, label: "车型配置代码" },
+  { key: 3, label: "上牌城市" },
+  { key: 4, label: "交付门店" },
+  { key: 5, label: "交付人员" },
+  { key: 6, label: "预约时间" },
+  { key: 7, label: "预约状态" },
+  { key: 8, label: "锁单时间" }
+];
+
 export default {
   name: "AssignDeliveryPerson",
   dicts: ['iov_vehicle_sale_order_state'],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("AssignDeliveryPerson", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 遮罩层（交付中心员工）

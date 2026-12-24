@@ -67,44 +67,44 @@
           @click="getList"
         >刷新</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="orderList">
-      <el-table-column label="运单号" prop="orderNum" width="220" :show-overflow-tooltip="true"/>
-      <el-table-column label="来源订单号" prop="sourceOrderNo" width="160" :show-overflow-tooltip="true"/>
-      <el-table-column label="运单状态" align="center" width="100">
+      <el-table-column label="运单号" prop="orderNum" width="220" :show-overflow-tooltip="true" v-if="columns[0].visible" />
+      <el-table-column label="来源订单号" prop="sourceOrderNo" width="160" :show-overflow-tooltip="true" v-if="columns[1].visible" align="center" />
+      <el-table-column label="运单状态" align="center" width="100" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <el-tag :type="stateTagType(scope.row.state)" size="small">{{ scope.row.stateName || getStateLabel(scope.row.state) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="承运商" prop="carrierCode" width="140" :show-overflow-tooltip="true"/>
-      <el-table-column label="运输线路" prop="transportRouteCode" width="140" :show-overflow-tooltip="true"/>
-      <el-table-column label="发车据点" prop="dispatchLogisticsNodeCode" width="140" :show-overflow-tooltip="true"/>
-      <el-table-column label="接车据点" prop="handoverLogisticsNodeCode" width="140" :show-overflow-tooltip="true"/>
-      <el-table-column label="车牌" prop="licensePlate" width="120" :show-overflow-tooltip="true"/>
-      <el-table-column label="VIN 数" align="center" width="80">
+      <el-table-column label="承运商" prop="carrierCode" width="140" :show-overflow-tooltip="true" v-if="columns[3].visible" />
+      <el-table-column label="运输线路" prop="transportRouteCode" width="140" :show-overflow-tooltip="true" v-if="columns[4].visible" />
+      <el-table-column label="发车据点" prop="dispatchLogisticsNodeCode" width="140" :show-overflow-tooltip="true" v-if="columns[5].visible" />
+      <el-table-column label="接车据点" prop="handoverLogisticsNodeCode" width="140" :show-overflow-tooltip="true" v-if="columns[6].visible" />
+      <el-table-column label="车牌" prop="licensePlate" width="120" :show-overflow-tooltip="true" v-if="columns[7].visible" align="center" />
+      <el-table-column label="VIN 数" align="center" width="80" v-if="columns[8].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.vins ? scope.row.vins.length : 0 }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="预计装车时间" align="center" width="160">
+      <el-table-column label="预计装车时间" align="center" width="160" v-if="columns[9].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.estimatedLoadingTime) || '-' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="预计到达时间" align="center" width="160">
+      <el-table-column label="预计到达时间" align="center" width="160" v-if="columns[10].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.estimatedArrivalTime) || '-' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="调度人" prop="dispatcher" width="110" :show-overflow-tooltip="true"/>
-      <el-table-column label="调度时间" align="center" width="160">
+      <el-table-column label="调度人" prop="dispatcher" width="110" :show-overflow-tooltip="true" v-if="columns[11].visible" align="center" />
+      <el-table-column label="调度时间" align="center" width="160" v-if="columns[12].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.dispatchTime) || '-' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="已回写订单状态" align="center" width="130">
+      <el-table-column label="已回写订单状态" align="center" width="130" v-if="columns[13].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.lastReportedVsoState || '-' }}</span>
         </template>
@@ -356,7 +356,7 @@
         <el-descriptions-item label="已回写订单状态">{{ detail.lastReportedVsoState || '-' }}</el-descriptions-item>
         <el-descriptions-item label="拒收原因">{{ detail.rejectReason || '-' }}</el-descriptions-item>
       </el-descriptions>
-      <el-table :data="detailList" size="small" style="margin-top: 16px">
+      <el-table :data="detailList" style="margin-top: 16px">
         <el-table-column label="VIN" prop="vin" min-width="200" :show-overflow-tooltip="true"/>
         <el-table-column label="WMS 状态" prop="stateName" align="center" width="120"/>
         <el-table-column label="出库单号" prop="outboundOrderNum" align="center" width="220" :show-overflow-tooltip="true"/>
@@ -370,6 +370,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listTransportOrder,
   getTransportOrder,
@@ -387,10 +388,30 @@ import {listAllTransportRoute} from "@/api/completevehicle/transport/transportro
 import {listAllDriver} from "@/api/completevehicle/transport/driver";
 import {listAllLoadingVehicle} from "@/api/completevehicle/transport/loadingVehicle";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "运单号" },
+  { key: 1, label: "来源订单号" },
+  { key: 2, label: "运单状态" },
+  { key: 3, label: "承运商" },
+  { key: 4, label: "运输线路" },
+  { key: 5, label: "发车据点" },
+  { key: 6, label: "接车据点" },
+  { key: 7, label: "车牌" },
+  { key: 8, label: "VIN 数" },
+  { key: 9, label: "预计装车时间" },
+  { key: 10, label: "预计到达时间" },
+  { key: 11, label: "调度人" },
+  { key: 12, label: "调度时间" },
+  { key: 13, label: "已回写订单状态" }
+];
+
 export default {
   name: "TransportOrder",
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("TransportOrder", COLUMN_DEFS),
       loading: true,
       showSearch: true,
       total: 0,

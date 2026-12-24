@@ -74,11 +74,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['completeVehicle:warehouse:inventoryCount:add']"
         >新增
@@ -119,39 +116,39 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="inventoryCountList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="盘点单号" prop="orderNum" width="200"/>
-      <el-table-column label="盘点类型" align="center" width="120">
+      <el-table-column label="盘点单号" prop="orderNum" width="200" v-if="columns[0].visible" />
+      <el-table-column label="盘点类型" align="center" width="120" v-if="columns[1].visible" >
         <template slot-scope="scope">
           <el-tooltip :content="scope.row.type" placement="top">
             <span>{{ getInventoryCountTypeLabel(scope.row.type) }}</span>
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column label="仓库名称" prop="warehouseName"/>
-      <el-table-column label="储区代码" prop="storageAreaCode" width="100"/>
-      <el-table-column label="盘点状态" align="center" width="120">
+      <el-table-column label="仓库名称" prop="warehouseName" v-if="columns[2].visible" />
+      <el-table-column label="储区代码" prop="storageAreaCode" width="100" v-if="columns[3].visible" align="center" />
+      <el-table-column label="盘点状态" align="center" width="120" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <el-tooltip :content="scope.row.state" placement="top">
             <span>{{ getInventoryCountStateLabel(scope.row.state) }}</span>
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column label="盘点开始时间" align="center" prop="startTime" width="180">
+      <el-table-column label="盘点开始时间" align="center" prop="startTime" width="180" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.startTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="盘点结束时间" align="center" prop="endTime" width="180">
+      <el-table-column label="盘点结束时间" align="center" prop="endTime" width="180" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.endTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="180">
+      <el-table-column label="创建时间" align="center" prop="createTime" width="180" v-if="columns[7].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
@@ -228,6 +225,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listInventoryCount,
   getInventoryCount,
@@ -237,11 +235,25 @@ import {
 } from "@/api/completevehicle/warehouse/pdcinventorycount";
 import {listWarehouseByLevel,} from "@/api/completevehicle/warehouse/info";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "盘点单号" },
+  { key: 1, label: "盘点类型" },
+  { key: 2, label: "仓库名称" },
+  { key: 3, label: "储区代码" },
+  { key: 4, label: "盘点状态" },
+  { key: 5, label: "盘点开始时间" },
+  { key: 6, label: "盘点结束时间" },
+  { key: 7, label: "创建时间" }
+];
+
 export default {
   name: "InventoryCount",
   dicts: ['iov_inventory_count_type','iov_inventory_count_state'],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("InventoryCount", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

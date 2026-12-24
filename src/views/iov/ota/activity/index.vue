@@ -44,11 +44,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['ota:fota:activity:add']"
         >新增
@@ -89,14 +86,14 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="list" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" fixed="left"/>
-      <el-table-column label="活动名称" prop="name" min-width="150" show-overflow-tooltip fixed="left"/>
-      <el-table-column label="活动编码" prop="activityCode" width="200" fixed="left"/>
-      <el-table-column label="升级目的" prop="upgradePurpose" width="100" align="center">
+      <el-table-column label="活动名称" prop="name" min-width="150" show-overflow-tooltip fixed="left" v-if="columns[0].visible" />
+      <el-table-column label="活动编码" prop="activityCode" width="200" fixed="left" v-if="columns[1].visible" />
+      <el-table-column label="升级目的" prop="upgradePurpose" width="100" align="center" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <span v-if="scope.row.upgradePurpose === 1">缺陷修复</span>
           <span v-else-if="scope.row.upgradePurpose === 2">功能新增</span>
@@ -106,17 +103,17 @@
           <span v-else>未知</span>
         </template>
       </el-table-column>
-      <el-table-column label="活动开始时间" align="center" prop="startTime" width="140">
+      <el-table-column label="活动开始时间" align="center" prop="startTime" width="140" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.startTime, '{y}-{m}-{d} {h}:{i}') }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="活动结束时间" align="center" prop="endTime" width="140">
+      <el-table-column label="活动结束时间" align="center" prop="endTime" width="140" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.endTime, '{y}-{m}-{d} {h}:{i}') }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="活动状态" prop="state" width="80" align="center">
+      <el-table-column label="活动状态" prop="state" width="80" align="center" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <el-tag v-if="scope.row.state === 1" type="info" size="small">待提交</el-tag>
           <el-tag v-else-if="scope.row.state === 2" type="warning" size="small">待审核</el-tag>
@@ -128,17 +125,17 @@
           <el-tag v-else size="small">未知</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="是否基线" align="center" prop="baseline" width="80">
+      <el-table-column label="是否基线" align="center" prop="baseline" width="80" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.baseline ? 'success' : 'info'" size="small">{{ scope.row.baseline ? '是' : '否' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="型批相关" align="center" prop="isTypeApprovalRelevant" width="80">
+      <el-table-column label="型批相关" align="center" prop="isTypeApprovalRelevant" width="80" v-if="columns[7].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.isTypeApprovalRelevant ? 'warning' : 'info'" size="small">{{ scope.row.isTypeApprovalRelevant ? '是' : '否' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="型批评估" align="center" prop="typeApprovalAssessmentState" width="90">
+      <el-table-column label="型批评估" align="center" prop="typeApprovalAssessmentState" width="90" v-if="columns[8].visible" >
         <template slot-scope="scope">
           <span v-if="scope.row.typeApprovalAssessmentState === 0 || scope.row.typeApprovalAssessmentState == null">未评估</span>
           <el-tag v-else-if="scope.row.typeApprovalAssessmentState === 1" type="success" size="small">通过</el-tag>
@@ -146,8 +143,8 @@
           <span v-else>未知</span>
         </template>
       </el-table-column>
-      <el-table-column label="升级对象数" prop="upgradeTargetCount" width="90" align="center"/>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="140">
+      <el-table-column label="升级对象数" prop="upgradeTargetCount" width="90" align="center" v-if="columns[9].visible" />
+      <el-table-column label="创建时间" align="center" prop="createTime" width="140" v-if="columns[10].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d} {h}:{i}') }}</span>
         </template>
@@ -490,6 +487,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   addActivity,
   delActivity,
@@ -508,11 +506,28 @@ import {listArticle,} from "@/api/iov/ota/article";
 import {listBaseline} from "@/api/iov/ota/baseline";
 import {toEpochMillis, toIsoDateTime} from "@/utils/ruoyi";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "活动名称" },
+  { key: 1, label: "活动编码" },
+  { key: 2, label: "升级目的" },
+  { key: 3, label: "活动开始时间" },
+  { key: 4, label: "活动结束时间" },
+  { key: 5, label: "活动状态" },
+  { key: 6, label: "是否基线" },
+  { key: 7, label: "型批相关" },
+  { key: 8, label: "型批评估" },
+  { key: 9, label: "升级对象数" },
+  { key: 10, label: "创建时间" }
+];
+
 export default {
   name: "Activity",
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("Activity", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

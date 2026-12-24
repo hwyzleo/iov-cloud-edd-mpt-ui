@@ -14,21 +14,26 @@
             <span>{{ activityError }}</span>
             <el-button type="text" icon="el-icon-refresh" @click="getActivities">重试</el-button>
           </div>
-          <el-table v-else v-loading="activityLoading" :data="activities" size="small" empty-text="暂无关联活动">
-            <el-table-column label="活动ID" prop="activityId" width="90" align="center"/>
-            <el-table-column label="活动名称" prop="activityName" min-width="200" show-overflow-tooltip/>
-            <el-table-column label="活动状态" width="110" align="center">
+          
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns" @queryTable="getActivities" />
+    </el-row>
+
+    <el-table v-if="!activityError" v-loading="activityLoading" :data="activities" empty-text="暂无关联活动">
+            <el-table-column label="活动ID" prop="activityId" width="90" align="center" v-if="columns[0].visible" />
+            <el-table-column label="活动名称" prop="activityName" min-width="200" show-overflow-tooltip v-if="columns[1].visible" />
+            <el-table-column label="活动状态" width="110" align="center" v-if="columns[2].visible" >
               <template slot-scope="scope">
                 <el-tag size="mini" :type="activityStateType(scope.row.activityState)">
                   {{ activityStateLabel(scope.row.activityState) }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="任务数" prop="vehicleTaskCount" width="90" align="center"/>
-            <el-table-column label="最近任务时间" width="170" align="center">
+            <el-table-column label="任务数" prop="vehicleTaskCount" width="90" align="center" v-if="columns[3].visible" />
+            <el-table-column label="最近任务时间" width="170" align="center" v-if="columns[4].visible" >
               <template slot-scope="scope">{{ formatTime(scope.row.latestTaskTime) }}</template>
             </el-table-column>
-            <el-table-column label="操作" width="110" align="center">
+            <el-table-column label="操作" width="110" align="center" fixed="right" >
               <template slot-scope="scope">
                 <el-button size="mini" type="text" icon="el-icon-view"
                            @click="viewActivity(scope.row)"
@@ -47,7 +52,7 @@
             <span class="card-title">关联任务</span>
             <span class="card-sub">（全部历史，默认创建时间倒序）</span>
           </div>
-          <el-form :model="taskQuery" ref="taskForm" size="small" :inline="true">
+          <el-form :model="taskQuery" ref="taskForm" size="small" :inline="true" v-show="showSearch" >
             <el-form-item label="活动ID" prop="activityId">
               <el-input v-model="taskQuery.activityId" placeholder="活动ID" clearable style="width: 120px"
                         @keyup.enter.native="handleTaskQuery"/>
@@ -79,34 +84,39 @@
             <span>{{ taskError }}</span>
             <el-button type="text" icon="el-icon-refresh" @click="getTasks">重试</el-button>
           </div>
-          <el-table v-else v-loading="taskLoading" :data="tasks" size="small" empty-text="暂无关联任务">
-            <el-table-column label="任务ID" prop="taskId" width="80" align="center"/>
-            <el-table-column label="任务名称" prop="taskName" min-width="160" show-overflow-tooltip/>
-            <el-table-column label="活动名称" prop="activityName" min-width="150" show-overflow-tooltip/>
-            <el-table-column label="阶段" width="90" align="center">
+          
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns2" @queryTable="handleTaskQuery" />
+    </el-row>
+
+    <el-table v-if="!taskError" v-loading="taskLoading" :data="tasks" empty-text="暂无关联任务">
+            <el-table-column label="任务ID" prop="taskId" width="80" align="center" v-if="columns2[0].visible" />
+            <el-table-column label="任务名称" prop="taskName" min-width="160" show-overflow-tooltip v-if="columns2[1].visible" />
+            <el-table-column label="活动名称" prop="activityName" min-width="150" show-overflow-tooltip v-if="columns2[2].visible" />
+            <el-table-column label="阶段" width="90" align="center" v-if="columns2[3].visible" >
               <template slot-scope="scope">{{ taskPhaseLabel(scope.row.taskPhase) }}</template>
             </el-table-column>
-            <el-table-column label="任务状态" width="100" align="center">
+            <el-table-column label="任务状态" width="100" align="center" v-if="columns2[4].visible" >
               <template slot-scope="scope">{{ taskStateLabel(scope.row.taskState) }}</template>
             </el-table-column>
-            <el-table-column label="车辆任务状态" width="120" align="center">
+            <el-table-column label="车辆任务状态" width="120" align="center" v-if="columns2[5].visible" >
               <template slot-scope="scope">{{ vehicleTaskStatusLabel(scope.row.vehicleTaskStatus) }}</template>
             </el-table-column>
-            <el-table-column label="结果代码" prop="resultCode" width="100" align="center">
+            <el-table-column label="结果代码" prop="resultCode" width="100" align="center" v-if="columns2[6].visible" >
               <template slot-scope="scope">{{ scope.row.resultCode || '--' }}</template>
             </el-table-column>
-            <el-table-column label="发布时间" width="160" align="center">
+            <el-table-column label="发布时间" width="160" align="center" v-if="columns2[7].visible" >
               <template slot-scope="scope">{{ formatTime(scope.row.releaseAt) }}</template>
             </el-table-column>
-            <el-table-column label="执行窗口" width="300" align="center">
+            <el-table-column label="执行窗口" width="300" align="center" v-if="columns2[8].visible" >
               <template slot-scope="scope">
                 {{ formatTime(scope.row.startTime) }} ~ {{ formatTime(scope.row.endTime) }}
               </template>
             </el-table-column>
-            <el-table-column label="创建时间" width="160" align="center">
+            <el-table-column label="创建时间" width="160" align="center" v-if="columns2[9].visible" >
               <template slot-scope="scope">{{ formatTime(scope.row.createTime) }}</template>
             </el-table-column>
-            <el-table-column label="操作" width="170" align="center">
+            <el-table-column label="操作" width="170" align="center" fixed="right" >
               <template slot-scope="scope">
                 <el-button size="mini" type="text" icon="el-icon-view"
                            @click="viewTask(scope.row)"
@@ -147,6 +157,9 @@
             </el-descriptions-item>
           </el-descriptions>
 
+          <el-row v-if="inventoryData" :gutter="10" class="mb8 list-toolbar">
+            <right-toolbar :columns="columns3" @queryTable="getInventory" />
+          </el-row>
           <el-collapse v-if="inventoryData" style="margin-top: 16px">
             <el-collapse-item v-for="ecu in (inventoryData.ecuList || [])" :key="ecu.ecuId" :name="ecu.ecuId">
               <template slot="title">
@@ -160,17 +173,17 @@
                 </span>
               </template>
 
-              <el-table :data="ecu.softwareUnits || []" size="mini" empty-text="暂无软件单元">
-                <el-table-column label="Target" prop="softwareTargetCode" min-width="140" show-overflow-tooltip/>
-                <el-table-column label="软件零件号" prop="softwarePartNumber" min-width="150" show-overflow-tooltip/>
-                <el-table-column label="版本" prop="swVersion" width="130"/>
-                <el-table-column label="Slot" width="80" align="center">
+              <el-table :data="ecu.softwareUnits || []" empty-text="暂无软件单元">
+                <el-table-column label="Target" prop="softwareTargetCode" min-width="140" show-overflow-tooltip v-if="columns3[0].visible" />
+                <el-table-column label="软件零件号" prop="softwarePartNumber" min-width="150" show-overflow-tooltip v-if="columns3[1].visible" />
+                <el-table-column label="版本" prop="swVersion" width="130" v-if="columns3[2].visible" />
+                <el-table-column label="Slot" width="80" align="center" v-if="columns3[3].visible" >
                   <template slot-scope="scope">{{ scope.row.slot || '--' }}</template>
                 </el-table-column>
-                <el-table-column label="Active" width="80" align="center">
+                <el-table-column label="Active" width="80" align="center" v-if="columns3[4].visible" >
                   <template slot-scope="scope">{{ scope.row.active ? '是' : '否' }}</template>
                 </el-table-column>
-                <el-table-column label="Digest" min-width="200" show-overflow-tooltip>
+                <el-table-column label="Digest" min-width="200" show-overflow-tooltip v-if="columns3[5].visible" >
                   <template slot-scope="scope">{{ scope.row.digest || '--' }}</template>
                 </el-table-column>
               </el-table>
@@ -212,6 +225,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   getVehicleInventory,
   listVehicleActivities,
@@ -230,10 +244,50 @@ import {
   vehicleTaskStatusLabel
 } from './constants'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "活动ID" },
+  { key: 1, label: "活动名称" },
+  { key: 2, label: "活动状态" },
+  { key: 3, label: "任务数" },
+  { key: 4, label: "最近任务时间" }
+];
+
+// 列显隐定义（columns2，与表格列顺序一致）
+const COLUMN_DEFS_2 = [
+  { key: 0, label: "任务ID" },
+  { key: 1, label: "任务名称" },
+  { key: 2, label: "活动名称" },
+  { key: 3, label: "阶段" },
+  { key: 4, label: "任务状态" },
+  { key: 5, label: "车辆任务状态" },
+  { key: 6, label: "结果代码" },
+  { key: 7, label: "发布时间" },
+  { key: 8, label: "执行窗口" },
+  { key: 9, label: "创建时间" }
+];
+
+// 列显隐定义（columns3，与表格列顺序一致）
+const COLUMN_DEFS_3 = [
+  { key: 0, label: "Target" },
+  { key: 1, label: "软件零件号" },
+  { key: 2, label: "版本" },
+  { key: 3, label: "Slot" },
+  { key: 4, label: "Active" },
+  { key: 5, label: "Digest" }
+];
+
 export default {
   name: 'VehicleUpgradeDetail',
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns2: loadListColumns("VehicleUpgradeDetail#columns2", COLUMN_DEFS_2),
+      columns3: loadListColumns("VehicleUpgradeDetail#columns3", COLUMN_DEFS_3),
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("VehicleUpgradeDetail", COLUMN_DEFS),
+      // 显示搜索条件
+      showSearch: true,
       vin: this.$route.params.vin || this.$route.query.vin || '',
       activeTab: this.$route.query.tab === 'inventory' ? 'inventory' : 'relation',
       taskStateOptions: TASK_STATE_OPTIONS,

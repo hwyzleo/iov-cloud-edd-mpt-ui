@@ -29,11 +29,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['ota:fota:softwarePackage:add']"
         >新增
@@ -74,26 +71,26 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="list" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="软件包名称" prop="packageName" min-width="200" fixed="left"/>
-      <el-table-column label="设备" prop="deviceCode" width="200" align="left" fixed="left"/>
-      <el-table-column label="软件包类型" prop="packageType" width="90" align="center" fixed="left">
+      <el-table-column label="软件包名称" prop="packageName" min-width="200" fixed="left" v-if="columns[0].visible" />
+      <el-table-column label="设备" prop="deviceCode" width="200" align="left" fixed="left" v-if="columns[1].visible" />
+      <el-table-column label="软件包类型" prop="packageType" width="90" align="center" fixed="left" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <span v-if="scope.row.packageType==='FULL'">全量</span>
           <span v-if="scope.row.packageType==='DELTA'">差分</span>
         </template>
       </el-table-column>
-      <el-table-column label="软件包状态" prop="packageState" width="90" align="center" fixed="left">
+      <el-table-column label="软件包状态" prop="packageState" width="90" align="center" fixed="left" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <el-tag :type="getPackageStateTagType(scope.row.packageState)">{{ getPackageStateLabel(scope.row.packageState) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="软件零件号" prop="softwarePn" width="120" align="center"/>
-      <el-table-column label="适配级别" prop="packageAdaptiveLevel" width="120" align="center">
+      <el-table-column label="软件零件号" prop="softwarePn" width="120" align="center" v-if="columns[4].visible" />
+      <el-table-column label="适配级别" prop="packageAdaptiveLevel" width="120" align="center" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span v-if="scope.row.packageAdaptiveLevel === 1">基础版本及以下</span>
           <span v-else-if="scope.row.packageAdaptiveLevel === 2">基础版本及以上</span>
@@ -101,14 +98,14 @@
           <span v-else>未知</span>
         </template>
       </el-table-column>
-      <el-table-column label="适配总成零件号" prop="adaptiveAssemblyPn" width="120" align="center"/>
-      <el-table-column label="是否OTA包" prop="ota" width="90" align="center">
+      <el-table-column label="适配总成零件号" prop="adaptiveAssemblyPn" width="120" align="center" v-if="columns[6].visible" />
+      <el-table-column label="是否OTA包" prop="ota" width="90" align="center" v-if="columns[7].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.ota ? '是' : '否' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="软件包来源" prop="packageSource" width="90" align="center"/>
-      <el-table-column label="发布时间" align="center" prop="releaseDate" width="120">
+      <el-table-column label="软件包来源" prop="packageSource" width="90" align="center" v-if="columns[8].visible" />
+      <el-table-column label="发布时间" align="center" prop="releaseDate" width="120" v-if="columns[9].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.releaseDate, '{y}-{m}-{d}') }}</span>
         </template>
@@ -324,6 +321,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listSoftwarePackage,
   getSoftwarePackage,
@@ -341,11 +339,27 @@ import {
   listPart
 } from "@/api/mdm/part";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "软件包名称" },
+  { key: 1, label: "设备" },
+  { key: 2, label: "软件包类型" },
+  { key: 3, label: "软件包状态" },
+  { key: 4, label: "软件零件号" },
+  { key: 5, label: "适配级别" },
+  { key: 6, label: "适配总成零件号" },
+  { key: 7, label: "是否OTA包" },
+  { key: 8, label: "软件包来源" },
+  { key: 9, label: "发布时间" }
+];
+
 export default {
   name: "SoftwarePackage",
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("SoftwarePackage", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

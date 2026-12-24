@@ -42,11 +42,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['mdm:variant:add']"
         >新增</el-button>
@@ -73,29 +70,29 @@
           v-hasPermi="['mdm:variant:remove']"
         >删除</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="variantList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="版本代码" prop="code" width="140"/>
-      <el-table-column label="版本名称" prop="name"/>
-      <el-table-column label="本地化名称" prop="nameLocal"/>
-      <el-table-column label="车型代码" prop="modelCode" width="100" align="center"/>
-      <el-table-column label="状态" align="center" width="80">
+      <el-table-column label="版本代码" prop="code" width="140" v-if="columns[0].visible" />
+      <el-table-column label="版本名称" prop="name" v-if="columns[1].visible" />
+      <el-table-column label="本地化名称" prop="nameLocal" v-if="columns[2].visible" />
+      <el-table-column label="车型代码" prop="modelCode" width="100" align="center" v-if="columns[3].visible" />
+      <el-table-column label="状态" align="center" width="80" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.status === 'ACTIVE' ? 'success' : scope.row.status === 'INACTIVE' ? 'info' : scope.row.status === 'DEPRECATED' ? 'danger' : 'warning'">
             {{ scope.row.status === 'ACTIVE' ? '启用' : scope.row.status === 'INACTIVE' ? '停用' : scope.row.status === 'DEPRECATED' ? '废弃' : '草稿' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="版本" prop="version" width="60" align="center"/>
-      <el-table-column label="创建时间" align="center" width="160">
+      <el-table-column label="版本" prop="version" width="60" align="center" v-if="columns[5].visible" />
+      <el-table-column label="创建时间" align="center" width="160" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="260" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="260" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -235,16 +232,16 @@
         </el-form-item>
       </el-form>
 
-      <el-table v-loading="bindingLoading" :data="bindingList" size="small">
+      <el-table v-loading="bindingLoading" :data="bindingList">
         <el-table-column label="选项码" prop="optionCodeCode" width="180"/>
         <el-table-column label="选项族" prop="optionFamilyCode" width="180"/>
-        <el-table-column label="创建人" prop="createBy" width="120"/>
+        <el-table-column label="创建人" prop="createBy" width="120" align="center" />
         <el-table-column label="创建时间" align="center" width="160">
           <template slot-scope="scope">
             <span>{{ parseTime(scope.row.createTime) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" width="100">
+        <el-table-column label="操作" align="center" width="100" fixed="right" >
           <template slot-scope="scope">
             <el-button
               size="mini"
@@ -283,6 +280,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listVariant,
   getVariant,
@@ -302,6 +300,17 @@ import { listOptionFamily } from "@/api/mdm/optionFamily";
 import { listOptionCode } from "@/api/mdm/optionCode";
 import HistorySnapshot from "@/components/HistorySnapshot/index.vue";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "版本代码" },
+  { key: 1, label: "版本名称" },
+  { key: 2, label: "本地化名称" },
+  { key: 3, label: "车型代码" },
+  { key: 4, label: "状态" },
+  { key: 5, label: "版本" },
+  { key: 6, label: "创建时间" }
+];
+
 export default {
   name: "MdmVariant",
   components: {
@@ -310,6 +319,8 @@ export default {
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("MdmVariant", COLUMN_DEFS),
       loading: true,
       ids: [],
       codes: [],

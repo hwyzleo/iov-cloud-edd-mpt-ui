@@ -58,11 +58,8 @@
             </el-form>
             <el-row :gutter="10" class="mb8">
               <el-col :span="1.5">
-                <el-button
-                  type="primary"
+                <el-button type="primary" size="mini" icon="el-icon-plus"
                   plain
-                  icon="el-icon-plus"
-                  size="mini"
                   @click="handleAdd"
                   v-hasPermi="['org:dealership:info:add']"
                 >新增
@@ -103,16 +100,16 @@
                 >导出
                 </el-button>
               </el-col>
-              <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+              <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
             </el-row>
 
             <el-table v-loading="loading" :data="dealershipList" @selection-change="handleSelectionChange">
               <el-table-column type="selection" width="55" align="center"/>
-              <el-table-column label="门店代码" prop="code" width="120"/>
-              <el-table-column label="门店全称" prop="name" width="200"/>
-              <el-table-column label="门店地址" prop="address" width="300"/>
-              <el-table-column label="排序" prop="sort" align="center"/>
-              <el-table-column label="创建时间" align="center" prop="createTime" width="180">
+              <el-table-column label="门店代码" prop="code" width="120" v-if="columns[0].visible" align="center" />
+              <el-table-column label="门店全称" prop="name" width="200" v-if="columns[1].visible" />
+              <el-table-column label="门店地址" prop="address" width="300" v-if="columns[2].visible" />
+              <el-table-column label="排序" prop="sort" align="center" v-if="columns[3].visible" />
+              <el-table-column label="创建时间" align="center" prop="createTime" width="180" v-if="columns[4].visible" >
                 <template slot-scope="scope">
                   <span>{{ parseTime(scope.row.createTime) }}</span>
                 </template>
@@ -298,6 +295,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listDealership,
   getDealership,
@@ -311,12 +309,23 @@ import '@riophae/vue-treeselect/dist/vue-treeselect.css'
 import { Pane, Splitpanes } from 'splitpanes'
 import 'splitpanes/dist/splitpanes.css'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "门店代码" },
+  { key: 1, label: "门店全称" },
+  { key: 2, label: "门店地址" },
+  { key: 3, label: "排序" },
+  { key: 4, label: "创建时间" }
+];
+
 export default {
   name: 'Dealership',
   dicts: [],
   components: { Treeselect, Splitpanes, Pane },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("Dealership", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

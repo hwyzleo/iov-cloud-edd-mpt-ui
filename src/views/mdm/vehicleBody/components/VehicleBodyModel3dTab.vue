@@ -33,27 +33,27 @@
       <el-col :span="1.5">
         <el-button v-hasPermi="['mdm:product:vehicleBody:model3d:add']" type="primary" plain icon="el-icon-plus" size="mini" @click="handleUpload">上传 3D 车模</el-button>
       </el-col>
-      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" />
+      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" :columns="columns" />
     </el-row>
 
     <el-table v-loading="loading" :data="list">
-      <el-table-column label="ID" prop="id" width="70" align="center" />
-      <el-table-column label="车型" prop="modelCode" min-width="180" show-overflow-tooltip>
+      <el-table-column label="ID" prop="id" width="70" align="center" v-if="columns[0].visible" />
+      <el-table-column label="车型" prop="modelCode" min-width="180" show-overflow-tooltip v-if="columns[1].visible" >
         <template slot-scope="scope">{{ getModelLabel(scope.row.modelCode) }}</template>
       </el-table-column>
-      <el-table-column label="版本" prop="variantCode" min-width="150" show-overflow-tooltip>
+      <el-table-column label="版本" prop="variantCode" min-width="150" show-overflow-tooltip v-if="columns[2].visible" >
         <template slot-scope="scope">{{ getVariantLabel(scope.row.variantCode) }}</template>
       </el-table-column>
-      <el-table-column label="车身颜色" prop="bodyColorOptionCode" min-width="190" show-overflow-tooltip>
+      <el-table-column label="车身颜色" prop="bodyColorOptionCode" min-width="190" show-overflow-tooltip v-if="columns[3].visible" >
         <template slot-scope="scope">{{ getColorLabel(scope.row.bodyColorOptionCode) }}</template>
       </el-table-column>
-      <el-table-column label="GLB" min-width="120" align="center">
+      <el-table-column label="GLB" min-width="120" align="center" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <el-tag :type="getUploadTagType(scope.row.glbUploadStatus)">{{ getUploadLabel(scope.row.glbUploadStatus) }}</el-tag>
           <div v-if="scope.row.glbSizeBytes" class="file-meta">{{ formatBytes(scope.row.glbSizeBytes) }}</div>
         </template>
       </el-table-column>
-      <el-table-column label="USDZ" min-width="120" align="center">
+      <el-table-column label="USDZ" min-width="120" align="center" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <template v-if="scope.row.usdzUploadStatus || scope.row.usdzObjectId">
             <el-tag :type="getUploadTagType(scope.row.usdzUploadStatus)">{{ getUploadLabel(scope.row.usdzUploadStatus) }}</el-tag>
@@ -62,18 +62,18 @@
           <span v-else>未上传</span>
         </template>
       </el-table-column>
-      <el-table-column label="生命周期" prop="status" width="100" align="center">
+      <el-table-column label="生命周期" prop="status" width="100" align="center" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <el-tag :type="getStatusTagType(scope.row.status)">{{ getStatusLabel(scope.row.status) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="版本号" prop="version" width="70" align="center" />
-      <el-table-column label="当前 GLB 对象" prop="glbObjectId" min-width="150" show-overflow-tooltip />
-      <el-table-column label="当前 USDZ 对象" prop="usdzObjectId" min-width="150" show-overflow-tooltip>
+      <el-table-column label="版本号" prop="version" width="70" align="center" v-if="columns[7].visible" />
+      <el-table-column label="当前 GLB 对象" prop="glbObjectId" min-width="150" show-overflow-tooltip v-if="columns[8].visible" />
+      <el-table-column label="当前 USDZ 对象" prop="usdzObjectId" min-width="150" show-overflow-tooltip v-if="columns[9].visible" >
         <template slot-scope="scope">{{ scope.row.usdzObjectId || '—' }}</template>
       </el-table-column>
-      <el-table-column label="说明" prop="description" min-width="150" show-overflow-tooltip />
-      <el-table-column label="修改时间" align="center" width="140">
+      <el-table-column label="说明" prop="description" min-width="150" show-overflow-tooltip v-if="columns[10].visible" />
+      <el-table-column label="修改时间" align="center" width="140" v-if="columns[11].visible" >
         <template slot-scope="scope"><span>{{ parseTime(scope.row.modifyTime, "{y}-{m}-{d} {h}:{i}") }}</span></template>
       </el-table-column>
       <el-table-column label="操作" align="center" width="400" fixed="right" class-name="small-padding fixed-width">
@@ -249,7 +249,7 @@
 
     <!-- 历史对话框 -->
     <el-dialog title="3D 车模历史" :visible.sync="historyOpen" width="1100px" append-to-body>
-      <el-table v-loading="historyLoading" :data="historyList" size="small" border max-height="420">
+      <el-table v-loading="historyLoading" :data="historyList" max-height="420">
         <el-table-column label="操作类型" prop="operationType" width="110" align="center" />
         <el-table-column label="业务版本" prop="version" width="90" align="center" />
         <el-table-column label="生命周期" prop="status" width="100" align="center">
@@ -281,6 +281,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listVehicleBodyModel3ds,
   createVehicleBodyModel3dUpload,
@@ -312,6 +313,22 @@ const STATUS_TAG_MAP = { 'DRAFT': 'warning', 'ACTIVE': 'success', 'INACTIVE': 'i
 const UPLOAD_MAP = { 'PENDING': '待上传', 'UPLOADED': '已确认', 'FAILED': '失败' }
 const UPLOAD_TAG_MAP = { 'PENDING': 'warning', 'UPLOADED': 'success', 'FAILED': 'danger' }
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "ID" },
+  { key: 1, label: "车型" },
+  { key: 2, label: "版本" },
+  { key: 3, label: "车身颜色" },
+  { key: 4, label: "GLB" },
+  { key: 5, label: "USDZ" },
+  { key: 6, label: "生命周期" },
+  { key: 7, label: "版本号" },
+  { key: 8, label: "当前 GLB 对象" },
+  { key: 9, label: "当前 USDZ 对象" },
+  { key: 10, label: "说明" },
+  { key: 11, label: "修改时间" }
+];
+
 export default {
   name: 'VehicleBodyModel3dTab',
   props: {
@@ -321,6 +338,8 @@ export default {
   },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("VehicleBodyModel3dTab", COLUMN_DEFS),
       showSearch: true,
       loading: true,
       list: [],

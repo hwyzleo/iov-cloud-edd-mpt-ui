@@ -71,7 +71,7 @@
     </el-form>
 
     <el-row :gutter="10" class="mb8">
-      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" />
+      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" :columns="columns" />
     </el-row>
 
     <el-alert
@@ -83,25 +83,25 @@
     />
 
     <el-table v-loading="loading" :data="list">
-      <el-table-column label="ID" prop="id" width="80" align="center" />
-      <el-table-column label="operationId" prop="operationId" min-width="180" show-overflow-tooltip />
-      <el-table-column label="eventType" prop="eventType" min-width="190" show-overflow-tooltip />
-      <el-table-column label="账号ID" prop="accountId" width="130" show-overflow-tooltip />
-      <el-table-column label="模板代码" prop="templateCode" min-width="170" show-overflow-tooltip />
-      <el-table-column label="状态" width="150" align="center">
+      <el-table-column label="ID" prop="id" width="80" align="center" v-if="columns[0].visible" />
+      <el-table-column label="operationId" prop="operationId" min-width="180" show-overflow-tooltip v-if="columns[1].visible" />
+      <el-table-column label="eventType" prop="eventType" min-width="190" show-overflow-tooltip v-if="columns[2].visible" align="center" />
+      <el-table-column label="账号ID" prop="accountId" width="130" show-overflow-tooltip v-if="columns[3].visible" />
+      <el-table-column label="模板代码" prop="templateCode" min-width="170" show-overflow-tooltip v-if="columns[4].visible" />
+      <el-table-column label="状态" width="150" align="center" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <el-tag :type="stateTagType(scope.row.state)" size="mini">
             {{ stateLabel(scope.row.state) }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="重试次数" prop="retryCount" width="90" align="center" />
-      <el-table-column label="外部结果码" prop="externalCode" width="110" align="center" />
-      <el-table-column label="失败原因" prop="failReason" min-width="150" show-overflow-tooltip />
-      <el-table-column label="业务发生时间" width="170" align="center">
+      <el-table-column label="重试次数" prop="retryCount" width="90" align="center" v-if="columns[6].visible" />
+      <el-table-column label="外部结果码" prop="externalCode" width="110" align="center" v-if="columns[7].visible" />
+      <el-table-column label="失败原因" prop="failReason" min-width="150" show-overflow-tooltip v-if="columns[8].visible" />
+      <el-table-column label="业务发生时间" width="170" align="center" v-if="columns[9].visible" >
         <template slot-scope="scope">{{ time(scope.row.occurredAt) }}</template>
       </el-table-column>
-      <el-table-column label="受理时间" width="170" align="center">
+      <el-table-column label="受理时间" width="170" align="center" v-if="columns[10].visible" >
         <template slot-scope="scope">{{ time(scope.row.createTime) }}</template>
       </el-table-column>
       <el-table-column label="操作" width="90" align="center" fixed="right">
@@ -127,6 +127,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 /**
  * 推送记录查询页（EDD-UMR-DSN-CR-003 §5.3）。
  *
@@ -143,11 +144,28 @@ import {
 } from '@/utils/edd/umr/pushRecord'
 import PushRecordDetailDrawer from './components/PushRecordDetailDrawer'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "ID" },
+  { key: 1, label: "操作标识" },
+  { key: 2, label: "事件类型" },
+  { key: 3, label: "账号ID" },
+  { key: 4, label: "模板代码" },
+  { key: 5, label: "状态" },
+  { key: 6, label: "重试次数" },
+  { key: 7, label: "外部结果码" },
+  { key: 8, label: "失败原因" },
+  { key: 9, label: "业务发生时间" },
+  { key: 10, label: "受理时间" }
+];
+
 export default {
   name: 'UmrPushRecord',
   components: { PushRecordDetailDrawer },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("UmrPushRecord", COLUMN_DEFS),
       loading: false,
       showSearch: true,
       total: 0,

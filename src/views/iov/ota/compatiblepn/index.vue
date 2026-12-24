@@ -44,11 +44,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['ota:fota:compatiblePn:add']"
         >新增
@@ -89,27 +86,27 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="list" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="设备" prop="deviceCode" width="200"/>
-      <el-table-column label="分类" prop="type" width="150">
+      <el-table-column label="设备" prop="deviceCode" width="200" v-if="columns[0].visible" />
+      <el-table-column label="分类" prop="type" width="150" v-if="columns[1].visible" align="center" >
         <template slot-scope="scope">
           <span>{{ scope.row.type === 1 ? '软件零件号' : '硬件零件号' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="零件号" prop="pn" width="150"/>
-      <el-table-column label="兼容零件号" prop="compatiblePn">
+      <el-table-column label="零件号" prop="pn" width="150" v-if="columns[2].visible" />
+      <el-table-column label="兼容零件号" prop="compatiblePn" v-if="columns[3].visible" >
       </el-table-column>
-      <el-table-column label="描述" prop="description" width="150"/>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="180">
+      <el-table-column label="描述" prop="description" width="150" v-if="columns[4].visible" />
+      <el-table-column label="创建时间" align="center" prop="createTime" width="180" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -186,6 +183,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   addCompatiblePn,
   delCompatiblePn,
@@ -197,11 +195,23 @@ import {
   listAllVehicleNode
 } from "@/api/mdm/vehicleNode";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "设备" },
+  { key: 1, label: "分类" },
+  { key: 2, label: "零件号" },
+  { key: 3, label: "兼容零件号" },
+  { key: 4, label: "描述" },
+  { key: 5, label: "创建时间" }
+];
+
 export default {
   name: "CompatiblePn",
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("CompatiblePn", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

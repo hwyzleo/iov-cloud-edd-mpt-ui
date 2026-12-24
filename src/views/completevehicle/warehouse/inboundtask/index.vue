@@ -77,33 +77,33 @@
     </el-form>
 
     <el-row :gutter="10" class="mb8">
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="inboundTaskList">
-      <el-table-column label="任务号" prop="orderNum" width="220" show-overflow-tooltip/>
-      <el-table-column label="来源系统" prop="sourceSystem" width="120" show-overflow-tooltip/>
-      <el-table-column label="来源单号" prop="sourceOrderNum" width="200" show-overflow-tooltip/>
-      <el-table-column label="车架号" prop="vin" width="180" show-overflow-tooltip/>
-      <el-table-column label="目标仓库" prop="warehouseCode" width="140" show-overflow-tooltip/>
-      <el-table-column label="状态" align="center" width="110">
+      <el-table-column label="任务号" prop="orderNum" width="220" show-overflow-tooltip v-if="columns[0].visible" />
+      <el-table-column label="来源系统" prop="sourceSystem" width="120" show-overflow-tooltip v-if="columns[1].visible" align="center" />
+      <el-table-column label="来源单号" prop="sourceOrderNum" width="200" show-overflow-tooltip v-if="columns[2].visible" align="center" />
+      <el-table-column label="车架号" prop="vin" width="180" show-overflow-tooltip v-if="columns[3].visible" />
+      <el-table-column label="目标仓库" prop="warehouseCode" width="140" show-overflow-tooltip v-if="columns[4].visible" />
+      <el-table-column label="状态" align="center" width="110" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <el-tooltip :content="scope.row.state || '-'" placement="top">
             <span>{{ inboundTaskStateLabel(scope.row.state) }}</span>
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column label="预计到达时间" align="center" width="150">
+      <el-table-column label="预计到达时间" align="center" width="150" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.estimatedArrivalTime) || '-' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="到达时间" align="center" width="150">
+      <el-table-column label="到达时间" align="center" width="150" v-if="columns[7].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.arrivalTime) || '-' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="入库时间" align="center" width="150">
+      <el-table-column label="入库时间" align="center" width="150" v-if="columns[8].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.inboundTime) || '-' }}</span>
         </template>
@@ -229,6 +229,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listInboundTask,
   arrivalInboundTask,
@@ -245,11 +246,26 @@ import {
   inboundTaskStateLabel
 } from "@/views/completevehicle/warehouse/wmsLabels";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "任务号" },
+  { key: 1, label: "来源系统" },
+  { key: 2, label: "来源单号" },
+  { key: 3, label: "车架号" },
+  { key: 4, label: "目标仓库" },
+  { key: 5, label: "状态" },
+  { key: 6, label: "预计到达时间" },
+  { key: 7, label: "到达时间" },
+  { key: 8, label: "入库时间" }
+];
+
 export default {
   name: "InboundNotice",
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("InboundNotice", COLUMN_DEFS),
       loading: true,
       showSearch: true,
       total: 0,

@@ -41,11 +41,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['mdm:vehicleNode:add']"
         >新增</el-button>
@@ -82,48 +79,48 @@
           v-hasPermi="['mdm:vehicleNode:export']"
         >导出</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="vehicleNodeList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" />
-      <el-table-column label="节点编码" prop="nodeCode" width="150" fixed="left" />
-      <el-table-column label="节点名称" prop="name" min-width="200" fixed="left" />
-      <el-table-column label="本地化名称" prop="nameLocal" min-width="200" />
-      <el-table-column label="节点类型" prop="nodeType" width="110" align="center">
+      <el-table-column label="节点编码" prop="nodeCode" width="150" fixed="left" v-if="columns[0].visible" align="center" />
+      <el-table-column label="节点名称" prop="name" min-width="200" fixed="left" v-if="columns[1].visible" align="center" />
+      <el-table-column label="本地化名称" prop="nameLocal" min-width="200" v-if="columns[2].visible" />
+      <el-table-column label="节点类型" prop="nodeType" width="110" align="center" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <el-tag>{{ nodeTypeMap[scope.row.nodeType] || scope.row.nodeType }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="功能域" prop="functionalDomain" width="110" align="center">
+      <el-table-column label="功能域" prop="functionalDomain" width="110" align="center" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <el-tag type="warning">{{ functionalDomainMap[scope.row.functionalDomain] || scope.row.functionalDomain }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="核心节点" prop="isCoreNode" width="80" align="center">
+      <el-table-column label="核心节点" prop="isCoreNode" width="80" align="center" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.isCoreNode ? 'danger' : 'info'">{{ scope.row.isCoreNode ? '是' : '否' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="OTA支持类型" prop="otaSupportType" width="100" align="center">
+      <el-table-column label="OTA支持类型" prop="otaSupportType" width="100" align="center" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ otaSupportTypeMap[scope.row.otaSupportType] || scope.row.otaSupportType }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="HSM能力" prop="hsmCapability" width="110" align="center">
+      <el-table-column label="HSM能力" prop="hsmCapability" width="110" align="center" v-if="columns[7].visible" >
         <template slot-scope="scope">
           <el-tag :type="hsmCapabilityTagType(scope.row.hsmCapability)">{{ hsmCapabilityMap[scope.row.hsmCapability] || scope.row.hsmCapability || '-' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="状态" prop="status" width="70" align="center">
+      <el-table-column label="状态" prop="status" width="70" align="center" v-if="columns[8].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.status === 'ACTIVE' ? 'success' : scope.row.status === 'INACTIVE' ? 'info' : scope.row.status === 'DEPRECATED' ? 'danger' : 'warning'">
             {{ statusMap[scope.row.status] || scope.row.status }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="版本" prop="version" width="60" align="center" />
-      <el-table-column label="创建时间" align="center" width="140">
+      <el-table-column label="版本" prop="version" width="60" align="center" v-if="columns[9].visible" />
+      <el-table-column label="创建时间" align="center" width="140" v-if="columns[10].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d} {h}:{i}') }}</span>
         </template>
@@ -263,6 +260,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listVehicleNode,
   getVehicleNode,
@@ -275,6 +273,21 @@ import {
 import { listAllDeviceCategory } from "@/api/mdm/deviceCategory";
 import HistorySnapshot from "@/components/HistorySnapshot/index.vue";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "节点编码" },
+  { key: 1, label: "节点名称" },
+  { key: 2, label: "本地化名称" },
+  { key: 3, label: "节点类型" },
+  { key: 4, label: "功能域" },
+  { key: 5, label: "核心节点" },
+  { key: 6, label: "OTA支持类型" },
+  { key: 7, label: "HSM能力" },
+  { key: 8, label: "状态" },
+  { key: 9, label: "版本" },
+  { key: 10, label: "创建时间" }
+];
+
 export default {
   name: "MdmVehicleNode",
   components: {
@@ -283,6 +296,8 @@ export default {
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("MdmVehicleNode", COLUMN_DEFS),
       loading: true,
       ids: [],
       nodeCodes: [],

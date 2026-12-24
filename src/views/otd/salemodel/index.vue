@@ -53,11 +53,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['otd:saleModel:add']"
         >新增
@@ -98,15 +95,15 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"/>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" />
     </el-row>
 
     <el-table v-loading="loading" :data="saleModelList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="销售代码" prop="saleModelCode" width="120"/>
-      <el-table-column label="销售车型名称" prop="modelName" show-overflow-tooltip/>
-      <el-table-column label="车系代码" prop="carlineCode" width="100" align="center"/>
-      <el-table-column label="启用意向金" align="center" width="100">
+      <el-table-column label="销售代码" prop="saleModelCode" width="120" v-if="columns[0].visible" align="center" />
+      <el-table-column label="销售车型名称" prop="modelName" show-overflow-tooltip v-if="columns[1].visible" />
+      <el-table-column label="车系代码" prop="carlineCode" width="100" align="center" v-if="columns[2].visible" />
+      <el-table-column label="启用意向金" align="center" width="100" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <el-switch
             v-model="scope.row.earnestMoney"
@@ -116,7 +113,7 @@
           />
         </template>
       </el-table-column>
-      <el-table-column label="启用定金" align="center" width="100">
+      <el-table-column label="启用定金" align="center" width="100" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <el-switch
             v-model="scope.row.downPayment"
@@ -126,19 +123,19 @@
           />
         </template>
       </el-table-column>
-      <el-table-column label="上下架状态" align="center" width="100">
+      <el-table-column label="上下架状态" align="center" width="100" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <el-tag v-if="scope.row.listingStatus === 'active'" type="success" size="mini">上架</el-tag>
           <el-tag v-else type="info" size="mini">下架</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="生效时间" align="center" width="140">
+      <el-table-column label="生效时间" align="center" width="140" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.effectiveFrom, "{y}-{m}-{d} {h}:{i}") }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="排序" prop="sortWeight" align="center" width="60"/>
-      <el-table-column label="操作" align="center" width="280" class-name="small-padding fixed-width">
+      <el-table-column label="排序" prop="sortWeight" align="center" width="60" v-if="columns[7].visible" />
+      <el-table-column label="操作" align="center" width="280" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -194,8 +191,21 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { listSaleModel, getSaleModel, delSaleModel, syncMdmData } from '@/api/otd/salemodel'
 import SaleModelForm from './components/SaleModelForm.vue'
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "销售代码" },
+  { key: 1, label: "销售车型名称" },
+  { key: 2, label: "车系代码" },
+  { key: 3, label: "启用意向金" },
+  { key: 4, label: "启用定金" },
+  { key: 5, label: "上下架状态" },
+  { key: 6, label: "生效时间" },
+  { key: 7, label: "排序" }
+];
 
 export default {
   name: 'SaleModel',
@@ -204,6 +214,8 @@ export default {
   },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("SaleModel", COLUMN_DEFS),
       loading: true,
       ids: [],
       single: true,

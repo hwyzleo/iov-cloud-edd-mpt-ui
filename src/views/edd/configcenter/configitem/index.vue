@@ -38,11 +38,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['edd:configCenter:configItem:add']"
         >新增
@@ -83,14 +80,14 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="list" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="配置项代码" prop="code"/>
-      <el-table-column label="配置项名称" prop="name"/>
-      <el-table-column label="配置项类型" prop="type" width="120" align="center">
+      <el-table-column label="配置项代码" prop="code" v-if="columns[0].visible" />
+      <el-table-column label="配置项名称" prop="name" v-if="columns[1].visible" />
+      <el-table-column label="配置项类型" prop="type" width="120" align="center" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <span v-if="scope.row.type==='BOOL'">布尔型</span>
           <span v-if="scope.row.type==='INT'">数值型</span>
@@ -98,28 +95,28 @@
           <span v-if="scope.row.type==='ENUM'">枚举型</span>
         </template>
       </el-table-column>
-      <el-table-column label="配置项单位" prop="unit" width="120" align="center"/>
-      <el-table-column label="车辆能力" width="80" align="center">
+      <el-table-column label="配置项单位" prop="unit" width="120" align="center" v-if="columns[3].visible" />
+      <el-table-column label="车辆能力" width="80" align="center" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.capability ? '是' : '否' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="端上展示" width="80" align="center">
+      <el-table-column label="端上展示" width="80" align="center" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.display ? '是' : '否' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="端上缓存" width="80" align="center">
+      <el-table-column label="端上缓存" width="80" align="center" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.cache ? '是' : '否' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="140">
+      <el-table-column label="创建时间" align="center" prop="createTime" width="140" v-if="columns[7].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d} {h}:{i}') }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="220" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="220" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -236,13 +233,28 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {addConfigItem, delConfigItem, getConfigItem, listConfigItem, updateConfigItem} from "@/api/edd/configcenter/configitem";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "配置项代码" },
+  { key: 1, label: "配置项名称" },
+  { key: 2, label: "配置项类型" },
+  { key: 3, label: "配置项单位" },
+  { key: 4, label: "车辆能力" },
+  { key: 5, label: "端上展示" },
+  { key: 6, label: "端上缓存" },
+  { key: 7, label: "创建时间" }
+];
 
 export default {
   name: "ConfigItem",
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("ConfigItem", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

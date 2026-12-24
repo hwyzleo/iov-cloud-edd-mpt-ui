@@ -53,11 +53,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['completeVehicle:warehouse:info:add']"
         >新增
@@ -98,24 +95,24 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="warehouseList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="仓库代码" prop="code" width="100"/>
-      <el-table-column label="仓库名称" prop="name" width="150"/>
-      <el-table-column label="仓库管理员" prop="manager" width="100"/>
-      <el-table-column label="仓库类型" prop="warehouseLevel" align="center" width="100">
+      <el-table-column label="仓库代码" prop="code" width="100" v-if="columns[0].visible" align="center" />
+      <el-table-column label="仓库名称" prop="name" width="150" v-if="columns[1].visible" />
+      <el-table-column label="仓库管理员" prop="manager" width="100" v-if="columns[2].visible" align="center" />
+      <el-table-column label="仓库类型" prop="warehouseLevel" align="center" width="100" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <span>{{ getWarehouseLevelLabel(scope.row.warehouseLevel) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="所在省" prop="provinceCode" width="100"/>
-      <el-table-column label="所在市" prop="cityCode" width="100"/>
-      <el-table-column label="所在区" prop="countyCode" width="100"/>
-      <el-table-column label="仓库地址" prop="address" width="300"/>
-      <el-table-column label="是否启用" align="center" width="100">
+      <el-table-column label="所在省" prop="provinceCode" width="100" v-if="columns[4].visible" align="center" />
+      <el-table-column label="所在市" prop="cityCode" width="100" v-if="columns[5].visible" align="center" />
+      <el-table-column label="所在区" prop="countyCode" width="100" v-if="columns[6].visible" align="center" />
+      <el-table-column label="仓库地址" prop="address" width="300" v-if="columns[7].visible" />
+      <el-table-column label="是否启用" align="center" width="100" v-if="columns[8].visible" >
         <template slot-scope="scope">
           <el-switch
             v-model="scope.row.enable"
@@ -124,7 +121,7 @@
           ></el-switch>
         </template>
       </el-table-column>
-      <el-table-column label="排序" prop="sort" align="center" width="60"/>
+      <el-table-column label="排序" prop="sort" align="center" width="60" v-if="columns[9].visible" />
       <el-table-column label="操作" align="center" width="200" fixed="right" class-name="small-padding fixed-width">
         <template slot-scope="scope">
           <el-button
@@ -269,7 +266,7 @@
       <el-table v-loading="loading" :data="storageAreaList">
         <el-table-column label="储区代码" prop="code" width="150"/>
         <el-table-column label="储区名称" prop="name"/>
-        <el-table-column label="储区管理员" prop="manager" width="100"/>
+        <el-table-column label="储区管理员" prop="manager" width="100" align="center" />
         <el-table-column label="是否启用" align="center" width="100">
           <template slot-scope="scope">
             <el-switch
@@ -280,7 +277,7 @@
           </template>
         </el-table-column>
         <el-table-column label="排序" prop="sort" align="center" width="60"/>
-        <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width">
+        <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width" fixed="right" >
           <template slot-scope="scope">
             <el-button
               size="mini"
@@ -358,7 +355,7 @@
       <el-table v-loading="loading" :data="storageLocationList">
         <el-table-column label="储位代码" prop="code" width="180"/>
         <el-table-column label="储位名称" prop="name"/>
-        <el-table-column label="储位管理员" prop="manager" width="100"/>
+        <el-table-column label="储位管理员" prop="manager" width="100" align="center" />
         <el-table-column label="是否启用" align="center" width="100">
           <template slot-scope="scope">
             <el-switch
@@ -369,7 +366,7 @@
           </template>
         </el-table-column>
         <el-table-column label="排序" prop="sort" align="center" width="60"/>
-        <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width">
+        <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width" fixed="right" >
           <template slot-scope="scope">
             <el-button
               size="mini"
@@ -437,6 +434,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   addWarehouse,
   addWarehouseStorageArea,
@@ -453,11 +451,27 @@ import {
   updateWarehouseStorageAreaStorageLocation,
 } from "@/api/completevehicle/warehouse/info";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "仓库代码" },
+  { key: 1, label: "仓库名称" },
+  { key: 2, label: "仓库管理员" },
+  { key: 3, label: "仓库类型" },
+  { key: 4, label: "所在省" },
+  { key: 5, label: "所在市" },
+  { key: 6, label: "所在区" },
+  { key: 7, label: "仓库地址" },
+  { key: 8, label: "是否启用" },
+  { key: 9, label: "排序" }
+];
+
 export default {
   name: "Warehouse",
   dicts: ['iov_warehouse_level'],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("Warehouse", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 遮罩层库区

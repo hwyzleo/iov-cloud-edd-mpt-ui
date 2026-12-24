@@ -87,7 +87,7 @@
           @click="getList"
         >刷新</el-button>
       </el-col>
-      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" />
+      <right-toolbar :show-search.sync="showSearch" @queryTable="getList" :columns="columns" />
     </el-row>
 
     <el-alert
@@ -99,7 +99,7 @@
     />
 
     <el-table v-loading="loading" :data="imageList">
-      <el-table-column label="素材名称" min-width="130">
+      <el-table-column label="素材名称" min-width="130" v-if="columns[0].visible" >
         <template slot-scope="scope">
           <div class="cell-with-copy">
             <span class="cell-ellipsis" :title="scope.row.assetName || scope.row.originalFilename || '-'">
@@ -117,7 +117,7 @@
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="原始文件名" min-width="130">
+      <el-table-column label="原始文件名" min-width="130" v-if="columns[1].visible" >
         <template slot-scope="scope">
           <div class="cell-with-copy">
             <span class="cell-ellipsis" :title="scope.row.originalFilename || '-'">
@@ -135,27 +135,27 @@
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="状态" width="110" align="center">
+      <el-table-column label="状态" width="110" align="center" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <el-tag :type="imageStatusTagType(scope.row.status)" size="mini">{{ imageStatusLabel(scope.row.status) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="调用方服务" min-width="140" show-overflow-tooltip>
+      <el-table-column label="调用方服务" min-width="140" show-overflow-tooltip v-if="columns[3].visible" >
         <template slot-scope="scope">
           {{ serviceNameLabel(scope.row.serviceName) }}
         </template>
       </el-table-column>
-      <el-table-column label="图片类型" width="160" align="center">
+      <el-table-column label="图片类型" width="160" align="center" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <span class="nowrap">{{ imageContentTypeLabel(scope.row.actualContentType || scope.row.declaredContentType) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="大小" width="100" align="center">
+      <el-table-column label="大小" width="100" align="center" v-if="columns[5].visible" >
         <template slot-scope="scope">
           {{ formatFileSize(scope.row.actualSize != null ? scope.row.actualSize : scope.row.declaredSize) }}
         </template>
       </el-table-column>
-      <el-table-column label="公开访问 URL" min-width="180">
+      <el-table-column label="公开访问 URL" min-width="180" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <div v-if="scope.row.status === 'UPLOADED' && scope.row.accessUrl" class="cell-with-copy">
             <span class="cell-ellipsis" :title="scope.row.accessUrl">{{ scope.row.accessUrl }}</span>
@@ -171,7 +171,7 @@
           <span v-else>-</span>
         </template>
       </el-table-column>
-      <el-table-column label="对象键" min-width="180">
+      <el-table-column label="对象键" min-width="180" v-if="columns[7].visible" >
         <template slot-scope="scope">
           <div class="cell-with-copy">
             <span class="cell-ellipsis" :title="scope.row.objectKey || '-'">{{ scope.row.objectKey || '-' }}</span>
@@ -187,7 +187,7 @@
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="上传时间" width="160" align="center">
+      <el-table-column label="上传时间" width="160" align="center" v-if="columns[8].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.uploadTime) || '-' }}</span>
         </template>
@@ -449,6 +449,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listImageObject,
   getImageObject,
@@ -482,10 +483,25 @@ const ALLOWED_EXTENSIONS = {
   'image/webp': ['webp']
 }
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "素材名称" },
+  { key: 1, label: "原始文件名" },
+  { key: 2, label: "状态" },
+  { key: 3, label: "调用方服务" },
+  { key: 4, label: "图片类型" },
+  { key: 5, label: "大小" },
+  { key: 6, label: "公开访问 URL" },
+  { key: 7, label: "对象键" },
+  { key: 8, label: "上传时间" }
+];
+
 export default {
   name: 'OssImage',
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("OssImage", COLUMN_DEFS),
       // 状态选项（后端缺省为 PENDING + UPLOADED）
       statusOptions: IMAGE_STATUS_OPTIONS,
       // 图片 MIME 白名单

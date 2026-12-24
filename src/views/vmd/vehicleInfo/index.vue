@@ -29,12 +29,9 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           v-hasPermi="['completeVehicle:vehicle:info:add']"
-          type="primary"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
         >新增
         </el-button>
@@ -158,7 +155,7 @@
     <el-dialog :title="title" :visible.sync="openLifecycleList" width="800px" append-to-body>
       <div class="dialog-body" style="max-height: 50vh; overflow-y: auto;">
         <el-table v-loading="loadingLifecycle" :data="lifecycleList">
-          <el-table-column label="节点" prop="node">
+          <el-table-column label="节点" prop="node" align="center" >
             <template slot-scope="scope">
               <span>{{ getNodeType(scope.row.node) }}</span>
             </template>
@@ -296,8 +293,8 @@
         <el-row class="mb8">
           <el-button icon="el-icon-refresh" size="mini" @click="getUserVehicleHistory">刷新</el-button>
         </el-row>
-        <el-table v-loading="userVehicleHistoryLoading" :data="userVehicleHistory" border>
-          <el-table-column label="绑定时间" min-width="160">
+        <el-table v-loading="userVehicleHistoryLoading" :data="userVehicleHistory">
+          <el-table-column label="绑定时间" min-width="160" align="center" >
             <template slot-scope="scope">{{ formatUserVehicleTime(scope.row.boundAt) }}</template>
           </el-table-column>
           <el-table-column label="主使用人" prop="maskedAccountId" min-width="120" show-overflow-tooltip />
@@ -308,13 +305,13 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="解绑时间" min-width="160">
+          <el-table-column label="解绑时间" min-width="160" align="center" >
             <template slot-scope="scope">{{ formatUserVehicleTime(scope.row.releasedAt) }}</template>
           </el-table-column>
           <el-table-column label="解绑原因" prop="releaseReason" min-width="150" show-overflow-tooltip>
             <template slot-scope="scope">{{ scope.row.releaseReason || '-' }}</template>
           </el-table-column>
-          <el-table-column label="解绑操作人" prop="releasedBy" min-width="110">
+          <el-table-column label="解绑操作人" prop="releasedBy" min-width="110" align="center" >
             <template slot-scope="scope">{{ scope.row.releasedBy || '-' }}</template>
           </el-table-column>
           <el-table-column label="凭证撤销" width="100" align="center">
@@ -429,12 +426,9 @@
 
       <el-row :gutter="10" class="mb8">
         <el-col :span="1.5">
-          <el-button
+          <el-button type="primary" size="mini" icon="el-icon-plus"
             v-hasPermi="['completeVehicle:vehicle:info:add']"
-            type="primary"
             plain
-            icon="el-icon-plus"
-            size="mini"
             @click="handlePartAdd"
           >新增
           </el-button>
@@ -474,12 +468,12 @@
           >导出
           </el-button>
         </el-col>
-        <right-toolbar :show-search.sync="showSearch" @queryTable="getPartList" />
+        <right-toolbar :show-search.sync="showSearch" @queryTable="getPartList" :columns="columns" />
       </el-row>
 
       <el-table v-loading="partLoading" :data="partList" @selection-change="handlePartSelectionChange">
         <el-table-column type="selection" width="55" align="center" />
-        <el-table-column label="零件号" prop="partCode" width="120" fixed="left" />
+        <el-table-column label="零件号" prop="partCode" width="120" fixed="left" align="center" />
         <el-table-column label="序列号" prop="sn" width="180" fixed="left" />
         <el-table-column label="车载节点" prop="vehicleNodeCode" width="150" align="center" />
         <el-table-column label="设备项" prop="deviceItem" width="100" align="center" />

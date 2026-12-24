@@ -53,11 +53,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['completeVehicle:transport:logisticsNode:add']"
         >新增
@@ -98,21 +95,21 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="logisticsNodeList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="物流据点代码" prop="code"  width="150"/>
-      <el-table-column label="物流据点名称" prop="name"/>
-      <el-table-column label="物流据点类型" align="center" width="120">
+      <el-table-column label="物流据点代码" prop="code"  width="150" v-if="columns[0].visible" />
+      <el-table-column label="物流据点名称" prop="name" v-if="columns[1].visible" />
+      <el-table-column label="物流据点类型" align="center" width="120" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <el-tooltip :content="scope.row.typeCode" placement="top">
             <span>{{ getLogisticsNodeTypeLabel(scope.row.typeCode) }}</span>
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column label="是否启用" align="center" width="100">
+      <el-table-column label="是否启用" align="center" width="100" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <el-switch
             v-model="scope.row.enable"
@@ -121,13 +118,13 @@
           ></el-switch>
         </template>
       </el-table-column>
-      <el-table-column label="排序" prop="sort" align="center" width="60"/>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="180">
+      <el-table-column label="排序" prop="sort" align="center" width="60" v-if="columns[4].visible" />
+      <el-table-column label="创建时间" align="center" prop="createTime" width="180" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -236,6 +233,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listLogisticsNode,
   getLogisticsNode,
@@ -245,11 +243,23 @@ import {
 } from "@/api/completevehicle/transport/logisticsnode";
 import { listAllLogisticsNodeType } from "@/api/completevehicle/transport/logisticsnodetype";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "物流据点代码" },
+  { key: 1, label: "物流据点名称" },
+  { key: 2, label: "物流据点类型" },
+  { key: 3, label: "是否启用" },
+  { key: 4, label: "排序" },
+  { key: 5, label: "创建时间" }
+];
+
 export default {
   name: "LogisticsNode",
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("LogisticsNode", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

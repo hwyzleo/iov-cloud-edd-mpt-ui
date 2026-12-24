@@ -3,29 +3,34 @@
     <el-tabs v-model="activeTab" @tab-click="handleTabClick">
       <!-- ================= 频道 ================= -->
       <el-tab-pane label="频道" name="channel">
-        <el-form :inline="true" size="small">
+        <el-form :inline="true" size="small" v-show="showSearch" >
           <el-form-item>
-            <el-button v-hasPermi="['mkt:mall:add']" type="primary" size="mini" icon="el-icon-plus" @click="openChannel()">新增频道</el-button>
+            <el-button type="primary" size="mini" icon="el-icon-plus" plain v-hasPermi="['mkt:mall:add']" @click="openChannel()">新增频道</el-button>
           </el-form-item>
           <el-form-item>
             <el-tag type="info">频道编码创建后不可修改；停用后手机端不返回该频道</el-tag>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading" :data="channels" border size="small">
-          <el-table-column prop="channelCode" label="频道编码" width="160" />
-          <el-table-column prop="name" label="名称" min-width="140" />
-          <el-table-column prop="sortNo" label="排序" width="90" />
-          <el-table-column label="状态" width="100">
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns" @queryTable="loadChannels" />
+    </el-row>
+
+    <el-table v-loading="loading" :data="channels">
+          <el-table-column prop="channelCode" label="频道编码" width="160" v-if="columns[0].visible" />
+          <el-table-column prop="name" label="名称" min-width="140" v-if="columns[1].visible" />
+          <el-table-column prop="sortNo" label="排序" width="90" v-if="columns[2].visible" align="center" />
+          <el-table-column label="状态" width="100" v-if="columns[3].visible" align="center" >
             <template slot-scope="scope">
               <el-tag :type="scope.row.status === 'ENABLED' ? 'success' : 'info'" size="mini">
                 {{ scope.row.status === 'ENABLED' ? '启用' : '停用' }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="更新时间" width="180">
+          <el-table-column label="更新时间" width="180" v-if="columns[4].visible" align="center" >
             <template slot-scope="scope">{{ formatTime(scope.row.updatedAt) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="100" fixed="right">
+          <el-table-column label="操作" width="100" fixed="right" align="center" >
             <template slot-scope="scope">
               <el-button v-hasPermi="['mkt:mall:edit']" type="text" size="mini" @click="openChannel(scope.row)">修改</el-button>
             </template>
@@ -37,38 +42,40 @@
       <el-tab-pane label="类目" name="category">
         <el-form :inline="true" size="small">
           <el-form-item>
-            <el-button v-hasPermi="['mkt:mall:add']" type="primary" size="mini" icon="el-icon-plus" @click="openCategory()">新增类目</el-button>
+            <el-button type="primary" size="mini" icon="el-icon-plus" plain v-hasPermi="['mkt:mall:add']" @click="openCategory()">新增类目</el-button>
           </el-form-item>
           <el-form-item>
             <el-tag type="info">两级类目树；商品归属唯一末级类目；停用类目及其子类目不返回手机端</el-tag>
           </el-form-item>
         </el-form>
+        <el-row :gutter="10" class="mb8 list-toolbar">
+          <right-toolbar :columns="columns2" @queryTable="loadCategories" />
+        </el-row>
+
         <el-table
           v-loading="loading"
           :data="categories"
           row-key="categoryId"
           :tree-props="{ children: 'children' }"
           default-expand-all
-          border
-          size="small"
         >
-          <el-table-column prop="name" label="类目名称" min-width="220" />
-          <el-table-column prop="categoryCode" label="类目编码" width="180" />
-          <el-table-column label="层级" width="90">
+          <el-table-column prop="name" label="类目名称" min-width="220" v-if="columns2[0].visible" />
+          <el-table-column prop="categoryCode" label="类目编码" width="180" v-if="columns2[1].visible" />
+          <el-table-column label="层级" width="90" align="center" v-if="columns2[2].visible" >
             <template slot-scope="scope">{{ scope.row.level === 1 ? '一级' : '二级' }}</template>
           </el-table-column>
-          <el-table-column prop="sortNo" label="排序" width="90" />
-          <el-table-column label="状态" width="100">
+          <el-table-column prop="sortNo" label="排序" width="90" align="center" v-if="columns2[3].visible" />
+          <el-table-column label="状态" width="100" align="center" v-if="columns2[4].visible" >
             <template slot-scope="scope">
               <el-tag :type="scope.row.status === 'ENABLED' ? 'success' : 'info'" size="mini">
                 {{ scope.row.status === 'ENABLED' ? '启用' : '停用' }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="更新时间" width="180">
+          <el-table-column label="更新时间" width="180" align="center" v-if="columns2[5].visible" >
             <template slot-scope="scope">{{ formatTime(scope.row.updatedAt) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="160" fixed="right">
+          <el-table-column label="操作" width="160" fixed="right" align="center" >
             <template slot-scope="scope">
               <el-button v-hasPermi="['mkt:mall:edit']" type="text" size="mini" @click="openCategory(scope.row)">修改</el-button>
               <el-button v-hasPermi="['mkt:mall:edit']" type="text" size="mini" @click="toggleCategory(scope.row)">
@@ -90,46 +97,51 @@
           </el-form-item>
           <el-form-item>
             <el-button type="primary" size="mini" icon="el-icon-search" @click="handleSlotSearch">搜索</el-button>
-            <el-button v-hasPermi="['mkt:mall:add']" type="success" size="mini" icon="el-icon-plus" @click="openSlot()">新增推荐位</el-button>
+            <el-button type="primary" size="mini" icon="el-icon-plus" plain v-hasPermi="['mkt:mall:add']" @click="openSlot()">新增推荐位</el-button>
           </el-form-item>
           <el-form-item>
             <el-tag type="info">同一商品仅一个推荐位；手机端仅返回「启用且在售」商品</el-tag>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading" :data="slots" border size="small">
-          <el-table-column label="封面" width="100">
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns3" @queryTable="handleSlotSearch" />
+    </el-row>
+
+    <el-table v-loading="loading" :data="slots">
+          <el-table-column label="封面" width="100" align="center" v-if="columns3[0].visible" >
             <template slot-scope="scope">
               <img v-if="scope.row.product && scope.row.product.coverUrl" :src="scope.row.product.coverUrl" class="thumb" alt="">
             </template>
           </el-table-column>
-          <el-table-column label="商品" min-width="200">
+          <el-table-column label="商品" min-width="200" v-if="columns3[1].visible" >
             <template slot-scope="scope">
               <span v-if="scope.row.product">{{ scope.row.product.title }}</span>
               <span v-else>{{ scope.row.productId }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="售价" width="120">
+          <el-table-column label="售价" width="120" align="center" v-if="columns3[2].visible" >
             <template slot-scope="scope">{{ scope.row.product ? formatMoney(scope.row.product.price) : '-' }}</template>
           </el-table-column>
-          <el-table-column label="商品状态" width="110">
+          <el-table-column label="商品状态" width="110" align="center" v-if="columns3[3].visible" >
             <template slot-scope="scope">
               <el-tag :type="scope.row.product && scope.row.product.status === 'ON_SALE' ? 'success' : 'info'" size="mini">
                 {{ scope.row.product && scope.row.product.status === 'ON_SALE' ? '在售' : '下架/缺失' }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="sortNo" label="推荐排序" width="100" />
-          <el-table-column label="状态" width="90">
+          <el-table-column prop="sortNo" label="推荐排序" width="100" align="center" v-if="columns3[4].visible" />
+          <el-table-column label="状态" width="90" align="center" v-if="columns3[5].visible" >
             <template slot-scope="scope">
               <el-tag :type="scope.row.status === 'ENABLED' ? 'success' : 'info'" size="mini">
                 {{ scope.row.status === 'ENABLED' ? '启用' : '停用' }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="更新时间" width="180">
+          <el-table-column label="更新时间" width="180" align="center" v-if="columns3[6].visible" >
             <template slot-scope="scope">{{ formatTime(scope.row.updatedAt) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="160" fixed="right">
+          <el-table-column label="操作" width="160" fixed="right" align="center" >
             <template slot-scope="scope">
               <el-button v-hasPermi="['mkt:mall:edit']" type="text" size="mini" @click="openSlot(scope.row)">修改</el-button>
               <el-button v-hasPermi="['mkt:mall:edit']" type="text" size="mini" @click="toggleSlot(scope.row)">
@@ -141,7 +153,7 @@
         <el-pagination
           class="pager"
           background
-          layout="total, sizes, prev, pager, next"
+          layout="total, sizes, prev, pager, next, jumper"
           :total="slotTotal"
           :page-size="slotQuery.size"
           :current-page="slotQuery.page + 1"
@@ -155,20 +167,24 @@
       <el-tab-pane label="轮播图" name="banner">
         <el-form :inline="true" size="small">
           <el-form-item>
-            <el-button v-hasPermi="['mkt:mall:add']" type="primary" size="mini" icon="el-icon-plus" @click="openBanner()">新增轮播图</el-button>
+            <el-button type="primary" size="mini" icon="el-icon-plus" plain v-hasPermi="['mkt:mall:add']" @click="openBanner()">新增轮播图</el-button>
           </el-form-item>
           <el-form-item>
             <el-tag type="info">仅启用且在生效时间内返回手机端；H5/NATIVE 目标受服务端白名单约束</el-tag>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading" :data="banners" border size="small">
-          <el-table-column label="主图" width="120">
+        <el-row :gutter="10" class="mb8 list-toolbar">
+          <right-toolbar :columns="columns4" @queryTable="loadBanners" />
+        </el-row>
+
+        <el-table v-loading="loading" :data="banners">
+          <el-table-column label="主图" width="120" align="center" v-if="columns4[0].visible" >
             <template slot-scope="scope">
               <img v-if="scope.row.image" :src="scope.row.image.url" class="thumb" alt="">
             </template>
           </el-table-column>
-          <el-table-column prop="title" label="标题" min-width="160" />
-          <el-table-column label="跳转目标" min-width="200">
+          <el-table-column prop="title" label="标题" min-width="160" v-if="columns4[1].visible" />
+          <el-table-column label="跳转目标" min-width="200" v-if="columns4[2].visible" >
             <template slot-scope="scope">
               <span v-if="scope.row.target">
                 {{ targetTypeLabel(scope.row.target.type) }}
@@ -178,18 +194,18 @@
               </span>
             </template>
           </el-table-column>
-          <el-table-column prop="sortNo" label="排序" width="80" />
-          <el-table-column label="状态" width="90">
+          <el-table-column prop="sortNo" label="排序" width="80" align="center" v-if="columns4[3].visible" />
+          <el-table-column label="状态" width="90" align="center" v-if="columns4[4].visible" >
             <template slot-scope="scope">
               <el-tag :type="scope.row.status === 'ENABLED' ? 'success' : 'info'" size="mini">
                 {{ scope.row.status === 'ENABLED' ? '启用' : '停用' }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="生效时间" width="320">
+          <el-table-column label="生效时间" width="320" align="center" v-if="columns4[5].visible" >
             <template slot-scope="scope">{{ formatTime(scope.row.startAt) }} ~ {{ formatTime(scope.row.endAt) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="100" fixed="right">
+          <el-table-column label="操作" width="100" fixed="right" align="center" >
             <template slot-scope="scope">
               <el-button v-hasPermi="['mkt:mall:edit']" type="text" size="mini" @click="openBanner(scope.row)">修改</el-button>
             </template>
@@ -201,32 +217,36 @@
       <el-tab-pane label="专题" name="topic">
         <el-form :inline="true" size="small">
           <el-form-item>
-            <el-button v-hasPermi="['mkt:mall:add']" type="primary" size="mini" icon="el-icon-plus" @click="openTopic()">新增专题</el-button>
+            <el-button type="primary" size="mini" icon="el-icon-plus" plain v-hasPermi="['mkt:mall:add']" @click="openTopic()">新增专题</el-button>
           </el-form-item>
           <el-form-item>
             <el-tag type="info">专题内商品按人工顺序展示；已下架商品手机端自动过滤</el-tag>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading" :data="topics" border size="small">
-          <el-table-column label="图片" width="120">
+        <el-row :gutter="10" class="mb8 list-toolbar">
+          <right-toolbar :columns="columns5" @queryTable="loadTopics" />
+        </el-row>
+
+        <el-table v-loading="loading" :data="topics">
+          <el-table-column label="图片" width="120" align="center" v-if="columns5[0].visible" >
             <template slot-scope="scope">
               <img v-if="scope.row.image" :src="scope.row.image.url" class="thumb" alt="">
             </template>
           </el-table-column>
-          <el-table-column prop="name" label="名称" min-width="160" />
-          <el-table-column prop="summary" label="摘要" min-width="220" show-overflow-tooltip />
-          <el-table-column prop="sortNo" label="排序" width="80" />
-          <el-table-column label="商品数" width="90">
+          <el-table-column prop="name" label="名称" min-width="160" v-if="columns5[1].visible" />
+          <el-table-column prop="summary" label="摘要" min-width="220" show-overflow-tooltip v-if="columns5[2].visible" />
+          <el-table-column prop="sortNo" label="排序" width="80" align="center" v-if="columns5[3].visible" />
+          <el-table-column label="商品数" width="90" align="center" v-if="columns5[4].visible" >
             <template slot-scope="scope">{{ (scope.row.items || []).length }}</template>
           </el-table-column>
-          <el-table-column label="状态" width="90">
+          <el-table-column label="状态" width="90" align="center" v-if="columns5[5].visible" >
             <template slot-scope="scope">
               <el-tag :type="scope.row.status === 'ENABLED' ? 'success' : 'info'" size="mini">
                 {{ scope.row.status === 'ENABLED' ? '启用' : '停用' }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="100" fixed="right">
+          <el-table-column label="操作" width="100" fixed="right" align="center" >
             <template slot-scope="scope">
               <el-button v-hasPermi="['mkt:mall:edit']" type="text" size="mini" @click="openTopic(scope.row)">修改</el-button>
             </template>
@@ -248,31 +268,36 @@
           </el-form-item>
           <el-form-item>
             <el-button type="primary" size="mini" icon="el-icon-search" @click="handleProductSearch">搜索</el-button>
-            <el-button v-hasPermi="['mkt:mall:add']" type="success" size="mini" icon="el-icon-plus" @click="openProduct()">新增商品</el-button>
+            <el-button type="primary" size="mini" icon="el-icon-plus" plain v-hasPermi="['mkt:mall:add']" @click="openProduct()">新增商品</el-button>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading" :data="products" border size="small">
-          <el-table-column label="封面" width="100">
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns6" @queryTable="handleProductSearch" />
+    </el-row>
+
+    <el-table v-loading="loading" :data="products">
+          <el-table-column label="封面" width="100" align="center" v-if="columns6[0].visible" >
             <template slot-scope="scope">
               <img v-if="scope.row.coverUrl" :src="scope.row.coverUrl" class="thumb" alt="">
             </template>
           </el-table-column>
-          <el-table-column prop="title" label="标题" min-width="180" />
-          <el-table-column label="销售价" width="120">
+          <el-table-column prop="title" label="标题" min-width="180" v-if="columns6[1].visible" />
+          <el-table-column label="销售价" width="120" align="center" v-if="columns6[2].visible" >
             <template slot-scope="scope">{{ formatMoney(scope.row.price) }}</template>
           </el-table-column>
-          <el-table-column label="原价" width="120">
+          <el-table-column label="原价" width="120" align="center" v-if="columns6[3].visible" >
             <template slot-scope="scope">{{ formatMoney(scope.row.originalPrice) }}</template>
           </el-table-column>
-          <el-table-column prop="sortNo" label="排序" width="80" />
-          <el-table-column label="状态" width="100">
+          <el-table-column prop="sortNo" label="排序" width="80" align="center" v-if="columns6[4].visible" />
+          <el-table-column label="状态" width="100" align="center" v-if="columns6[5].visible" >
             <template slot-scope="scope">
               <el-tag :type="scope.row.status === 'ON_SALE' ? 'success' : 'info'" size="mini">
                 {{ scope.row.status === 'ON_SALE' ? '已上架' : '已下架' }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="100" fixed="right">
+          <el-table-column label="操作" width="100" fixed="right" align="center" >
             <template slot-scope="scope">
               <el-button v-hasPermi="['mkt:mall:edit']" type="text" size="mini" @click="openProduct(scope.row)">修改</el-button>
             </template>
@@ -281,7 +306,7 @@
         <el-pagination
           class="pager"
           background
-          layout="total, sizes, prev, pager, next"
+          layout="total, sizes, prev, pager, next, jumper"
           :total="productTotal"
           :page-size="productQuery.size"
           :current-page="productQuery.page + 1"
@@ -309,21 +334,26 @@
             <el-button type="primary" size="mini" icon="el-icon-search" @click="handleOrderSearch">搜索</el-button>
           </el-form-item>
         </el-form>
-        <el-table v-loading="loading" :data="orders" border size="small">
-          <el-table-column prop="orderNo" label="订单号" width="220" />
-          <el-table-column prop="userId" label="用户" min-width="140" />
-          <el-table-column label="总金额" width="120">
+        
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns7" @queryTable="handleOrderSearch" />
+    </el-row>
+
+    <el-table v-loading="loading" :data="orders">
+          <el-table-column prop="orderNo" label="订单号" width="220" v-if="columns7[0].visible" />
+          <el-table-column prop="userId" label="用户" min-width="140" v-if="columns7[1].visible" />
+          <el-table-column label="总金额" width="120" align="center" v-if="columns7[2].visible" >
             <template slot-scope="scope">{{ formatMoney(scope.row.totalAmount) }}</template>
           </el-table-column>
-          <el-table-column label="状态" width="110">
+          <el-table-column label="状态" width="110" align="center" v-if="columns7[3].visible" >
             <template slot-scope="scope">
               <el-tag :type="orderStatusTag(scope.row.status)" size="mini">{{ orderStatusLabel(scope.row.status) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="创建时间" width="180">
+          <el-table-column label="创建时间" width="180" align="center" v-if="columns7[4].visible" >
             <template slot-scope="scope">{{ formatTime(scope.row.createdAt) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="260" fixed="right">
+          <el-table-column label="操作" width="260" fixed="right" align="center" >
             <template slot-scope="scope">
               <el-button type="text" size="mini" @click="openOrder(scope.row)">详情</el-button>
               <el-button
@@ -354,7 +384,7 @@
         <el-pagination
           class="pager"
           background
-          layout="total, sizes, prev, pager, next"
+          layout="total, sizes, prev, pager, next, jumper"
           :total="orderTotal"
           :page-size="orderQuery.size"
           :current-page="orderQuery.page + 1"
@@ -615,14 +645,14 @@
           <el-descriptions-item label="收货手机号">{{ orderView.receiverPhone || '-' }}</el-descriptions-item>
           <el-descriptions-item label="收货地址" :span="2">{{ orderView.receiverAddress || '-' }}</el-descriptions-item>
         </el-descriptions>
-        <el-table :data="orderView.items || []" border size="small" style="margin-top: 12px">
+        <el-table :data="orderView.items || []" style="margin-top: 12px">
           <el-table-column prop="title" label="商品" min-width="200" />
           <el-table-column prop="productId" label="商品标识" width="200" />
-          <el-table-column label="单价" width="110">
+          <el-table-column label="单价" width="110" align="center" >
             <template slot-scope="scope">{{ formatMoney(scope.row.price) }}</template>
           </el-table-column>
-          <el-table-column prop="quantity" label="数量" width="80" />
-          <el-table-column label="金额" width="110">
+          <el-table-column prop="quantity" label="数量" width="80" align="center" />
+          <el-table-column label="金额" width="110" align="center" >
             <template slot-scope="scope">{{ formatMoney(scope.row.amount) }}</template>
           </el-table-column>
         </el-table>
@@ -632,6 +662,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import ImageField from './components/ImageField'
 import ImageListField from './components/ImageListField'
 import TargetEditor from './components/TargetEditor'
@@ -666,11 +697,91 @@ import {
   assignMallProductCategory
 } from '@/api/mall'
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "频道编码" },
+  { key: 1, label: "名称" },
+  { key: 2, label: "排序" },
+  { key: 3, label: "状态" },
+  { key: 4, label: "更新时间" }
+];
+
+// 列显隐定义（columns2，与表格列顺序一致）
+const COLUMN_DEFS_2 = [
+  { key: 0, label: "类目名称" },
+  { key: 1, label: "类目编码" },
+  { key: 2, label: "层级" },
+  { key: 3, label: "排序" },
+  { key: 4, label: "状态" },
+  { key: 5, label: "更新时间" }
+];
+
+// 列显隐定义（columns3，与表格列顺序一致）
+const COLUMN_DEFS_3 = [
+  { key: 0, label: "封面" },
+  { key: 1, label: "商品" },
+  { key: 2, label: "售价" },
+  { key: 3, label: "商品状态" },
+  { key: 4, label: "推荐排序" },
+  { key: 5, label: "状态" },
+  { key: 6, label: "更新时间" }
+];
+
+// 列显隐定义（columns4，与表格列顺序一致）
+const COLUMN_DEFS_4 = [
+  { key: 0, label: "主图" },
+  { key: 1, label: "标题" },
+  { key: 2, label: "跳转目标" },
+  { key: 3, label: "排序" },
+  { key: 4, label: "状态" },
+  { key: 5, label: "生效时间" }
+];
+
+// 列显隐定义（columns5，与表格列顺序一致）
+const COLUMN_DEFS_5 = [
+  { key: 0, label: "图片" },
+  { key: 1, label: "名称" },
+  { key: 2, label: "摘要" },
+  { key: 3, label: "排序" },
+  { key: 4, label: "商品数" },
+  { key: 5, label: "状态" }
+];
+
+// 列显隐定义（columns6，与表格列顺序一致）
+const COLUMN_DEFS_6 = [
+  { key: 0, label: "封面" },
+  { key: 1, label: "标题" },
+  { key: 2, label: "销售价" },
+  { key: 3, label: "原价" },
+  { key: 4, label: "排序" },
+  { key: 5, label: "状态" }
+];
+
+// 列显隐定义（columns7，与表格列顺序一致）
+const COLUMN_DEFS_7 = [
+  { key: 0, label: "订单号" },
+  { key: 1, label: "用户" },
+  { key: 2, label: "总金额" },
+  { key: 3, label: "状态" },
+  { key: 4, label: "创建时间" }
+];
+
 export default {
   name: 'MallManagement',
   components: { ImageField, ImageListField, TargetEditor },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns2: loadListColumns("MallManagement#columns2", COLUMN_DEFS_2),
+      columns3: loadListColumns("MallManagement#columns3", COLUMN_DEFS_3),
+      columns4: loadListColumns("MallManagement#columns4", COLUMN_DEFS_4),
+      columns5: loadListColumns("MallManagement#columns5", COLUMN_DEFS_5),
+      columns6: loadListColumns("MallManagement#columns6", COLUMN_DEFS_6),
+      columns7: loadListColumns("MallManagement#columns7", COLUMN_DEFS_7),
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("MallManagement", COLUMN_DEFS),
+      // 显示搜索条件
+      showSearch: true,
       activeTab: 'channel',
       loading: false,
       submitting: false,

@@ -27,23 +27,26 @@
 
     </el-row>
 
+    
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns" @queryTable="getList" />
+    </el-row>
+
     <el-table
       v-loading="loading"
       :data="modelPolicyList"
-      size="small"
-      border
       style="width: 100%"
     >
-      <el-table-column label="车型代码" prop="modelCode" width="100"/>
-      <el-table-column label="车型名称" prop="modelName" width="150"/>
-      <el-table-column label="MDM状态" align="center" width="100">
+      <el-table-column label="车型代码" prop="modelCode" width="100" v-if="columns[0].visible" align="center" />
+      <el-table-column label="车型名称" prop="modelName" width="150" v-if="columns[1].visible" />
+      <el-table-column label="MDM状态" align="center" width="100" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <el-tag v-if="scope.row.status && scope.row.status.toLowerCase() === 'active'" type="success" size="mini">启用</el-tag>
           <el-tag v-else-if="scope.row.status && scope.row.status.toLowerCase() === 'inactive'" type="info" size="mini">停用</el-tag>
           <span v-else>-</span>
         </template>
       </el-table-column>
-      <el-table-column label="销售状态" align="center" width="100">
+      <el-table-column label="销售状态" align="center" width="100" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <template v-if="scope.row.inPolicy">
             <el-tag v-if="scope.row.saleStatus === 'active'" type="success" size="mini">在售</el-tag>
@@ -53,8 +56,8 @@
           <el-tag v-else type="info" size="mini">未配置</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="营销名称" prop="marketingName" min-width="200" show-overflow-tooltip/>
-      <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width">
+      <el-table-column label="营销名称" prop="marketingName" min-width="200" show-overflow-tooltip v-if="columns[4].visible" />
+      <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             v-if="scope.row.inPolicy"
@@ -97,7 +100,7 @@
       :close-on-click-modal="false"
       @open="resetImageUploadState"
     >
-      <el-form ref="policyForm" :model="policyForm" :rules="policyRules" label-width="110px" size="small">
+      <el-form ref="policyForm" :model="policyForm" :rules="policyRules" label-width="110px" size="small" v-show="showSearch" >
         <el-alert
           title="提示"
           type="info"
@@ -198,8 +201,18 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { getModelPolicy, getModelPolicyDetail, createModelPolicy, deleteModelPolicy } from '@/api/otd/salespolicy'
 import MarketingImageField from './MarketingImageField.vue'
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "车型代码" },
+  { key: 1, label: "车型名称" },
+  { key: 2, label: "MDM状态" },
+  { key: 3, label: "销售状态" },
+  { key: 4, label: "营销名称" }
+];
 
 export default {
   name: 'ModelPolicyList',
@@ -214,6 +227,10 @@ export default {
   },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("ModelPolicyList", COLUMN_DEFS),
+      // 显示搜索条件
+      showSearch: true,
       loading: false,
       modelPolicyList: [],
       dialogOpen: false,

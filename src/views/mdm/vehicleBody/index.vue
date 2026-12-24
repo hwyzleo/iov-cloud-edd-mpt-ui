@@ -52,26 +52,26 @@
           <el-col :span="1.5">
             <el-button v-hasPermi="['mdm:product:vehicleBody:asset:add']" type="primary" plain icon="el-icon-plus" size="mini" @click="handleUpload">上传车体图</el-button>
           </el-col>
-          <right-toolbar :show-search.sync="showSearch" @queryTable="getAssetList" />
+          <right-toolbar :show-search.sync="showSearch" @queryTable="getAssetList" :columns="columns" />
         </el-row>
 
         <el-table v-loading="assetLoading" :data="assetList">
-          <el-table-column label="ID" prop="id" width="70" align="center" />
-          <el-table-column label="车型" prop="modelCode" min-width="180" show-overflow-tooltip>
+          <el-table-column label="ID" prop="id" width="70" align="center" v-if="columns[0].visible" />
+          <el-table-column label="车型" prop="modelCode" min-width="180" show-overflow-tooltip v-if="columns[1].visible" >
             <template slot-scope="scope">{{ getModelLabel(scope.row.modelCode) }}</template>
           </el-table-column>
-          <el-table-column label="版本" prop="variantCode" min-width="160" show-overflow-tooltip>
+          <el-table-column label="版本" prop="variantCode" min-width="160" show-overflow-tooltip v-if="columns[2].visible" >
             <template slot-scope="scope">{{ getVariantLabel(scope.row.variantCode) }}</template>
           </el-table-column>
-          <el-table-column label="车身颜色" prop="bodyColorOptionCode" min-width="190" show-overflow-tooltip>
+          <el-table-column label="车身颜色" prop="bodyColorOptionCode" min-width="190" show-overflow-tooltip v-if="columns[3].visible" >
             <template slot-scope="scope">{{ getColorLabel(scope.row.bodyColorOptionCode) }}</template>
           </el-table-column>
-          <el-table-column label="车体状态" prop="stateCode" width="180" show-overflow-tooltip />
-          <el-table-column label="资源形态" prop="assetRole" width="110" align="center">
+          <el-table-column label="车体状态" prop="stateCode" width="180" show-overflow-tooltip v-if="columns[4].visible" align="center" />
+          <el-table-column label="资源形态" prop="assetRole" width="110" align="center" v-if="columns[5].visible" >
             <template slot-scope="scope">{{ getRoleLabel(scope.row.assetRole) }}</template>
           </el-table-column>
-          <el-table-column label="排序" prop="sortOrder" width="60" align="center" />
-          <el-table-column label="适用选装" prop="appliesToOptionCodes" min-width="220" show-overflow-tooltip>
+          <el-table-column label="排序" prop="sortOrder" width="60" align="center" v-if="columns[6].visible" />
+          <el-table-column label="适用选装" prop="appliesToOptionCodes" min-width="220" show-overflow-tooltip v-if="columns[7].visible" >
             <template slot-scope="scope">
               <template v-if="scope.row.appliesToOptionCodes && scope.row.appliesToOptionCodes.length">
                 <el-tag v-for="code in scope.row.appliesToOptionCodes" :key="code" size="mini" style="margin-right: 4px">{{ getOptionCodeLabel(code) }}</el-tag>
@@ -79,19 +79,19 @@
               <span v-else>—</span>
             </template>
           </el-table-column>
-          <el-table-column label="上传状态" prop="uploadStatus" width="100" align="center">
+          <el-table-column label="上传状态" prop="uploadStatus" width="100" align="center" v-if="columns[8].visible" >
             <template slot-scope="scope">
               <el-tag :type="getUploadTagType(scope.row.uploadStatus)">{{ getUploadLabel(scope.row.uploadStatus) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="生命周期" prop="status" width="100" align="center">
+          <el-table-column label="生命周期" prop="status" width="100" align="center" v-if="columns[9].visible" >
             <template slot-scope="scope">
               <el-tag :type="getStatusTagType(scope.row.status)">{{ getStatusLabel(scope.row.status) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="版本号" prop="version" width="70" align="center" />
-          <el-table-column label="当前对象" prop="currentObjectId" min-width="150" show-overflow-tooltip />
-          <el-table-column label="修改时间" align="center" width="140">
+          <el-table-column label="版本号" prop="version" width="70" align="center" v-if="columns[10].visible" />
+          <el-table-column label="当前对象" prop="currentObjectId" min-width="150" show-overflow-tooltip v-if="columns[11].visible" />
+          <el-table-column label="修改时间" align="center" width="140" v-if="columns[12].visible" >
             <template slot-scope="scope"><span>{{ parseTime(scope.row.modifyTime, "{y}-{m}-{d} {h}:{i}") }}</span></template>
           </el-table-column>
           <el-table-column label="操作" align="center" width="330" fixed="right" class-name="small-padding fixed-width">
@@ -139,27 +139,27 @@
           <el-col :span="1.5">
             <el-button v-hasPermi="['mdm:product:vehicleBody:package:publish']" type="primary" plain icon="el-icon-upload" size="mini" @click="handlePublish">发布资源包</el-button>
           </el-col>
-          <right-toolbar :show-search.sync="showSearch" @queryTable="getPackageList" />
+          <right-toolbar :show-search.sync="showSearch" @queryTable="getPackageList" :columns="columns2" />
         </el-row>
 
         <el-table v-loading="packageLoading" :data="packageList">
-          <el-table-column label="资源包ID" prop="packageId" min-width="290" show-overflow-tooltip />
-          <el-table-column label="车型" prop="modelCode" min-width="180" show-overflow-tooltip>
+          <el-table-column label="资源包ID" prop="packageId" min-width="290" show-overflow-tooltip v-if="columns2[0].visible" />
+          <el-table-column label="车型" prop="modelCode" min-width="180" show-overflow-tooltip v-if="columns2[1].visible" >
             <template slot-scope="scope">{{ getModelLabel(scope.row.modelCode) }}</template>
           </el-table-column>
-          <el-table-column label="车身颜色" prop="bodyColorOptionCode" min-width="190" show-overflow-tooltip>
+          <el-table-column label="车身颜色" prop="bodyColorOptionCode" min-width="190" show-overflow-tooltip v-if="columns2[2].visible" >
             <template slot-scope="scope">{{ getColorLabel(scope.row.bodyColorOptionCode) }}</template>
           </el-table-column>
-          <el-table-column label="版本" prop="packageVersion" width="70" align="center" />
-          <el-table-column label="状态" prop="status" width="100" align="center">
+          <el-table-column label="版本" prop="packageVersion" width="70" align="center" v-if="columns2[3].visible" />
+          <el-table-column label="状态" prop="status" width="100" align="center" v-if="columns2[4].visible" >
             <template slot-scope="scope">
               <el-tag :type="getPackageTagType(scope.row.status)">{{ getPackageLabel(scope.row.status) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="大小（字节）" prop="sizeBytes" width="120" align="center" />
-          <el-table-column label="SHA-256" prop="sha256" min-width="130" show-overflow-tooltip />
-          <el-table-column label="失败原因" prop="failureReason" min-width="140" show-overflow-tooltip />
-          <el-table-column label="发布时间" align="center" width="140">
+          <el-table-column label="大小（字节）" prop="sizeBytes" width="120" align="center" v-if="columns2[5].visible" />
+          <el-table-column label="SHA-256" prop="sha256" min-width="130" show-overflow-tooltip v-if="columns2[6].visible" />
+          <el-table-column label="失败原因" prop="failureReason" min-width="140" show-overflow-tooltip v-if="columns2[7].visible" />
+          <el-table-column label="发布时间" align="center" width="140" v-if="columns2[8].visible" >
             <template slot-scope="scope"><span>{{ parseTime(scope.row.publishedAt, "{y}-{m}-{d} {h}:{i}") }}</span></template>
           </el-table-column>
           <el-table-column label="操作" align="center" width="110" fixed="right" class-name="small-padding fixed-width">
@@ -295,7 +295,7 @@
 
     <!-- 历史对话框 -->
     <el-dialog title="资源历史" :visible.sync="historyOpen" width="1000px" append-to-body>
-      <el-table v-loading="historyLoading" :data="historyList" size="small" border max-height="420">
+      <el-table v-loading="historyLoading" :data="historyList" max-height="420">
         <el-table-column label="操作类型" prop="operationType" width="110" align="center" />
         <el-table-column label="业务版本" prop="version" width="90" align="center" />
         <el-table-column label="生命周期" prop="status" width="100" align="center">
@@ -305,7 +305,7 @@
           <template slot-scope="scope">{{ getUploadLabel(scope.row.uploadStatus) }}</template>
         </el-table-column>
         <el-table-column label="当前对象" prop="currentObjectId" min-width="150" show-overflow-tooltip />
-        <el-table-column label="MIME" prop="currentContentType" width="110" />
+        <el-table-column label="MIME" prop="currentContentType" width="110" align="center" />
         <el-table-column label="大小（字节）" prop="currentSizeBytes" width="110" align="center" />
         <el-table-column label="操作人" prop="operator" width="110" align="center" />
         <el-table-column label="快照时间" align="center" width="150">
@@ -359,13 +359,13 @@
         <el-descriptions-item label="失败原因" :span="2">{{ packageDetail.failureReason || '—' }}</el-descriptions-item>
       </el-descriptions>
       <el-divider content-position="left">快照项（发布时冻结，不可变）</el-divider>
-      <el-table :data="packageDetail.items || []" size="small" border max-height="320">
+      <el-table :data="packageDetail.items || []" max-height="320">
         <el-table-column label="资源ID" prop="assetId" width="80" align="center" />
         <el-table-column label="资源版本" prop="assetVersion" width="90" align="center" />
         <el-table-column label="版本维度" prop="variantCode" width="160" show-overflow-tooltip>
           <template slot-scope="scope">{{ getVariantLabel(scope.row.variantCode) }}</template>
         </el-table-column>
-        <el-table-column label="状态" prop="stateCode" width="180" show-overflow-tooltip />
+        <el-table-column label="状态" prop="stateCode" width="180" show-overflow-tooltip align="center" />
         <el-table-column label="形态" prop="assetRole" width="100" align="center">
           <template slot-scope="scope">{{ getRoleLabel(scope.row.assetRole) }}</template>
         </el-table-column>
@@ -376,7 +376,7 @@
           </template>
         </el-table-column>
         <el-table-column label="包内路径" prop="packagePath" min-width="160" show-overflow-tooltip />
-        <el-table-column label="MIME" prop="contentType" width="110" />
+        <el-table-column label="MIME" prop="contentType" width="110" align="center" />
         <el-table-column label="大小（字节）" prop="sizeBytes" width="110" align="center" />
         <el-table-column label="文件 SHA-256" prop="fileSha256" min-width="140" show-overflow-tooltip />
       </el-table>
@@ -388,6 +388,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listVehicleBodyAssets,
   createVehicleBodyAssetUpload,
@@ -435,11 +436,45 @@ const OVERLAY_MAX_OPTION_CODES_FALLBACK = 5
 // 下拉全量查询时一次性拉取的单页上限（主数据量级远小于此值）
 const OPTION_PAGE_SIZE = 1000
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "ID" },
+  { key: 1, label: "车型" },
+  { key: 2, label: "版本" },
+  { key: 3, label: "车身颜色" },
+  { key: 4, label: "车体状态" },
+  { key: 5, label: "资源形态" },
+  { key: 6, label: "排序" },
+  { key: 7, label: "适用选装" },
+  { key: 8, label: "上传状态" },
+  { key: 9, label: "生命周期" },
+  { key: 10, label: "版本号" },
+  { key: 11, label: "当前对象" },
+  { key: 12, label: "修改时间" }
+];
+
+// 列显隐定义（columns2，与表格列顺序一致）
+const COLUMN_DEFS_2 = [
+  { key: 0, label: "资源包ID" },
+  { key: 1, label: "车型" },
+  { key: 2, label: "车身颜色" },
+  { key: 3, label: "版本" },
+  { key: 4, label: "状态" },
+  { key: 5, label: "大小（字节）" },
+  { key: 6, label: "SHA-256" },
+  { key: 7, label: "失败原因" },
+  { key: 8, label: "发布时间" }
+];
+
 export default {
   name: 'MdmVehicleBody',
   components: { VehicleBodyModel3dTab },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns2: loadListColumns("MdmVehicleBody#columns2", COLUMN_DEFS_2),
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("MdmVehicleBody", COLUMN_DEFS),
       activeTab: 'asset',
       showSearch: true,
       stateOptions: STATE_OPTIONS,

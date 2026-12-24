@@ -38,11 +38,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['ota:baseline:baseline:add']"
         >新增
@@ -83,40 +80,40 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="list" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="基线代码" prop="code" width="250"/>
-      <el-table-column label="基线名称" prop="name"/>
-      <el-table-column label="基线类型" prop="type" width="120" align="center">
+      <el-table-column label="基线代码" prop="code" width="250" v-if="columns[0].visible" />
+      <el-table-column label="基线名称" prop="name" v-if="columns[1].visible" />
+      <el-table-column label="基线类型" prop="type" width="120" align="center" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <span v-if="scope.row.type === 'TEST'">测试基线</span>
           <span v-else-if="scope.row.type === 'RELEASE'">正式基线</span>
           <span v-else>未知</span>
         </template>
       </el-table-column>
-      <el-table-column label="基线来源" prop="source" width="120" align="center">
+      <el-table-column label="基线来源" prop="source" width="120" align="center" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <span v-if="scope.row.source === 1">BOM</span>
           <span v-else-if="scope.row.source === 2">OTA</span>
           <span v-else>未知</span>
         </template>
       </el-table-column>
-      <el-table-column label="车型编码" prop="vehModel" width="120" align="center"/>
-      <el-table-column label="发布日期" align="center" prop="releaseDate" width="120">
+      <el-table-column label="车型编码" prop="vehModel" width="120" align="center" v-if="columns[4].visible" />
+      <el-table-column label="发布日期" align="center" prop="releaseDate" width="120" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.releaseDate, '{y}-{m}-{d}') }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="软件内部版本数" prop="softwareBuildVersionCount" width="120" align="center"/>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="180">
+      <el-table-column label="软件内部版本数" prop="softwareBuildVersionCount" width="120" align="center" v-if="columns[6].visible" />
+      <el-table-column label="创建时间" align="center" prop="createTime" width="180" v-if="columns[7].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -211,6 +208,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   addBaseline,
   delBaseline,
@@ -220,11 +218,25 @@ import {
 } from "@/api/iov/ota/baseline";
 import {toEpochMillis, toIsoDateTime} from "@/utils/ruoyi";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "基线代码" },
+  { key: 1, label: "基线名称" },
+  { key: 2, label: "基线类型" },
+  { key: 3, label: "基线来源" },
+  { key: 4, label: "车型编码" },
+  { key: 5, label: "发布日期" },
+  { key: 6, label: "软件内部版本数" },
+  { key: 7, label: "创建时间" }
+];
+
 export default {
   name: "Baseline",
   dicts: [],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("Baseline", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

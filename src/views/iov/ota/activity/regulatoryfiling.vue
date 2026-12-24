@@ -4,37 +4,34 @@
     <el-divider/>
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['ota:fota:filing:add']"
         >新增
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
     <el-table v-loading="loading" :data="list">
-      <el-table-column label="备案类型" prop="filingType" width="180" align="center">
+      <el-table-column label="备案类型" prop="filingType" width="180" align="center" v-if="columns[0].visible" >
         <template slot-scope="scope">
           <span v-if="scope.row.filingType === 'TYPE_APPROVAL'">型式批准相关备案</span>
           <span v-else-if="scope.row.filingType === 'REGULATORY'">一般软件更新备案</span>
           <span v-else>{{ scope.row.filingType }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="备案编号" prop="filingNo" width="160"/>
-      <el-table-column label="软件内容引用" prop="swContentRef" show-overflow-tooltip/>
-      <el-table-column label="ReleaseNote引用" prop="releaseNoteRef" show-overflow-tooltip/>
-      <el-table-column label="备案状态" prop="filingStatus" width="120" align="center">
+      <el-table-column label="备案编号" prop="filingNo" width="160" v-if="columns[1].visible" />
+      <el-table-column label="软件内容引用" prop="swContentRef" show-overflow-tooltip v-if="columns[2].visible" />
+      <el-table-column label="ReleaseNote引用" prop="releaseNoteRef" show-overflow-tooltip v-if="columns[3].visible" />
+      <el-table-column label="备案状态" prop="filingStatus" width="120" align="center" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <el-tag :type="scope.row.filingStatus === 'APPROVED' ? 'success' : (scope.row.filingStatus === 'PENDING' ? 'warning' : 'info')" size="small">
             {{ scope.row.filingStatus === 'APPROVED' ? '已批准' : (scope.row.filingStatus === 'PENDING' ? '待审批' : scope.row.filingStatus) }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -87,6 +84,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listRegulatoryFiling,
   saveRegulatoryFiling,
@@ -94,10 +92,21 @@ import {
   getActivity
 } from "@/api/iov/ota/activity";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "备案类型" },
+  { key: 1, label: "备案编号" },
+  { key: 2, label: "软件内容引用" },
+  { key: 3, label: "ReleaseNote引用" },
+  { key: 4, label: "备案状态" }
+];
+
 export default {
   name: "ActivityRegulatoryFiling",
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("ActivityRegulatoryFiling", COLUMN_DEFS),
       loading: true,
       list: [],
       showSearch: true,

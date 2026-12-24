@@ -48,33 +48,36 @@
       </el-col>
     </el-row>
 
+    
+    <el-row :gutter="10" class="mb8 list-toolbar">
+      <right-toolbar :columns="columns" @queryTable="getList" />
+    </el-row>
+
     <el-table
       v-loading="loading"
       :data="configList"
-      size="small"
-      border
       style="width: 100%"
       @selection-change="handleSelectionChange"
     >
       <el-table-column type="selection" width="55" align="center" :selectable="isSelectable"/>
-      <el-table-column label="配置代码" prop="configurationCode" width="180"/>
-      <el-table-column label="指导价" align="center" width="120">
+      <el-table-column label="配置代码" prop="configurationCode" width="180" v-if="columns[0].visible" />
+      <el-table-column label="指导价" align="center" width="120" v-if="columns[1].visible" >
         <template slot-scope="scope">
           <span style="color: #67C23A;">￥{{ scope.row.guidePrice || 0 }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="选项" prop="optionCodes" show-overflow-tooltip>
+      <el-table-column label="选项" prop="optionCodes" show-overflow-tooltip v-if="columns[2].visible" >
         <template slot-scope="scope">
           <span>{{ scope.row.optionCodes ? scope.row.optionCodes.join(', ') : '-' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="白名单状态" align="center" width="120">
+      <el-table-column label="白名单状态" align="center" width="120" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <el-tag v-if="scope.row.inWhitelist" type="success" size="mini">已加入</el-tag>
           <el-tag v-else type="info" size="mini">未加入</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="启用状态" align="center" width="100">
+      <el-table-column label="启用状态" align="center" width="100" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <el-tag v-if="scope.row.policyStatus === 'active'" type="success" size="mini">启用</el-tag>
           <el-tag v-else-if="scope.row.inWhitelist" type="danger" size="mini">禁用</el-tag>
@@ -86,8 +89,18 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { getAvailableConfigPolicies, createConfigPolicy, deleteConfigPolicy } from '@/api/otd/salespolicy'
 import { getVariantPolicy } from '@/api/otd/salespolicy'
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "配置代码" },
+  { key: 1, label: "指导价" },
+  { key: 2, label: "选项" },
+  { key: 3, label: "白名单状态" },
+  { key: 4, label: "启用状态" }
+];
 
 export default {
   name: 'ConfigPolicyList',
@@ -99,6 +112,10 @@ export default {
   },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("ConfigPolicyList", COLUMN_DEFS),
+      // 显示搜索条件
+      showSearch: true,
       loading: false,
       configList: [],
       variantOptions: [],

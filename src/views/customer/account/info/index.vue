@@ -97,11 +97,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['user:account:create', 'user:account:account:add']"
         >新增
@@ -130,23 +127,23 @@
         >导出
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="accountList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="账号ID" prop="userId" width="180" show-overflow-tooltip>
+      <el-table-column label="账号ID" prop="userId" width="180" show-overflow-tooltip v-if="columns[0].visible" >
         <template slot-scope="scope">
           <el-button type="text" icon="el-icon-document" style="padding: 0; margin-right: 5px;" @click="copyText(scope.row.userId)" title="复制"></el-button>
           <span>{{ scope.row.userId }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="账号类型" prop="identityType" width="100" align="center">
+      <el-table-column label="账号类型" prop="identityType" width="100" align="center" v-if="columns[1].visible" >
         <template slot-scope="scope">
           <span>{{ getIdentityTypeLabel(scope.row.identityType) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="头像" width="70" align="center">
+      <el-table-column label="头像" width="70" align="center" v-if="columns[2].visible" >
         <template slot-scope="scope">
           <el-avatar
             v-if="scope.row.avatarUrl"
@@ -157,29 +154,29 @@
           <span v-else>-</span>
         </template>
       </el-table-column>
-      <el-table-column label="账号" prop="identityValue" width="195"/>
-      <el-table-column label="昵称" prop="nickname" min-width="120"/>
-      <el-table-column label="性别" prop="gender" width="70" align="center">
+      <el-table-column label="账号" prop="identityValue" width="195" v-if="columns[3].visible" />
+      <el-table-column label="昵称" prop="nickname" min-width="120" v-if="columns[4].visible" />
+      <el-table-column label="性别" prop="gender" width="70" align="center" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ getGenderLabel(scope.row.gender) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="注册来源" prop="registerSource" width="130" align="center">
+      <el-table-column label="注册来源" prop="registerSource" width="130" align="center" v-if="columns[6].visible" >
         <template slot-scope="scope">
           <span>{{ getRegSourceLabel(scope.row.registerSource) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="状态" prop="userStatus" width="90" align="center">
+      <el-table-column label="状态" prop="userStatus" width="90" align="center" v-if="columns[7].visible" >
         <template slot-scope="scope">
           <el-tag :type="getUserStatusType(scope.row.userStatus)">{{ getUserStatusLabel(scope.row.userStatus) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" prop="createTime" width="160">
+      <el-table-column label="创建时间" align="center" prop="createTime" width="160" v-if="columns[8].visible" >
         <template slot-scope="scope">
           <span>{{ formatTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="300">
+      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="300" fixed="right" >
         <template slot-scope="scope" v-if="scope.row.userId">
           <el-button
             size="mini"
@@ -291,6 +288,7 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import {
   listAccount,
   getAccount,
@@ -309,12 +307,27 @@ import {
 import {getBrand} from "@/api/mdm/brand";
 import PushStatusDrawer from "@/views/customer/account/components/PushStatusDrawer";
 
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "账号ID" },
+  { key: 1, label: "账号类型" },
+  { key: 2, label: "头像" },
+  { key: 3, label: "账号" },
+  { key: 4, label: "昵称" },
+  { key: 5, label: "性别" },
+  { key: 6, label: "注册来源" },
+  { key: 7, label: "状态" },
+  { key: 8, label: "创建时间" }
+];
+
 export default {
   name: "Account",
   components: { PushStatusDrawer },
   dicts: ['iov_user_gender', 'iov_reg_source'],
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("Account", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中数组

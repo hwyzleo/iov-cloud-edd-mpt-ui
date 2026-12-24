@@ -56,26 +56,26 @@
           @click="handleClose"
         >{{ $t('ui.close') }}</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="userList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" />
-      <el-table-column :label="$t('ui.user_name')" prop="userName" :show-overflow-tooltip="true" />
-      <el-table-column :label="$t('ui.nickname')" prop="nickName" :show-overflow-tooltip="true" />
-      <el-table-column :label="$t('ui.email')" prop="email" :show-overflow-tooltip="true" />
-      <el-table-column :label="$t('ui.mobile')" prop="phonenumber" :show-overflow-tooltip="true" />
-      <el-table-column :label="$t('ui.status')" align="center" prop="status">
+      <el-table-column :label="$t('ui.user_name')" prop="userName" :show-overflow-tooltip="true" v-if="columns[0].visible" />
+      <el-table-column :label="$t('ui.nickname')" prop="nickName" :show-overflow-tooltip="true" v-if="columns[1].visible" />
+      <el-table-column :label="$t('ui.email')" prop="email" :show-overflow-tooltip="true" v-if="columns[2].visible" />
+      <el-table-column :label="$t('ui.mobile')" prop="phonenumber" :show-overflow-tooltip="true" v-if="columns[3].visible" />
+      <el-table-column :label="$t('ui.status')" align="center" prop="status" v-if="columns[4].visible" >
         <template slot-scope="scope">
           <dict-tag :options="dict.type.sys_normal_disable" :value="scope.row.status"/>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.created_at')" align="center" prop="createTime" width="180">
+      <el-table-column :label="$t('ui.created_at')" align="center" prop="createTime" width="180" v-if="columns[5].visible" >
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width">
+      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -100,8 +100,19 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { allocatedUserList, authUserCancel, authUserCancelAll } from "@/api/system/role";
 import selectUser from "./selectUser";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "用户名称" },
+  { key: 1, label: "用户昵称" },
+  { key: 2, label: "邮箱" },
+  { key: 3, label: "手机号码" },
+  { key: 4, label: "状态" },
+  { key: 5, label: "创建时间" }
+];
 
 export default {
   name: "AuthUser",
@@ -109,6 +120,8 @@ export default {
   components: { selectUser },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("AuthUser", COLUMN_DEFS),
       // 遮罩层
       loading: true,
       // 选中用户组

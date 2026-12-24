@@ -23,11 +23,8 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
+        <el-button type="primary" size="mini" icon="el-icon-plus"
           plain
-          icon="el-icon-plus"
-          size="mini"
           @click="handleAdd"
           v-hasPermi="['org:department:add']"
         >新增</el-button>
@@ -41,7 +38,7 @@
           @click="toggleExpandAll"
         >展开/折叠</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" :columns="columns" ></right-toolbar>
     </el-row>
 
     <el-table
@@ -52,16 +49,16 @@
       :default-expand-all="isExpandAll"
       :tree-props="{children: 'children', hasChildren: 'hasChildren'}"
     >
-      <el-table-column prop="name" label="部门名称"></el-table-column>
-      <el-table-column prop="code" label="部门编码" width="150"></el-table-column>
-      <el-table-column prop="sort" label="排序" width="100" align="center"></el-table-column>
-      <el-table-column prop="enable" label="状态" width="100" align="center">
+      <el-table-column prop="name" label="部门名称" v-if="columns[0].visible" ></el-table-column>
+      <el-table-column prop="code" label="部门编码" width="150" v-if="columns[1].visible" ></el-table-column>
+      <el-table-column prop="sort" label="排序" width="100" align="center" v-if="columns[2].visible" ></el-table-column>
+      <el-table-column prop="enable" label="状态" width="100" align="center" v-if="columns[3].visible" >
         <template slot-scope="scope">
           <el-tag v-if="scope.row.enable" type="success">正常</el-tag>
           <el-tag v-else type="danger">停用</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width" fixed="right" >
         <template slot-scope="scope">
           <el-button
             size="mini"
@@ -157,15 +154,26 @@
 </template>
 
 <script>
+import { loadListColumns } from "@/utils/listColumns";
 import { getDeptTree, getDept, delDept, addDept, updateDept, listDeptExcludeChild, deptTreeSelect } from "@/api/org/enterprise/department";
 import Treeselect from "@riophae/vue-treeselect";
 import "@riophae/vue-treeselect/dist/vue-treeselect.css";
+
+// 列显隐定义（与表格列顺序一致）
+const COLUMN_DEFS = [
+  { key: 0, label: "部门名称" },
+  { key: 1, label: "部门编码" },
+  { key: 2, label: "排序" },
+  { key: 3, label: "状态" }
+];
 
 export default {
   name: "OrgDepartment",
   components: { Treeselect },
   data() {
     return {
+      // 列显隐（RightToolbar 统一显隐列）
+      columns: loadListColumns("OrgDepartment", COLUMN_DEFS),
       loading: true,
       showSearch: true,
       deptList: [],
