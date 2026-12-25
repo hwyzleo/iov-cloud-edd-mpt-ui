@@ -1,8 +1,8 @@
 <template>
   <div class="app-container crm-vehicle-page">
-    <el-form :inline="true" size="small" class="filter-bar" v-show="showSearch" >
+    <el-form v-show="showSearch" :inline="true" size="small" class="filter-bar">
       <el-form-item label="门店编码">
-        <el-input v-model="query.dealershipCode" placeholder="门店 code" clearable style="width: 160px" @keyup.enter.native="handleSearch" />
+        <dealership-select v-model="query.dealershipCode" :allow-create="true" width="180px" placeholder="请选择门店" @change="handleSearch" />
       </el-form-item>
       <el-form-item label="车系编码">
         <el-input v-model="query.seriesCode" placeholder="车系 code" clearable style="width: 160px" @keyup.enter.native="handleSearch" />
@@ -16,39 +16,38 @@
       <el-form-item>
         <el-button type="primary" size="mini" icon="el-icon-search" @click="handleSearch">搜索</el-button>
         <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
-        <el-button type="primary" size="mini" icon="el-icon-plus" plain v-hasPermi="['mkt:crm:manage']" @click="openCreate">新增试驾车资源</el-button>
+        <el-button v-hasPermi="['mkt:crm:manage']" type="primary" size="mini" icon="el-icon-plus" plain @click="openCreate">新增试驾车资源</el-button>
       </el-form-item>
       <el-form-item>
         <el-tag type="info">绑定 VIN 时经 EDD-VMD 校验；下线后拒绝该门店车型新增预约，存量预约不受影响</el-tag>
       </el-form-item>
     </el-form>
 
-    
     <el-row :gutter="10" class="mb8 list-toolbar">
       <right-toolbar :columns="columns" @queryTable="getList" />
     </el-row>
 
     <el-table v-loading="loading" :data="list">
-      <el-table-column prop="id" label="ID" width="80" align="center" v-if="columns[0].visible" />
-      <el-table-column prop="dealershipCode" label="门店" width="150" show-overflow-tooltip v-if="columns[1].visible" />
-      <el-table-column prop="seriesCode" label="车系" width="150" show-overflow-tooltip v-if="columns[2].visible" />
-      <el-table-column label="VIN" min-width="190" show-overflow-tooltip v-if="columns[3].visible" >
+      <el-table-column v-if="columns[0].visible" prop="id" label="ID" width="80" align="center" />
+      <el-table-column v-if="columns[1].visible" prop="dealershipCode" label="门店" width="150" show-overflow-tooltip />
+      <el-table-column v-if="columns[2].visible" prop="seriesCode" label="车系" width="150" show-overflow-tooltip />
+      <el-table-column v-if="columns[3].visible" label="VIN" min-width="190" show-overflow-tooltip>
         <template slot-scope="scope">{{ scope.row.vin || '-' }}</template>
       </el-table-column>
-      <el-table-column label="状态" width="100" align="center" v-if="columns[4].visible" >
+      <el-table-column v-if="columns[4].visible" label="状态" width="100" align="center">
         <template slot-scope="scope">
           <el-tag :type="vehicleStatusTag(scope.row.status)" size="mini">
             {{ vehicleStatusLabel(scope.row.status) }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" width="170" v-if="columns[5].visible" align="center" >
+      <el-table-column v-if="columns[5].visible" label="创建时间" width="170" align="center">
         <template slot-scope="scope">{{ formatTime(scope.row.createdAt) }}</template>
       </el-table-column>
-      <el-table-column label="更新时间" width="170" v-if="columns[6].visible" align="center" >
+      <el-table-column v-if="columns[6].visible" label="更新时间" width="170" align="center">
         <template slot-scope="scope">{{ formatTime(scope.row.updatedAt) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="150" fixed="right" align="center" >
+      <el-table-column label="操作" width="150" fixed="right" align="center">
         <template slot-scope="scope">
           <el-button v-hasPermi="['mkt:crm:manage']" type="text" size="mini" @click="openEdit(scope.row)">编辑</el-button>
           <el-button v-hasPermi="['mkt:crm:manage']" type="text" size="mini" class="danger-text" @click="handleDelete(scope.row)">删除</el-button>
@@ -71,7 +70,7 @@
     <el-dialog :title="dialog.editing ? '编辑试驾车资源' : '新增试驾车资源'" :visible.sync="dialog.visible" width="520px" :close-on-click-modal="false">
       <el-form :model="dialog.form" label-width="100px" size="small">
         <el-form-item label="门店编码" required>
-          <el-input v-model="dialog.form.dealershipCode" maxlength="64" placeholder="EDD-ORG 门店 code" />
+          <dealership-select v-model="dialog.form.dealershipCode" :allow-create="true" width="100%" placeholder="请选择门店" />
         </el-form-item>
         <el-form-item label="车系编码" required>
           <el-input v-model="dialog.form.seriesCode" maxlength="64" placeholder="EDD-MDM 车系 code" />
@@ -95,7 +94,8 @@
 </template>
 
 <script>
-import { loadListColumns } from "@/utils/listColumns";
+import { loadListColumns } from '@/utils/listColumns'
+import DealershipSelect from '@/views/crm/slot/components/DealershipSelect.vue'
 import {
   listCrmVehicles,
   createCrmVehicle,
@@ -111,21 +111,22 @@ import {
 
 // 列显隐定义（与表格列顺序一致）
 const COLUMN_DEFS = [
-  { key: 0, label: "ID" },
-  { key: 1, label: "门店" },
-  { key: 2, label: "车系" },
-  { key: 3, label: "VIN" },
-  { key: 4, label: "状态" },
-  { key: 5, label: "创建时间" },
-  { key: 6, label: "更新时间" }
-];
+  { key: 0, label: 'ID' },
+  { key: 1, label: '门店' },
+  { key: 2, label: '车系' },
+  { key: 3, label: 'VIN' },
+  { key: 4, label: '状态' },
+  { key: 5, label: '创建时间' },
+  { key: 6, label: '更新时间' }
+]
 
 export default {
   name: 'CrmTestDriveVehicle',
+  components: { DealershipSelect },
   data() {
     return {
       // 列显隐（RightToolbar 统一显隐列）
-      columns: loadListColumns("CrmTestDriveVehicle", COLUMN_DEFS),
+      columns: loadListColumns('CrmTestDriveVehicle', COLUMN_DEFS),
       // 显示搜索条件
       showSearch: true,
       loading: false,
@@ -192,7 +193,7 @@ export default {
     async submitForm() {
       const payload = normalizeVehiclePayload(this.dialog.form)
       if (!payload.dealershipCode) {
-        this.$modal.msgWarning('请填写门店编码')
+        this.$modal.msgWarning('请选择门店')
         return
       }
       if (!payload.seriesCode) {

@@ -214,6 +214,13 @@ test('三个管理页面：路由组件、权限点与后端接口调用齐备',
   assert.match(vehicle, /updateCrmVehicle/)
   assert.match(vehicle, /deleteCrmVehicle/)
   assert.match(vehicle, /v-hasPermi="\['mkt:crm:manage'\]"/)
+  assert.match(vehicle, /DealershipSelect/)
+  assert.match(vehicle, /<dealership-select v-model="query\.dealershipCode"/)
+  assert.match(vehicle, /<dealership-select[\s\S]*v-model="dialog\.form\.dealershipCode"/)
+  assert.match(vehicle, /:allow-create="true"/)
+  assert.match(vehicle, /请选择门店/)
+  assert.doesNotMatch(vehicle, /<el-input v-model="query\.dealershipCode"/)
+  assert.doesNotMatch(vehicle, /<el-input v-model="dialog\.form\.dealershipCode"/)
 
   const slot = read('src/views/crm/slot/index.vue')
   assert.match(slot, /listCrmSlots/)
