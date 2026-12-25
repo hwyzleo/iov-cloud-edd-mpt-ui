@@ -1,51 +1,155 @@
 /**
  * 服务页定向/灰度条件纯逻辑（MKT-CMS-DSN-CR-013 §3、§5.1、§6）。
  *
- * 契约口径：
- * - 条件维度、可选值、运算符均由 `GET /service-metadata` 下发；metadata 缺省时使用安全回退；
- * - 条件结构统一归一为受控规则数组：`[{ dimension, operator, values: [] }]`，规则之间为 AND；
- * - 默认/兜底版本为空条件（无条件），命中失败/上下文缺失一律不命中条件版本，由默认版本兜底；
- * - 手机响应只下发服务端求值后的 `visible`，不下发 conditions；管理端仅负责编辑与本地命中预览。
+ * 与 MKT-CMS `ServicePageAppService` 校验器对齐的 canonical 口径：
+ * - 条件结构统一为 `[{ dimension, operator, values }]`，规则之间 AND；
+ * - 维度枚举为大写下划线 canonical key：APP_VERSION / CHANNEL / LOGIN / OWNER_BOUND /
+ *   VEHICLE_MODEL / REGION_CODE / AB_BUCKET；编辑回显兼容历史 camelCase 别名并映射到 canonical；
+ * - 运算符仅 EQ / NE / IN / NOT_IN，或仅使用 metadata.conditionOperators 下发的白名单；
+ * - 取值：LOGIN、OWNER_BOUND 仅 true/false；REGION_CODE 在 regionCodes 白名单内；
+ *   AB_BUCKET 为 0..bucketCount-1 的整数字符串；其余为字符串；
+ * - 默认/兜底版本为空条件（无条件）；命中失败/上下文缺失不命中条件版本，由默认版本兜底；
+ * - 手机响应只下发服务端求值后的 visible，不下发 conditions；管理端负责编辑与本地命中预览。
  */
 
+export const CANONICAL_CONDITION_OPERATORS = ['EQ', 'NE', 'IN', 'NOT_IN']
+
 export const CONDITION_OPERATOR_LABELS = {
-  IN: '属于任一',
-  NOT_IN: '不属于',
   EQ: '等于',
   NE: '不等于',
-  GTE: '大于等于',
-  LTE: '小于等于',
-  GT: '大于',
-  LT: '小于',
-  BETWEEN: '介于'
+  IN: '属于任一',
+  NOT_IN: '不属于'
 }
 
 export const OPERATOR_VALUE_COUNTS = {
   IN: -1,
   NOT_IN: -1,
   EQ: 1,
-  NE: 1,
-  GTE: 1,
-  LTE: 1,
-  GT: 1,
-  LT: 1,
-  BETWEEN: 2
+  NE: 1
+}
+
+export const CANONICAL_DIMENSION_KEYS = [
+  'APP_VERSION',
+  'CHANNEL',
+  'LOGIN',
+  'OWNER_BOUND',
+  'VEHICLE_MODEL',
+  'REGION_CODE',
+  'AB_BUCKET'
+]
+
+const DIMENSION_ALIASES = {
+  APP_VERSION: 'APP_VERSION',
+  appVersion: 'APP_VERSION',
+  'app-version': 'APP_VERSION',
+  CHANNEL: 'CHANNEL',
+  channel: 'CHANNEL',
+  LOGIN: 'LOGIN',
+  LOGIN_STATE: 'LOGIN',
+  LOGIN_STATUS: 'LOGIN',
+  login: 'LOGIN',
+  loginState: 'LOGIN',
+  loginStatus: 'LOGIN',
+  OWNER_BOUND: 'OWNER_BOUND',
+  OWNER_STATUS: 'OWNER_BOUND',
+  VEHICLE_BOUND: 'OWNER_BOUND',
+  ownerBound: 'OWNER_BOUND',
+  ownerStatus: 'OWNER_BOUND',
+  vehicleBound: 'OWNER_BOUND',
+  VEHICLE_MODEL: 'VEHICLE_MODEL',
+  CAR_MODEL: 'VEHICLE_MODEL',
+  vehicleModel: 'VEHICLE_MODEL',
+  carModel: 'VEHICLE_MODEL',
+  REGION_CODE: 'REGION_CODE',
+  REGION: 'REGION_CODE',
+  PROVINCE_CODE: 'REGION_CODE',
+  regionCode: 'REGION_CODE',
+  region: 'REGION_CODE',
+  provinceCode: 'REGION_CODE',
+  AB_BUCKET: 'AB_BUCKET',
+  AB_TEST_BUCKET: 'AB_BUCKET',
+  GRAY_BUCKET: 'AB_BUCKET',
+  abBucket: 'AB_BUCKET',
+  abTestBucket: 'AB_BUCKET',
+  grayBucket: 'AB_BUCKET'
 }
 
 /**
- * 不同值类型缺省可用运算符（可被 metadata 覆盖）
+ * 维度 key 归一为 canonical 大写枚举（兼容历史 camelCase/snake_case 别名）
  *
- * @param {string} type 维度值类型
+ * @param {string} key 原始维度 key
+ * @returns {string} canonical key 或原值
+ */
+export function canonicalDimensionKey(key) {
+  const text = String(key === null || key === undefined ? '' : key).trim()
+  if (!text) {
+    return ''
+  }
+  if (DIMENSION_ALIASES[text]) {
+    return DIMENSION_ALIASES[text]
+  }
+  const upperSnake = text
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/[-\s]+/g, '_')
+    .toUpperCase()
+  if (CANONICAL_DIMENSION_KEYS.includes(upperSnake)) {
+    return upperSnake
+  }
+  return text
+}
+
+/**
+ * 归一运算符白名单：仅保留 canonical 四类
+ *
+ * @param {*} source 运算符列表/值
+ * @returns {Array<string>} 运算符
+ */
+export function normalizeOperatorList(source) {
+  let list
+  if (Array.isArray(source)) {
+    list = source
+  } else if (typeof source === 'string') {
+    list = source.split(',')
+  } else {
+    list = []
+  }
+  const result = []
+  list.forEach(item => {
+    if (item === null || item === undefined) return
+    const op = String(item).trim().toUpperCase()
+    if (CANONICAL_CONDITION_OPERATORS.includes(op) && !result.includes(op)) {
+      result.push(op)
+    }
+  })
+  return result
+}
+
+/**
+ * 维度可用运算符：仅使用 canonical 四类（可由 metadata.conditionOperators/dim.operators 收窄）
+ *
+ * @param {string} type 兼容旧签名（忽略）
  * @returns {Array<string>} 运算符
  */
 export function defaultOperatorsForType(type) {
-  if (type === 'version') {
-    return ['GTE', 'LTE', 'EQ', 'IN', 'NOT_IN']
+  return CANONICAL_CONDITION_OPERATORS.slice()
+}
+
+/**
+ * 维度允许的运算符
+ *
+ * @param {object|null} dim 维度定义
+ * @param {object|null} metadata 归一后的 metadata
+ * @returns {Array<string>} 运算符
+ */
+export function allowedOperatorsForDimension(dim, metadata) {
+  const globalOps = normalizeOperatorList(metadata && metadata.conditionOperators)
+  const base = globalOps.length ? globalOps : CANONICAL_CONDITION_OPERATORS
+  const dimOps = normalizeOperatorList(dim && dim.operators)
+  if (!dimOps.length) {
+    return base.slice()
   }
-  if (type === 'percent' || type === 'number') {
-    return ['LT', 'LTE', 'GTE', 'BETWEEN']
-  }
-  return ['IN', 'NOT_IN', 'EQ', 'NE']
+  const narrowed = dimOps.filter(op => base.includes(op))
+  return narrowed.length ? narrowed : base.slice()
 }
 
 /**
@@ -59,13 +163,12 @@ export function conditionOperatorLabel(operator) {
 }
 
 /**
- * 解析受控值数组，兼容 value / values / min+max
+ * 解析受控值数组，兼容 values / value
  *
  * @param {object} rule 原始规则
- * @param {string} operator 运算符
  * @returns {Array<string>} 值数组
  */
-function extractRuleValues(rule, operator) {
+function extractRuleValues(rule) {
   let source
   if (Array.isArray(rule.values)) {
     source = rule.values.slice()
@@ -73,12 +176,26 @@ function extractRuleValues(rule, operator) {
     source = [rule.values]
   } else if (rule.value !== undefined && rule.value !== null && rule.value !== '') {
     source = [rule.value]
-  } else if (operator === 'BETWEEN' && (rule.min !== undefined || rule.max !== undefined)) {
-    source = [rule.min, rule.max]
   } else {
     source = []
   }
-  return source.map(value => (value === null || value === undefined ? '' : String(value).trim()))
+  return source
+    .map(value => (value === null || value === undefined ? '' : String(value).trim()))
+    .filter(value => value !== '')
+}
+
+/**
+ * 缺省运算符：按 metadata 白名单与取值数量选择
+ */
+function defaultOperatorForDimension(dim, metadata, valueCount) {
+  const allowed = allowedOperatorsForDimension(dim, metadata)
+  if (valueCount > 1 && allowed.includes('IN')) {
+    return 'IN'
+  }
+  if (allowed.includes('EQ')) {
+    return 'EQ'
+  }
+  return allowed[0] || 'EQ'
 }
 
 /**
@@ -92,16 +209,17 @@ export function normalizeConditionRule(rule, metadata) {
   if (!rule || typeof rule !== 'object') {
     return null
   }
-  const dimension = String(
+  const rawDimension = String(
     rule.dimension || rule.key || rule.field || rule.code || rule.dim || ''
   ).trim()
-  if (!dimension) {
+  if (!rawDimension) {
     return null
   }
+  const dimension = canonicalDimensionKey(rawDimension)
   const dim = findDimension(metadata, dimension)
+  const values = extractRuleValues(rule)
   const rawOperator = String(rule.operator || rule.op || '').trim().toUpperCase()
-  const operator = rawOperator || defaultOperatorForDimension(dim)
-  const values = extractRuleValues(rule, operator)
+  const operator = rawOperator || defaultOperatorForDimension(dim, metadata, values.length)
   return {
     dimension: dimension,
     operator: operator,
@@ -110,29 +228,16 @@ export function normalizeConditionRule(rule, metadata) {
 }
 
 /**
- * 维度缺省运算符
- */
-function defaultOperatorForDimension(dim) {
-  if (dim && Array.isArray(dim.operators) && dim.operators.length > 0) {
-    return dim.operators[0]
-  }
-  const type = dim && dim.type
-  if (type === 'percent' || type === 'number') {
-    return 'LT'
-  }
-  return 'IN'
-}
-
-/**
- * 在 metadata 中查找维度定义
+ * 在 metadata 中查找维度定义（按 canonical key 匹配）
  *
  * @param {object} metadata 归一后的 metadata
- * @param {string} key 维度 key
+ * @param {string} key 维度 key（可传别名）
  * @returns {object|null} 维度
  */
 export function findDimension(metadata, key) {
   const dims = (metadata && metadata.conditionDimensions) || []
-  return dims.find(item => item && item.key === key) || null
+  const target = canonicalDimensionKey(key)
+  return dims.find(item => item && (item.key === key || canonicalDimensionKey(item.key) === target)) || null
 }
 
 /**
@@ -170,16 +275,17 @@ export function normalizeConditions(raw, metadata) {
       if (value === null || value === undefined || value === '') {
         return
       }
-      const dim = findDimension(metadata, key)
       const values = Array.isArray(value)
         ? value.map(item => String(item).trim()).filter(item => item !== '')
         : [String(value).trim()].filter(item => item !== '')
       if (!values.length) {
         return
       }
+      const dimension = canonicalDimensionKey(key)
+      const dim = findDimension(metadata, dimension)
       result.push({
-        dimension: key,
-        operator: defaultOperatorForDimension(dim),
+        dimension: dimension,
+        operator: defaultOperatorForDimension(dim, metadata, values.length),
         values: values
       })
     })
@@ -189,7 +295,7 @@ export function normalizeConditions(raw, metadata) {
 }
 
 /**
- * 条件序列化载荷：只保留受控字段并去掉空规则
+ * 条件序列化载荷：canonical 维度与受控字段，去掉空规则
  *
  * @param {Array<object>} conditions 规则数组
  * @returns {Array<object>} 请求载荷
@@ -198,7 +304,7 @@ export function conditionsToPayload(conditions) {
   return (conditions || [])
     .filter(rule => rule && rule.dimension)
     .map(rule => ({
-      dimension: String(rule.dimension).trim(),
+      dimension: canonicalDimensionKey(rule.dimension),
       operator: String(rule.operator || '').trim().toUpperCase(),
       values: (rule.values || []).map(value => String(value).trim())
     }))
@@ -217,8 +323,9 @@ export function conditionsSummary(conditions, metadata) {
     return '默认（无条件）'
   }
   return rules.map(rule => {
-    const dim = findDimension(metadata, rule.dimension)
-    const label = dim ? dim.label : rule.dimension
+    const dimension = canonicalDimensionKey(rule.dimension)
+    const dim = findDimension(metadata, dimension)
+    const label = dim ? dim.label : dimension
     const opLabel = conditionOperatorLabel(rule.operator)
     const values = (rule.values || []).filter(value => value !== '' && value !== null && value !== undefined)
     let valueText = values.join('、')
@@ -251,86 +358,20 @@ function contextValueToText(value) {
   return String(value).trim()
 }
 
-/**
- * 版本号比较（数字段逐段比较，非数字段退化为字符串比较）
- *
- * @param {string} left 左值
- * @param {string} right 右值
- * @returns {number} -1/0/1
- */
-export function compareVersions(left, right) {
-  const normalize = value => String(value || '').trim().replace(/^v/i, '').split(/[.\-+_]/)
-  const leftParts = normalize(left)
-  const rightParts = normalize(right)
-  const length = Math.max(leftParts.length, rightParts.length)
-  for (let index = 0; index < length; index += 1) {
-    const a = leftParts[index] || '0'
-    const b = rightParts[index] || '0'
-    const aNumber = /^\d+$/.test(a) ? Number(a) : NaN
-    const bNumber = /^\d+$/.test(b) ? Number(b) : NaN
-    if (!isNaN(aNumber) && !isNaN(bNumber)) {
-      if (aNumber !== bNumber) {
-        return aNumber > bNumber ? 1 : -1
-      }
-      continue
-    }
-    if (a !== b) {
-      return a > b ? 1 : -1
-    }
+function matchesOperator(operator, contextText, values) {
+  const cleaned = (values || []).map(value => String(value).trim()).filter(value => value !== '')
+  if (operator === 'EQ') {
+    return cleaned.length === 1 && contextText === cleaned[0]
   }
-  return 0
-}
-
-/**
- * 比较上下文值与阈值
- */
-function compareWithType(type, contextText, threshold) {
-  if (type === 'version') {
-    return compareVersions(contextText, threshold)
+  if (operator === 'NE') {
+    return cleaned.length === 1 && contextText !== cleaned[0]
   }
-  if (type === 'percent' || type === 'number') {
-    const a = Number(contextText)
-    const b = Number(threshold)
-    if (isNaN(a) || isNaN(b)) {
-      return NaN
-    }
-    return a === b ? 0 : (a > b ? 1 : -1)
-  }
-  return contextText === threshold ? 0 : (contextText > threshold ? 1 : -1)
-}
-
-function matchesOperator(operator, type, contextText, values) {
-  const cleaned = (values || []).map(value => String(value).trim())
   if (operator === 'IN') {
     return cleaned.includes(contextText)
   }
   if (operator === 'NOT_IN') {
     return cleaned.length > 0 && !cleaned.includes(contextText)
   }
-  if (operator === 'BETWEEN') {
-    if (cleaned.length < 2 || cleaned[0] === '' || cleaned[1] === '') {
-      return false
-    }
-    const low = compareWithType(type, contextText, cleaned[0])
-    const high = compareWithType(type, contextText, cleaned[1])
-    if (isNaN(low) || isNaN(high)) {
-      return false
-    }
-    return low >= 0 && high <= 0
-  }
-  if (cleaned.length === 0 || cleaned[0] === '') {
-    return false
-  }
-  const compared = compareWithType(type, contextText, cleaned[0])
-  if (isNaN(compared)) {
-    return false
-  }
-  if (operator === 'EQ') return compared === 0
-  if (operator === 'NE') return compared !== 0
-  if (operator === 'GTE') return compared >= 0
-  if (operator === 'LTE') return compared <= 0
-  if (operator === 'GT') return compared > 0
-  if (operator === 'LT') return compared < 0
   return false
 }
 
@@ -338,7 +379,7 @@ function matchesOperator(operator, type, contextText, values) {
  * 求值单条规则：缺少上下文维度时 fail-closed（不命中条件版本，由默认版本兜底）
  *
  * @param {object} rule 规则
- * @param {object} context 上下文
+ * @param {object} context 上下文（canonical 大写 key）
  * @param {object} metadata 归一后的 metadata
  * @returns {boolean} 是否命中
  */
@@ -346,20 +387,24 @@ export function evaluateConditionRule(rule, context, metadata) {
   if (!rule || !rule.dimension) {
     return false
   }
-  const dim = findDimension(metadata, rule.dimension)
-  const dimensionKey = dim ? dim.key : rule.dimension
-  const rawValue = context ? context[dimensionKey] : undefined
+  const canonicalKey = canonicalDimensionKey(rule.dimension)
+  const dim = findDimension(metadata, canonicalKey)
+  const dimensionKey = dim ? dim.key : canonicalKey
+  let rawValue = context ? context[dimensionKey] : undefined
+  if (rawValue === undefined && context && rule.dimension !== dimensionKey) {
+    rawValue = context[rule.dimension]
+  }
   if (Array.isArray(rawValue)) {
     return rawValue.some(value => {
       const text = contextValueToText(value)
-      return text !== '' && matchesOperator(rule.operator, dim && dim.type, text, rule.values)
+      return text !== '' && matchesOperator(rule.operator, text, rule.values)
     })
   }
   const contextText = contextValueToText(rawValue)
   if (contextText === '') {
     return false
   }
-  return matchesOperator(rule.operator, dim && dim.type, contextText, rule.values)
+  return matchesOperator(rule.operator, contextText, rule.values)
 }
 
 /**
@@ -388,8 +433,10 @@ export function evaluateConditions(conditions, context, metadata) {
 export function validateConditions(conditions, metadata) {
   const errors = []
   const rules = conditions || []
+  const bucketCount = Math.max(1, Number(metadata && metadata.targetingBucketCount) || 100)
   rules.forEach((rule, index) => {
-    const dim = findDimension(metadata, rule && rule.dimension)
+    const canonicalKey = canonicalDimensionKey(rule && rule.dimension)
+    const dim = findDimension(metadata, canonicalKey)
     if (!rule || !rule.dimension) {
       errors.push({ index: index, dimension: '', message: '条件维度不能为空' })
       return
@@ -397,99 +444,103 @@ export function validateConditions(conditions, metadata) {
     if (!dim) {
       errors.push({
         index: index,
-        dimension: rule.dimension,
-        message: '条件维度 ' + rule.dimension + ' 不在 metadata 白名单中'
+        dimension: canonicalKey,
+        message: '条件维度 ' + canonicalKey + ' 不在 metadata 白名单中'
       })
       return
     }
-    const allowedOperators = dim.operators || defaultOperatorsForType(dim.type)
-    if (!allowedOperators.includes(rule.operator)) {
+    const operator = String(rule.operator || '').trim().toUpperCase()
+    const allowedOperators = allowedOperatorsForDimension(dim, metadata)
+    if (!allowedOperators.includes(operator)) {
       errors.push({
         index: index,
-        dimension: rule.dimension,
-        message: '条件维度 ' + dim.label + ' 不支持运算符 ' + rule.operator
+        dimension: canonicalKey,
+        message: '条件维度 ' + dim.label + ' 仅支持运算符 ' + allowedOperators.join('/')
       })
       return
     }
     const values = (rule.values || []).map(value => String(value).trim())
-    const valueCount = OPERATOR_VALUE_COUNTS[rule.operator]
-    if (valueCount === 1 && (values.length !== 1 || values[0] === '')) {
+    if (values.some(value => value === '')) {
       errors.push({
         index: index,
-        dimension: rule.dimension,
-        message: '条件维度 ' + dim.label + ' 需要且仅需要一个取值'
+        dimension: canonicalKey,
+        message: '条件维度 ' + dim.label + ' 取值不能为空'
       })
       return
     }
-    if (valueCount === -1 && (values.length === 0 || values.some(value => value === ''))) {
+    const valueCount = OPERATOR_VALUE_COUNTS[operator]
+    if (valueCount === 1 && values.length !== 1) {
       errors.push({
         index: index,
-        dimension: rule.dimension,
+        dimension: canonicalKey,
+        message: '条件维度 ' + dim.label + ' 运算符 ' + operator + ' 仅支持单个取值'
+      })
+      return
+    }
+    if (valueCount === -1 && values.length === 0) {
+      errors.push({
+        index: index,
+        dimension: canonicalKey,
         message: '条件维度 ' + dim.label + ' 至少需要一个取值'
       })
       return
     }
-    if (rule.operator === 'BETWEEN') {
-      if (values.length !== 2 || values[0] === '' || values[1] === '') {
+    if (canonicalKey === 'LOGIN' || canonicalKey === 'OWNER_BOUND') {
+      const invalid = values.find(value => value !== 'true' && value !== 'false')
+      if (invalid !== undefined) {
         errors.push({
           index: index,
-          dimension: rule.dimension,
-          message: '条件维度 ' + dim.label + ' 需要填写区间上下限'
+          dimension: canonicalKey,
+          message: '条件维度 ' + dim.label + ' 仅支持 true/false，当前取值 ' + invalid
         })
         return
       }
     }
-    if (rule.operator === 'BETWEEN' || dim.type === 'percent' || dim.type === 'number') {
-      const notNumeric = values.some(value => value === '' || isNaN(Number(value)))
-      if (notNumeric) {
-        errors.push({
-          index: index,
-          dimension: rule.dimension,
-          message: '条件维度 ' + dim.label + ' 取值必须为数字'
+    if (canonicalKey === 'REGION_CODE') {
+      const whitelist = []
+      if (Array.isArray(metadata && metadata.regionCodes)) {
+        metadata.regionCodes.forEach(code => {
+          if (!whitelist.includes(String(code))) whitelist.push(String(code))
         })
-        return
       }
-      const outOfRange = values.some(value => Number(value) < 0 || Number(value) > 100)
-      if (dim.type === 'percent' && outOfRange) {
-        errors.push({
-          index: index,
-          dimension: rule.dimension,
-          message: '条件维度 ' + dim.label + ' 比例必须在 0~100 之间'
+      if (!whitelist.length && Array.isArray(dim.options)) {
+        dim.options.forEach(option => {
+          if (!whitelist.includes(String(option.value))) whitelist.push(String(option.value))
         })
-        return
       }
-    }
-    if (rule.operator === 'BETWEEN') {
-      if (Number(values[0]) > Number(values[1])) {
-        errors.push({
-          index: index,
-          dimension: rule.dimension,
-          message: '条件维度 ' + dim.label + ' 区间下限不能大于上限'
-        })
-        return
-      }
-    }
-    if (dim.type === 'region' && rule.dimension === 'regionCode') {
-      const invalidRegion = values.find(value => !/^(\d{2}|\d{6})$/.test(value))
-      if (invalidRegion) {
-        errors.push({
-          index: index,
-          dimension: rule.dimension,
-          message: 'regionCode 必须为省级行政区划码（如 310000/31）'
-        })
-        return
+      if (whitelist.length) {
+        const invalid = values.find(value => !whitelist.includes(value))
+        if (invalid !== undefined) {
+          errors.push({
+            index: index,
+            dimension: canonicalKey,
+            message: '条件维度 ' + dim.label + ' 取值 ' + invalid + ' 不在 regionCodes 白名单中'
+          })
+          return
+        }
+      } else {
+        const invalid = values.find(value => !/^\d{6}$/.test(value))
+        if (invalid !== undefined) {
+          errors.push({
+            index: index,
+            dimension: canonicalKey,
+            message: '条件维度 ' + dim.label + ' 必须为 6 位省级行政区划码'
+          })
+          return
+        }
       }
     }
-    const options = Array.isArray(dim.options) ? dim.options : []
-    if (options.length > 0 && ['IN', 'NOT_IN', 'EQ', 'NE'].includes(rule.operator)) {
-      const allowedValues = options.map(option => String(option.value))
-      const invalid = values.find(value => !allowedValues.includes(value))
-      if (invalid) {
+    if (canonicalKey === 'AB_BUCKET') {
+      const invalid = values.find(value => !/^\d+$/.test(value) ||
+        String(Number(value)) !== value ||
+        !Number.isInteger(Number(value)) || Number(value) < 0 || Number(value) >= bucketCount)
+      if (invalid !== undefined) {
         errors.push({
           index: index,
-          dimension: rule.dimension,
-          message: '条件维度 ' + dim.label + ' 取值 ' + invalid + ' 不在白名单中'
+          dimension: canonicalKey,
+          message: '条件维度 ' + dim.label + ' 取值必须为 0~' + (bucketCount - 1) + ' 的整数字符串'
         })
+        return
       }
     }
   })
@@ -497,28 +548,41 @@ export function validateConditions(conditions, metadata) {
 }
 
 /**
- * 从预览上下文表单构建上下文对象（空值不传）
+ * 从预览上下文表单构建 canonical 上下文对象（空值不传）
  *
  * @param {object} contextForm 上下文表单
  * @returns {object} 上下文
  */
 export function buildPreviewContext(contextForm) {
   const context = {}
-  Object.keys(contextForm || {}).forEach(key => {
-    const value = contextForm[key]
+  Object.keys(contextForm || {}).forEach(rawKey => {
+    const key = canonicalDimensionKey(rawKey)
+    if (!key) return
+    const value = contextForm[rawKey]
     if (value === null || value === undefined) {
       return
     }
-    const text = typeof value === 'string' ? value.trim() : value
-    if (text === '') {
+    if (typeof value === 'string' && value.trim() === '') {
       return
     }
-    const values = Array.isArray(text) ? text : String(text).split(',')
-    if (values.length > 1) {
-      context[key] = values.map(item => String(item).trim()).filter(item => item !== '')
-    } else {
-      context[key] = Array.isArray(text) ? String(text[0]).trim() : text
+    if (Array.isArray(value)) {
+      const list = value.map(item => String(item).trim()).filter(item => item !== '')
+      if (list.length) {
+        context[key] = list
+      }
+      return
     }
+    if (typeof value === 'string') {
+      const parts = value.split(',').map(item => item.trim()).filter(item => item !== '')
+      if (!parts.length) return
+      context[key] = parts.length > 1 ? parts : parts[0]
+      return
+    }
+    if (typeof value === 'boolean') {
+      context[key] = value ? 'true' : 'false'
+      return
+    }
+    context[key] = String(value).trim()
   })
   return context
 }
@@ -527,7 +591,7 @@ export function buildPreviewContext(contextForm) {
  * 手机/预览可见性求值：逐组件/条目按条件过滤，未知组件降级忽略
  *
  * @param {object} draft 归一后的草稿
- * @param {object} context 定向上下文
+ * @param {object} context 定向上下文（canonical key）
  * @param {object} metadata 归一后的 metadata
  * @param {object} options 选项：ignoreConditions 忽略条件（查看全量草稿）
  * @returns {object} 命中结果
@@ -606,9 +670,10 @@ function isKnownServiceComponentType(type) {
 export function createEmptyConditionRule(metadata) {
   const dims = (metadata && metadata.conditionDimensions) || []
   const dim = dims[0] || null
+  const operators = dim ? allowedOperatorsForDimension(dim, metadata) : CANONICAL_CONDITION_OPERATORS.slice()
   return {
-    dimension: dim ? dim.key : '',
-    operator: dim ? defaultOperatorForDimension(dim) : 'IN',
+    dimension: dim ? canonicalDimensionKey(dim.key) : '',
+    operator: operators[0] || 'EQ',
     values: []
   }
 }

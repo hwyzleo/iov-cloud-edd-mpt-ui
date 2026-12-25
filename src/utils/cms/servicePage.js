@@ -21,7 +21,8 @@ import {
   normalizeConditions,
   conditionsToPayload,
   conditionsSummary,
-  validateConditions
+  validateConditions,
+  canonicalDimensionKey
 } from './serviceConditions.js'
 
 export const SORT_STEP = 10
@@ -778,6 +779,8 @@ export function validateItemFields(item, componentType, metadata, options) {
     label: '入口标识 entryKey',
     maxLength: meta.maxEntryKeyLength,
     pattern: ENTRY_KEY_PATTERN,
+    whitelist: meta.entryKeyWhitelist,
+    whitelistConfigured: meta.entryKeyWhitelistConfigured,
     required: true
   })
   if (entryKeyError) {
@@ -1184,8 +1187,37 @@ export function conditionText(conditions, metadata) {
  * @param {object} metadata 归一后的 metadata
  * @returns {object} 查询参数
  */
-export function buildPreviewRequestParams() {
-  // 契约仅约定 preview=true；指定上下文的命中预览由纯函数 applyTargetingPreview 本地求值，
-  // 不向预览接口编造未定义的上下文字段。
-  return { preview: true }
+export const PREVIEW_CONTEXT_PARAM_MAP = {
+  APP_VERSION: 'appVersion',
+  CHANNEL: 'channel',
+  LOGIN: 'login',
+  OWNER_BOUND: 'ownerBound',
+  VEHICLE_MODEL: 'vehicleModel',
+  REGION_CODE: 'regionCode',
+  AB_BUCKET: 'abBucket'
+}
+
+export function buildPreviewRequestParams(context) {
+  const params = { preview: true }
+  Object.keys(context || {}).forEach(rawKey => {
+    const canonicalKey = canonicalDimensionKey(rawKey)
+    const paramName = PREVIEW_CONTEXT_PARAM_MAP[canonicalKey]
+    if (!paramName) {
+      return
+    }
+    const value = context[rawKey]
+    if (value === null || value === undefined) {
+      return
+    }
+    let text
+    if (Array.isArray(value)) {
+      text = value.map(item => String(item).trim()).filter(item => item !== '').join(',')
+    } else {
+      text = String(value).trim()
+    }
+    if (text !== '') {
+      params[paramName] = text
+    }
+  })
+  return params
 }

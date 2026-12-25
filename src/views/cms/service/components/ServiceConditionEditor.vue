@@ -9,7 +9,7 @@
           :value="rule.dimension"
           :disabled="disabled"
           placeholder="条件维度"
-          style="width: 170px"
+          style="width: 200px"
           @change="changeDimension(index, $event)"
         >
           <el-option
@@ -42,24 +42,7 @@
         >移除</el-button>
       </div>
       <div class="condition-value-row">
-        <template v-if="rule.operator === 'BETWEEN'">
-          <el-input
-            :value="rule.values[0] || ''"
-            :disabled="disabled"
-            placeholder="下限"
-            style="width: 130px"
-            @input="changeBetween(index, 0, $event)"
-          />
-          <span class="value-sep">~</span>
-          <el-input
-            :value="rule.values[1] || ''"
-            :disabled="disabled"
-            placeholder="上限"
-            style="width: 130px"
-            @input="changeBetween(index, 1, $event)"
-          />
-        </template>
-        <template v-else-if="rule.operator === 'IN' || rule.operator === 'NOT_IN'">
+        <template v-if="rule.operator === 'IN' || rule.operator === 'NOT_IN'">
           <el-select
             :value="rule.values"
             multiple
@@ -115,7 +98,9 @@
       @click="addRule"
     >添加条件</el-button>
     <div class="condition-meta">
-      条件规则之间为 AND；未配置条件即默认/兜底版本。服务端求值，手机响应只下发 visible，不下发 conditions。
+      条件规则之间为 AND；维度为 canonical 枚举（APP_VERSION / CHANNEL / LOGIN / OWNER_BOUND /
+      VEHICLE_MODEL / REGION_CODE / AB_BUCKET），运算符仅 EQ / NE / IN / NOT_IN（或 metadata.conditionOperators）。
+      未配置条件即默认/兜底版本；服务端求值，手机响应只下发 visible，不下发 conditions。
     </div>
   </div>
 </template>
@@ -123,8 +108,9 @@
 <script>
 import {
   CONDITION_OPERATOR_LABELS,
-  defaultOperatorsForType,
+  allowedOperatorsForDimension,
   findDimension,
+  canonicalDimensionKey,
   createEmptyConditionRule,
   normalizeConditions
 } from '@/utils/cms/serviceConditions'
@@ -173,10 +159,7 @@ export default {
     },
     operatorsOf(rule) {
       const dim = this.currentDimension(rule)
-      if (dim && Array.isArray(dim.operators) && dim.operators.length) {
-        return dim.operators
-      }
-      return defaultOperatorsForType(dim && dim.type)
+      return allowedOperatorsForDimension(dim, this.metadata)
     },
     optionsOf(rule) {
       const dim = this.currentDimension(rule)
@@ -185,35 +168,47 @@ export default {
     placeholderOf(rule) {
       const dim = this.currentDimension(rule)
       if (dim && dim.placeholder) return dim.placeholder
-      if (dim && dim.type === 'version') return '如 5.2.0'
-      if (dim && dim.type === 'percent') return '0~100'
-      return '请输入取值'
+      const key = dim && dim.key
+      if (key === 'APP_VERSION') return '字符串值，如 5.2.0'
+      if (key === 'LOGIN' || key === 'OWNER_BOUND') return 'true / false'
+      if (key === 'AB_BUCKET') return '0~' + (this.bucketUpperBound())
+      if (key === 'REGION_CODE') return '省级行政区划码，如 310000'
+      return '请输入字符串取值'
+    },
+    bucketUpperBound() {
+      const count = Number(this.metadata && this.metadata.targetingBucketCount) || 100
+      return count - 1
     },
     dimensionHint(rule) {
       const dim = this.currentDimension(rule)
       if (!dim) return ''
       const parts = []
       if (dim.description) parts.push(dim.description)
-      if (dim.type === 'region' && rule.dimension === 'regionCode') {
-        parts.push('需客户端显式授权上报受控省级行政区划码，未授权不上报；非法值丢弃')
+      const key = canonicalDimensionKey(rule && rule.dimension)
+      if (key === 'REGION_CODE') {
+        parts.push('需客户端显式授权上报受控 regionCode，取值必须在 metadata.regionCodes 白名单内')
       }
-      if (dim.type === 'percent') {
-        parts.push('按账号/设备稳定哈希分桶，示例：分桶小于 20 即 20% 灰度')
+      if (key === 'AB_BUCKET') {
+        parts.push('分桶值为 0~' + this.bucketUpperBound() + ' 的整数字符串，按账号/设备稳定哈希分桶')
       }
-      if (dim.type === 'version') {
-        parts.push('版本比较按数字段逐段比较，如 5.2.0')
+      if (key === 'LOGIN' || key === 'OWNER_BOUND') {
+        parts.push('取值仅 true / false（字符串）')
+      }
+      if (key === 'APP_VERSION') {
+        parts.push('APP_VERSION / CHANNEL / VEHICLE_MODEL 均为字符串取值')
+      }
+      if (key === 'VEHICLE_MODEL') {
+        parts.push('字符串取值（可由 metadata options 提供候选）')
       }
       return parts.join(' · ')
     },
     changeDimension(index, value) {
       const dim = findDimension(this.metadata, value)
-      const operators = dim && dim.operators && dim.operators.length
-        ? dim.operators
-        : defaultOperatorsForType(dim && dim.type)
+      const operators = allowedOperatorsForDimension(dim, this.metadata)
       const next = this.rules.slice()
       next[index] = {
-        dimension: value,
-        operator: operators[0] || 'IN',
+        dimension: canonicalDimensionKey(value),
+        operator: operators[0] || 'EQ',
         values: []
       }
       this.rules = next
@@ -233,16 +228,6 @@ export default {
       this.rules = next
       this.emitChange()
     },
-    changeBetween(index, position, value) {
-      const next = this.rules.slice()
-      const rule = { ...next[index] }
-      const values = Array.isArray(rule.values) ? rule.values.slice() : []
-      values[position] = value === null || value === undefined ? '' : String(value)
-      rule.values = values
-      next[index] = rule
-      this.rules = next
-      this.emitChange()
-    },
     addRule() {
       const next = this.rules.concat([createEmptyConditionRule(this.metadata)])
       this.rules = next
@@ -256,8 +241,8 @@ export default {
     },
     emitChange() {
       this.$emit('input', this.rules.map(rule => ({
-        dimension: rule.dimension,
-        operator: rule.operator,
+        dimension: canonicalDimensionKey(rule.dimension),
+        operator: String(rule.operator || '').trim().toUpperCase(),
         values: (rule.values || []).slice()
       })))
     }
@@ -283,10 +268,6 @@ export default {
   display: flex;
   align-items: center;
   margin-bottom: 6px;
-}
-.value-sep {
-  margin: 0 6px;
-  color: #909399;
 }
 .condition-hint,
 .condition-meta {

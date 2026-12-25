@@ -15,7 +15,7 @@
         <el-input
           v-model="form.entryKey"
           :maxlength="metadata.maxEntryKeyLength || 64"
-          placeholder="页内稳定且唯一，如 pickup_delivery / roadside_assistance"
+          placeholder="页内稳定且唯一，如 pick_up_and_drop_off / roadside_assistance"
         />
         <div class="form-hint">仅小写字母、数字、下划线，字母开头；页内唯一。强兜底入口 roadside_assistance 必填。</div>
         <div v-if="errorFor('entryKey')" class="field-error">{{ errorFor('entryKey') }}</div>
@@ -32,7 +32,7 @@
           v-model="form.titleKey"
           :maxlength="metadata.maxTitleKeyLength || 64"
           show-word-limit
-          placeholder="客户端本地化 key，如 service_pickup_delivery"
+          placeholder="客户端本地化 key，如 pick_up_and_drop_off"
         />
         <div v-if="errorFor('titleKey')" class="field-error">{{ errorFor('titleKey') }}</div>
       </el-form-item>

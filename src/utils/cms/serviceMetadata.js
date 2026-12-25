@@ -5,7 +5,11 @@
  * 条件维度、约束与契约版本。缺省时按契约默认值安全回退；后端下发值始终优先。
  */
 
-import { defaultOperatorsForType } from './serviceConditions.js'
+import {
+  CANONICAL_CONDITION_OPERATORS,
+  canonicalDimensionKey,
+  normalizeOperatorList
+} from './serviceConditions.js'
 
 export const SERVICE_PAGE_CODE = 'SERVICE'
 
@@ -60,68 +64,89 @@ export function defaultConditionDimensions(raw) {
   const regionCodes = normalizeOptions(
     source.regionCodes || source.provinceCodes || source.regions ||
     (source.constraints && (source.constraints.regionCodes || source.constraints.provinces))
-  )
+  ).map(option => ({ value: option.value, label: option.label }))
+  const bucketCount = resolveBucketCount(source)
+  const bucketOptions = []
+  for (let index = 0; index < bucketCount; index += 1) {
+    const text = String(index)
+    bucketOptions.push({ value: text, label: text })
+  }
   return [
     {
-      key: 'appVersion',
+      key: 'APP_VERSION',
       label: 'App 版本',
-      type: 'version',
-      operators: ['GTE', 'LTE', 'EQ', 'IN', 'NOT_IN'],
+      type: 'string',
+      operators: CANONICAL_CONDITION_OPERATORS.slice(),
       options: [],
-      placeholder: '如 5.2.0'
+      placeholder: '字符串值，如 5.2.0'
     },
     {
-      key: 'channel',
+      key: 'CHANNEL',
       label: '渠道',
-      type: 'enum',
-      operators: ['IN', 'NOT_IN'],
+      type: 'string',
+      operators: CANONICAL_CONDITION_OPERATORS.slice(),
       options: channels
     },
     {
-      key: 'loginState',
+      key: 'LOGIN',
       label: '登录态',
-      type: 'enum',
-      operators: ['IN', 'NOT_IN'],
+      type: 'boolean',
+      operators: CANONICAL_CONDITION_OPERATORS.slice(),
       options: [
-        { value: 'LOGGED_IN', label: '已登录' },
-        { value: 'ANONYMOUS', label: '匿名' }
+        { value: 'true', label: '已登录' },
+        { value: 'false', label: '匿名' }
       ]
     },
     {
-      key: 'ownerBound',
+      key: 'OWNER_BOUND',
       label: '车主/是否绑定车辆',
-      type: 'enum',
-      operators: ['IN', 'NOT_IN'],
+      type: 'boolean',
+      operators: CANONICAL_CONDITION_OPERATORS.slice(),
       options: [
-        { value: 'OWNER', label: '车主' },
-        { value: 'BOUND', label: '已绑定车辆' },
-        { value: 'UNBOUND', label: '未绑定车辆' }
+        { value: 'true', label: '车主/已绑定车辆' },
+        { value: 'false', label: '非车主/未绑定车辆' }
       ]
     },
     {
-      key: 'vehicleModel',
+      key: 'VEHICLE_MODEL',
       label: '车型',
-      type: 'enum',
-      operators: ['IN', 'NOT_IN'],
+      type: 'string',
+      operators: CANONICAL_CONDITION_OPERATORS.slice(),
       options: vehicleModels
     },
     {
-      key: 'regionCode',
+      key: 'REGION_CODE',
       label: '地域（省级）',
-      type: 'region',
-      operators: ['IN', 'NOT_IN'],
+      type: 'string',
+      operators: CANONICAL_CONDITION_OPERATORS.slice(),
       options: regionCodes,
       placeholder: '省级行政区划码，如 310000'
     },
     {
-      key: 'abBucket',
-      label: 'AB 分桶比例',
-      type: 'percent',
-      operators: ['LT', 'LTE', 'GTE', 'BETWEEN'],
-      options: [],
-      placeholder: '0~100'
+      key: 'AB_BUCKET',
+      label: 'AB 分桶（0..' + (bucketCount - 1) + '）',
+      type: 'integer',
+      operators: CANONICAL_CONDITION_OPERATORS.slice(),
+      options: bucketOptions,
+      placeholder: '0~' + (bucketCount - 1)
     }
   ]
+}
+
+/**
+ * 解析 AB 分桶数量（constraints.targetingBucketCount，默认 100）
+ */
+function resolveBucketCount(raw) {
+  const source = raw || {}
+  const constraints = isPlainObject(source.constraints) ? source.constraints : {}
+  const value = firstDefined([
+    constraints.targetingBucketCount,
+    source.targetingBucketCount,
+    constraints.bucketCount,
+    source.bucketCount
+  ])
+  const count = Number(value)
+  return Number.isInteger(count) && count > 0 ? count : 100
 }
 
 function isPlainObject(value) {
@@ -265,6 +290,8 @@ function typeSpecificConfig(raw, type) {
 
 function normalizePropsWhitelist(raw, typeConfig) {
   const source = firstArray([
+    raw.gridPropKeys,
+    raw.allowedGridPropKeys,
     typeConfig.propsWhitelist,
     typeConfig.allowedProps,
     typeConfig.props,
@@ -300,10 +327,13 @@ function normalizePropsWhitelist(raw, typeConfig) {
 }
 
 function normalizeGridStyles(raw, gridConfig) {
+  const gridStyles = raw.gridStyles
   const source = firstArray([
+    gridStyles,
+    raw.allowedGridStyles,
+    isPlainObject(gridStyles) && Array.isArray(gridStyles.SERVICE_GRID) ? gridStyles.SERVICE_GRID : null,
     gridConfig.styles,
     gridConfig.allowedStyles,
-    raw.gridStyles,
     raw.gridStyleWhitelist,
     isPlainObject(raw.styles) ? raw.styles.SERVICE_GRID : null,
     raw.styles,
@@ -391,10 +421,31 @@ function normalizeConditionDimensions(raw) {
     raw.conditions && raw.conditions.dimensions,
     raw.constraints && raw.constraints.conditionDimensions
   ])
-  if (!source) {
-    return defaultConditionDimensions(raw)
-  }
   const defaults = defaultConditionDimensions(raw)
+  const rawGlobalOperators = raw.conditionOperators !== undefined
+    ? raw.conditionOperators
+    : (raw.constraints && raw.constraints.conditionOperators)
+  const operatorsForDimension = key => {
+    if (isPlainObject(rawGlobalOperators)) {
+      const matched = Object.keys(rawGlobalOperators).find(item => canonicalDimensionKey(item) === key)
+      return normalizeOperatorList(matched ? rawGlobalOperators[matched] : null)
+    }
+    return normalizeOperatorList(rawGlobalOperators)
+  }
+  const baseFor = key => {
+    const scoped = operatorsForDimension(key)
+    return scoped.length ? scoped : CANONICAL_CONDITION_OPERATORS.slice()
+  }
+  if (!source) {
+    return defaults.map(dim => {
+      const baseOperators = baseFor(dim.key)
+      const narrowed = (dim.operators || []).filter(op => baseOperators.includes(op))
+      return {
+        ...dim,
+        operators: narrowed.length ? narrowed : baseOperators.slice()
+      }
+    })
+  }
   const entries = []
   if (Array.isArray(source)) {
     source.forEach(item => entries.push(item))
@@ -412,26 +463,52 @@ function normalizeConditionDimensions(raw) {
   const seen = {}
   entries.forEach(entry => {
     if (entry === null || entry === undefined) return
-    const key = typeof entry === 'string' ? entry : (entry.key || entry.code || entry.dimension || entry.value)
+    const rawKey = typeof entry === 'string'
+      ? entry
+      : (entry.key || entry.code || entry.dimension || entry.value)
+    if (!rawKey) return
+    const key = canonicalDimensionKey(rawKey)
     if (!key || seen[key]) return
     seen[key] = true
     const fallback = defaults.find(item => item.key === key) || {}
-    const label = (isPlainObject(entry) && (entry.label || entry.name)) || fallback.label || String(key)
+    const label = (isPlainObject(entry) && (entry.label || entry.name)) || fallback.label || key
     const explicitType = isPlainObject(entry) ? (entry.type || entry.valueType || entry.dataType) : null
     const type = explicitType || fallback.type || 'string'
     const optionSource = isPlainObject(entry)
       ? (entry.options || entry.values || entry.allowedValues || entry.enums || entry.whitelist)
       : null
     let options = normalizeOptions(optionSource)
-    if (!options.length && fallback.options) {
+    if (key === 'LOGIN' || key === 'OWNER_BOUND') {
+      const canonicalOptions = options.filter(option => option.value === 'true' || option.value === 'false')
+      const fallbackOptions = fallback.options || [
+        { value: 'true', label: 'true' },
+        { value: 'false', label: 'false' }
+      ]
+      fallbackOptions.forEach(option => {
+        if (!canonicalOptions.some(item => item.value === option.value)) {
+          canonicalOptions.push({ ...option })
+        }
+      })
+      options = canonicalOptions.sort((left, right) => (left.value === 'false' ? 1 : 0) - (right.value === 'false' ? 1 : 0))
+    } else if (!options.length && fallback.options) {
       options = fallback.options
     }
-    const explicitOperators = isPlainObject(entry) ? (entry.operators || entry.allowedOperators) : null
-    const operators = Array.isArray(explicitOperators) && explicitOperators.length
-      ? explicitOperators.map(op => String(op).toUpperCase())
-      : (fallback.operators || defaultOperatorsForType(type))
+    const baseOperators = baseFor(key)
+    const explicitOperators = isPlainObject(entry)
+      ? normalizeOperatorList(entry.operators || entry.allowedOperators)
+      : []
+    let operators
+    if (explicitOperators.length) {
+      const narrowed = explicitOperators.filter(op => baseOperators.includes(op))
+      operators = narrowed.length ? narrowed : baseOperators.slice()
+    } else if (Array.isArray(fallback.operators) && fallback.operators.length) {
+      const narrowed = fallback.operators.filter(op => baseOperators.includes(op))
+      operators = narrowed.length ? narrowed : baseOperators.slice()
+    } else {
+      operators = baseOperators.slice()
+    }
     normalized.push({
-      key: String(key),
+      key: key,
       label: String(label),
       type: type,
       operators: operators,
@@ -483,6 +560,7 @@ export function normalizeServiceMetadata(raw) {
     }))
     : ICON_KIND_CODES.map(code => ({ value: code, label: ICON_KIND_LABELS[code] }))
   const iconResourceKeysSource = firstArray([
+    source.allowedResourceKeys,
     source.iconResourceKeys,
     source.iconKeys,
     source.resourceKeys,
@@ -497,6 +575,7 @@ export function normalizeServiceMetadata(raw) {
     : []
   const nativeRoutes = normalizeNativeRoutes(source)
   const h5HostsSource = firstArray([
+    source.allowedH5Origins,
     source.h5AllowedHosts,
     source.allowedH5Hosts,
     source.h5Hosts,
@@ -505,6 +584,7 @@ export function normalizeServiceMetadata(raw) {
     constraints.h5Hosts
   ])
   const imageHostsSource = firstArray([
+    source.allowedAssetHosts,
     source.imageAllowedHosts,
     source.allowedImageHosts,
     source.imageHosts,
@@ -545,9 +625,9 @@ export function normalizeServiceMetadata(raw) {
     bannerConfig.intervalSecondsDefault
   ], 5)
   const requiredEntryKeysSource = firstArray([
+    source.requiredEntryKeys,
     constraints.requiredEntryKeys,
     constraints.requiredFallbackEntryKeys,
-    source.requiredEntryKeys,
     source.strongFallbackEntryKeys
   ])
   const requiredEntryKeys = requiredEntryKeysSource && requiredEntryKeysSource.length
@@ -556,6 +636,7 @@ export function normalizeServiceMetadata(raw) {
       .map(String)
     : [STRONG_FALLBACK_ENTRY_KEY]
   const titleKeyWhitelist = firstArray([
+    source.allowedTitleKeys,
     source.titleKeys,
     source.titleKeyWhitelist,
     source.copyKeys,
@@ -565,23 +646,56 @@ export function normalizeServiceMetadata(raw) {
     constraints.copyKeys
   ])
   const bodyKeyWhitelist = firstArray([
+    source.allowedBodyKeys,
     source.bodyKeys,
     source.bodyKeyWhitelist,
     source.noticeBodyKeys,
     constraints.bodyKeys
   ])
   const subtitleKeyWhitelist = firstArray([
+    source.allowedSubtitleKeys,
     source.subtitleKeys,
     source.subtitleKeyWhitelist,
     constraints.subtitleKeys
   ])
+  const entryKeyWhitelistSource = firstArray([
+    source.allowedEntryKeys,
+    source.entryKeys,
+    source.entryKeyWhitelist,
+    constraints.allowedEntryKeys,
+    constraints.entryKeys
+  ])
+  const entryKeyWhitelist = entryKeyWhitelistSource
+    ? normalizeOptions(entryKeyWhitelistSource).map(option => option.value)
+    : []
   const rawDimensionCodes = firstArray([
+    source.allowedRegionCodes,
     source.regionCodes,
     source.provinceCodes,
     source.regions,
     constraints.regionCodes,
     constraints.provinces
   ])
+  const conditionDimensions = normalizeConditionDimensions(source)
+  const conditionOperatorsSource = source.conditionOperators !== undefined
+    ? source.conditionOperators
+    : constraints.conditionOperators
+  let conditionOperators = normalizeOperatorList(conditionOperatorsSource)
+  if (isPlainObject(conditionOperatorsSource)) {
+    Object.keys(conditionOperatorsSource).forEach(key => {
+      normalizeOperatorList(conditionOperatorsSource[key]).forEach(op => {
+        if (!conditionOperators.includes(op)) {
+          conditionOperators.push(op)
+        }
+      })
+    })
+    conditionOperators = CANONICAL_CONDITION_OPERATORS.filter(op => conditionOperators.includes(op))
+  }
+  const regionDim = conditionDimensions.find(dim => dim.key === 'REGION_CODE')
+  let regionCodes = normalizeOptions(rawDimensionCodes || []).map(option => option.value)
+  if (!regionCodes.length && regionDim && Array.isArray(regionDim.options)) {
+    regionCodes = regionDim.options.map(option => option.value)
+  }
   return {
     raw: source,
     contractVersion: source.contractVersion || source.schemaVersion || source.version || '1',
@@ -611,11 +725,13 @@ export function normalizeServiceMetadata(raw) {
     defaultGridStyle: gridStyles[0] ? gridStyles[0].value : 'GRID',
     gridPropsWhitelist: propsWhitelist.definitions,
     gridPropsConfigured: propsWhitelist.configured,
-    conditionDimensions: normalizeConditionDimensions(source),
-    conditionDimensionMap: normalizeConditionDimensions(source).reduce((map, dim) => {
+    conditionDimensions: conditionDimensions,
+    conditionDimensionMap: conditionDimensions.reduce((map, dim) => {
       map[dim.key] = dim
       return map
     }, {}),
+    conditionOperators: conditionOperators.length ? conditionOperators : CANONICAL_CONDITION_OPERATORS.slice(),
+    targetingBucketCount: resolveBucketCount(source),
     columns: normalizedColumns,
     defaultColumns: normalizedColumns.includes(4) ? 4 : normalizedColumns[normalizedColumns.length - 1],
     intervalSeconds: {
@@ -674,7 +790,10 @@ export function normalizeServiceMetadata(raw) {
     subtitleKeyWhitelistConfigured: subtitleKeyWhitelist !== null && subtitleKeyWhitelist.length > 0,
     bodyKeyWhitelist: bodyKeyWhitelist,
     bodyKeyWhitelistConfigured: bodyKeyWhitelist !== null && bodyKeyWhitelist.length > 0,
-    regionCodes: rawDimensionCodes || [],
+    regionCodes: regionCodes,
+    entryKeyWhitelist: entryKeyWhitelist,
+    entryKeyWhitelistConfigured: entryKeyWhitelistSource !== null && entryKeyWhitelist.length > 0,
+    allowedEntryKeys: entryKeyWhitelist,
     metadataLoaded: isPlainObject(raw) && Object.keys(source).length > 0
   }
 }

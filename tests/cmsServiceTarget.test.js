@@ -13,13 +13,14 @@ const {
 function richMetadata() {
   return normalizeServiceMetadata({
     targetTypes: ['NATIVE', 'H5', 'NONE'],
-    iconResourceKeys: ['icon_home', 'icon_service_pickup'],
+    allowedResourceKeys: ['icon_home', 'icon_service_pickup'],
     nativeRoutes: [{ code: 'servicePickup', paramKeys: ['from', 'to'] }],
-    h5AllowedHosts: ['h5.example.com'],
-    imageAllowedHosts: ['cdn.example.com'],
-    titleKeys: ['service_pickup_delivery', 'service_banner_1'],
-    subtitleKeys: ['service_pickup_subtitle'],
-    bodyKeys: ['service_notice_body']
+    allowedH5Origins: ['h5.example.com'],
+    allowedAssetHosts: ['cdn.example.com'],
+    allowedEntryKeys: ['roadside_assistance', 'banner_1'],
+    allowedTitleKeys: ['service_pickup_delivery', 'service_banner_1'],
+    allowedSubtitleKeys: ['service_pickup_subtitle'],
+    allowedBodyKeys: ['service_notice_body']
   })
 }
 
@@ -153,4 +154,16 @@ test('BANNER 条目校验 imageUrl 必填且 HTTPS 白名单', () => {
   assert.equal(http.some(error => error.field === 'imageUrl'), true)
   const badHost = validateItemFields({ ...item, imageUrl: 'https://evil.example.com/banner.png' }, 'SERVICE_BANNER', meta)
   assert.equal(badHost.some(error => /不在白名单/.test(error.message)), true)
+})
+
+test('entryKey 白名单：allowedEntryKeys 缺失时保持原有格式/重复校验', () => {
+  const noWhitelist = normalizeServiceMetadata(null)
+  assert.equal(noWhitelist.entryKeyWhitelistConfigured, false)
+  const item = gridItem({ entryKey: 'pick_up_and_drop_off' })
+  assert.deepEqual(validateItemFields(item, 'SERVICE_GRID', noWhitelist), [])
+  const meta = richMetadata()
+  const notAllowed = validateItemFields(gridItem({ entryKey: 'pick_up_and_drop_off' }), 'SERVICE_GRID', meta)
+  assert.equal(notAllowed.some(error => error.field === 'entryKey' && /白名单/.test(error.message)), true)
+  const allowed = validateItemFields(gridItem({ entryKey: 'roadside_assistance' }), 'SERVICE_GRID', meta)
+  assert.deepEqual(allowed, [])
 })

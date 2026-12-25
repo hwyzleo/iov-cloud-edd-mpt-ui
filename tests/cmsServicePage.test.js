@@ -96,7 +96,15 @@ test('metadata 缺省安全回退：契约默认类型/列数/间隔/上限/强�
   assert.equal(metadata.strongFallbackEntryKey, 'roadside_assistance')
   assert.deepEqual(metadata.targetTypes, ['NATIVE', 'H5', 'NONE'])
   assert.deepEqual(metadata.iconKinds, ['RESOURCE_KEY', 'IMAGE_URL'])
-  assert.equal(metadata.conditionDimensions.length >= 7, true)
+  assert.deepEqual(metadata.conditionDimensions.map(dim => dim.key), [
+    'APP_VERSION', 'CHANNEL', 'LOGIN', 'OWNER_BOUND', 'VEHICLE_MODEL', 'REGION_CODE', 'AB_BUCKET'
+  ])
+  assert.deepEqual(metadata.conditionOperators, ['EQ', 'NE', 'IN', 'NOT_IN'])
+  assert.equal(metadata.targetingBucketCount, 100)
+  const bucket = metadata.conditionDimensions.find(dim => dim.key === 'AB_BUCKET')
+  assert.equal(bucket.options.length, 100)
+  assert.equal(bucket.options[0].value, '0')
+  assert.equal(bucket.options[99].value, '99')
   assert.equal(metadata.metadataLoaded, false)
 })
 
@@ -105,16 +113,22 @@ test('metadata 后端下发优先：类型/白名单/约束/条件维度覆盖�
     contractVersion: '2',
     componentTypes: ['SERVICE_GRID', 'SERVICE_NOTICE'],
     targetTypes: ['NATIVE', 'NONE'],
-    iconResourceKeys: ['icon_a', 'icon_b'],
+    allowedResourceKeys: ['icon_a', 'icon_b'],
     nativeRoutes: [{ code: 'svcDetail', paramKeys: ['id', 'source'] }],
-    h5AllowedHosts: ['h5.example.com'],
-    imageAllowedHosts: ['cdn.example.com'],
+    allowedH5Origins: ['h5.example.com'],
+    allowedAssetHosts: ['cdn.example.com'],
     gridStyles: [{ value: 'GRID', label: '标准宫格' }, { value: 'CARD', label: '卡片' }],
-    gridPropsWhitelist: ['showDivider', { key: 'theme', label: '主题', type: 'enum', options: ['dark', 'light'] }],
+    gridPropKeys: ['showDivider', { key: 'theme', label: '主题', type: 'enum', options: ['dark', 'light'] }],
+    allowedEntryKeys: ['roadside_assistance', 'pick_up_and_drop_off'],
+    allowedTitleKeys: ['pick_up_and_drop_off'],
+    allowedSubtitleKeys: ['pick_up_and_drop_off_sub'],
+    allowedBodyKeys: ['service_notice_body'],
+    conditionOperators: ['EQ', 'NE'],
     conditionDimensions: [
-      { key: 'appVersion', label: 'App 版本', type: 'version', operators: ['GTE'] },
-      { key: 'regionCode', label: '省份', type: 'region', options: [{ value: '310000', label: '上海' }] }
+      { key: 'APP_VERSION', label: '应用版本', type: 'string', operators: ['EQ'], options: [] },
+      { key: 'REGION_CODE', label: '省份', type: 'string', operators: ['IN'], options: [{ value: '310000', label: '上海' }] }
     ],
+    regionCodes: ['310000', '110000'],
     constraints: {
       maxComponents: 5,
       maxItemsPerComponent: 12,
@@ -123,6 +137,7 @@ test('metadata 后端下发优先：类型/白名单/约束/条件维度覆盖�
       intervalSecondsMax: 8,
       intervalSecondsDefault: 6,
       maxTitleKeyLength: 32,
+      targetingBucketCount: 20,
       requiredEntryKeys: ['roadside_assistance', 'customer_service']
     }
   })
@@ -142,8 +157,18 @@ test('metadata 后端下发优先：类型/白名单/约束/条件维度覆盖�
   assert.equal(metadata.gridPropsConfigured, true)
   assert.equal(metadata.gridPropsWhitelist.length, 2)
   assert.equal(metadata.conditionDimensions.length, 2)
+  assert.equal(metadata.conditionDimensions[0].key, 'APP_VERSION')
+  assert.equal(metadata.conditionDimensions[1].key, 'REGION_CODE')
   assert.equal(metadata.conditionDimensions[1].options[0].value, '310000')
+  assert.deepEqual(metadata.conditionOperators, ['EQ', 'NE'])
+  assert.equal(metadata.targetingBucketCount, 20)
+  assert.deepEqual(metadata.regionCodes, ['310000', '110000'])
   assert.deepEqual(metadata.requiredEntryKeys, ['roadside_assistance', 'customer_service'])
+  assert.deepEqual(metadata.allowedEntryKeys, ['roadside_assistance', 'pick_up_and_drop_off'])
+  assert.equal(metadata.entryKeyWhitelistConfigured, true)
+  assert.deepEqual(metadata.titleKeyWhitelist, ['pick_up_and_drop_off'])
+  assert.deepEqual(metadata.subtitleKeyWhitelist, ['pick_up_and_drop_off_sub'])
+  assert.deepEqual(metadata.bodyKeyWhitelist, ['service_notice_body'])
 })
 
 test('回显归一：组件/条目按 sortNo 排序并写入连续 sortNo；NOTICE 丢弃 items', () => {
@@ -189,7 +214,7 @@ test('保存载荷：lockVersion/targeting/组件与条目连续 sortNo、按类
   draft.targeting = [{ dimension: 'loginState', operator: 'IN', values: ['LOGGED_IN'] }]
   const payload = buildServiceDraftPayload(draft, normalizeServiceMetadata(null))
   assert.equal(payload.lockVersion, 7)
-  assert.deepEqual(payload.targeting, [{ dimension: 'loginState', operator: 'IN', values: ['LOGGED_IN'] }])
+  assert.deepEqual(payload.targeting, [{ dimension: 'LOGIN', operator: 'IN', values: ['LOGGED_IN'] }])
   assert.deepEqual(payload.components.map(item => item.type), ['SERVICE_BANNER', 'SERVICE_GRID', 'SERVICE_NOTICE'])
   assert.deepEqual(payload.components.map(item => item.sortNo), [10, 20, 30])
   const banner = payload.components[0]
@@ -305,7 +330,7 @@ test('强兜底入口 roadside_assistance 必填且不得配置条件', () => {
   assert.equal(missing.errors.some(item => item.entryKey === 'roadside_assistance' && /缺少强兜底/.test(item.message)), true)
 
   const conditional = baseDraft()
-  conditional.components[1].items[1].conditions = [{ dimension: 'loginState', operator: 'IN', values: ['LOGGED_IN'] }]
+  conditional.components[1].items[1].conditions = [{ dimension: 'LOGIN', operator: 'IN', values: ['true'] }]
   const conditionalResult = validateServiceDraft(conditional, meta)
   assert.equal(conditionalResult.valid, false)
   assert.equal(conditionalResult.errors.some(item => item.entryKey === 'roadside_assistance' && /默认兜底/.test(item.message)), true)
@@ -346,13 +371,56 @@ test('未知组件类型不崩溃：回显保留、预览降级、校验给出�
   assert.equal(payload.components[1].extra, 'keep')
 })
 
-test('预览请求参数只在草稿预览接口携带 preview=true，不编造未定义字段', () => {
+test('预览请求参数：canonical 维度映射为后端查询参数名，只传有值项并保持 preview=true', () => {
   const params = buildPreviewRequestParams({
-    appVersion: '5.2.0',
-    loginState: 'LOGGED_IN',
-    unknownKey: 'should-not-send'
+    APP_VERSION: '5.2.0',
+    CHANNEL: 'APP',
+    LOGIN: 'true',
+    OWNER_BOUND: 'false',
+    VEHICLE_MODEL: 'ES6',
+    REGION_CODE: '310000',
+    AB_BUCKET: '12',
+    UNKNOWN_DIM: 'should-not-send',
+    EMPTY_DIM: ''
   })
-  assert.deepEqual(params, { preview: true })
+  assert.deepEqual(params, {
+    preview: true,
+    appVersion: '5.2.0',
+    channel: 'APP',
+    login: 'true',
+    ownerBound: 'false',
+    vehicleModel: 'ES6',
+    regionCode: '310000',
+    abBucket: '12'
+  })
+  const aliasParams = buildPreviewRequestParams({
+    appVersion: '5.2.0',
+    loginState: 'true',
+    abBucket: []
+  })
+  assert.deepEqual(aliasParams, {
+    preview: true,
+    appVersion: '5.2.0',
+    login: 'true'
+  })
+  assert.deepEqual(buildPreviewRequestParams(null), { preview: true })
+})
+
+test('entryKey 白名单：metadata.allowedEntryKeys 存在时按白名单校验', () => {
+  const meta = normalizeServiceMetadata({
+    allowedEntryKeys: ['roadside_assistance', 'pick_up_and_drop_off', 'banner_1']
+  })
+  const draft = baseDraft()
+  const grid = draft.components.find(item => item.type === 'SERVICE_GRID')
+  grid.items[0].entryKey = 'pick_up_and_drop_off'
+  grid.items[0].titleKey = 'service_pickup_delivery'
+  const result = validateServiceDraft(draft, meta)
+  assert.equal(result.errors.some(item => item.field === 'entryKey'), false)
+
+  grid.items[0].entryKey = 'not_allowed_entry'
+  const bad = validateServiceDraft(draft, meta)
+  assert.equal(bad.valid, false)
+  assert.equal(bad.errors.some(item => item.field === 'entryKey' && /不在 metadata 白名单/.test(item.message)), true)
 })
 
 test('HTTPS 地址与域名白名单匹配', () => {

@@ -185,7 +185,7 @@
                         v-model="component.titleKey"
                         :disabled="!canEdit"
                         :maxlength="metadata.maxTitleKeyLength || 64"
-                        placeholder="titleKey（可选）"
+                        placeholder="标题文案 key titleKey（可选，如 pick_up_and_drop_off）"
                         style="width: 220px"
                       />
                     </el-form-item>
@@ -248,7 +248,7 @@
                           :disabled="!canEdit"
                           :maxlength="metadata.maxBodyKeyLength || 512"
                           show-word-limit
-                          placeholder="公告正文文案 key（≤512）"
+                          placeholder="公告正文文案 key（≤512，如 pick_up_and_drop_off）"
                           style="width: 360px"
                         />
                       </el-form-item>
@@ -495,7 +495,7 @@
                   filterable
                   allow-create
                   default-first-option
-                  :placeholder="dim.placeholder || '不指定则视为未提供'"
+                  :placeholder="previewPlaceholder(dim)"
                   style="width: 100%"
                 >
                   <el-option
@@ -509,7 +509,7 @@
                   v-else
                   v-model="previewContext[dim.key]"
                   clearable
-                  :placeholder="dim.placeholder || '不指定则视为未提供'"
+                  :placeholder="previewPlaceholder(dim)"
                 />
               </el-form-item>
               <el-form-item label="条件开关">
@@ -531,6 +531,9 @@
             <div class="preview-context-hint">
               预览仅调用 GET /page-drafts/{pageId}/preview?preview=true，只读草稿、不触碰线上、不触发发布。
               命中失败/无上下文一律回退默认（无条件）版本；手机响应只下发 visible，不下发 conditions。
+              上下文按 canonical 维度映射为 preview 查询参数（APP_VERSION→appVersion、CHANNEL→channel、
+              LOGIN→login、OWNER_BOUND→ownerBound、VEHICLE_MODEL→vehicleModel、REGION_CODE→regionCode、
+              AB_BUCKET→abBucket），AB 分桶取值 0..{{ abBucketUpperBound }}。
             </div>
           </div>
           <div class="preview-phone-panel">
@@ -829,6 +832,10 @@ export default {
     strongFallbackKey() {
       return (this.metadata && this.metadata.strongFallbackEntryKey) || 'roadside_assistance'
     },
+    abBucketUpperBound() {
+      const count = Number(this.metadata && this.metadata.targetingBucketCount) || 100
+      return count - 1
+    },
     componentConditionTitle() {
       const component = this.page.components[this.componentCondition.componentIndex]
       if (!component) return '编辑组件条件'
@@ -863,6 +870,12 @@ export default {
         this.lastError = resolveServiceError(error, '服务页元数据获取失败，已使用契约默认值')
       }
       this.resetPreviewContext()
+    },
+    previewPlaceholder(dim) {
+      if (dim && dim.placeholder) return dim.placeholder
+      if (dim && dim.key === 'AB_BUCKET') return '0~' + this.abBucketUpperBound
+      if (dim && (dim.key === 'LOGIN' || dim.key === 'OWNER_BOUND')) return 'true / false'
+      return '不指定则视为未提供'
     },
     resetPreviewContext() {
       const context = {}
