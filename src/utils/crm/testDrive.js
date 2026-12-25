@@ -498,6 +498,37 @@ export function dealershipOptionLabel(item) {
 }
 
 /**
+ * 门店下拉展示：门店名称（code）；缺名称回退 code，缺 code 回退 name，空值回退空串
+ */
+export function dealershipSelectLabel(item) {
+  if (!item) return ''
+  const code = trimText(item.code || item.dealershipCode)
+  const name = trimText(item.name || item.dealershipName)
+  if (name && code) return name + '（' + code + '）'
+  return name || code || ''
+}
+
+/**
+ * 门店下拉选项：去重并以 code 为值；当前值不在列表中时补兜底选项以正确回显
+ */
+export function buildDealershipSelectOptions(list, currentValue) {
+  const options = []
+  const seen = Object.create(null)
+  const source = Array.isArray(list) ? list : []
+  source.forEach(function(item) {
+    const value = dealershipOptionValue(item)
+    if (!value || seen[value]) return
+    seen[value] = true
+    options.push({ value: value, label: dealershipSelectLabel(item) })
+  })
+  const current = trimText(currentValue)
+  if (current && !seen[current]) {
+    options.push({ value: current, label: current })
+  }
+  return options
+}
+
+/**
  * 门店列表展开为显式 dealershipCodes（MPT-UI「全部门店」前端展开）
  */
 export function resolveDealershipCodes(list) {
@@ -575,6 +606,8 @@ export default {
   normalizeOverridePayload,
   dealershipOptionValue,
   dealershipOptionLabel,
+  dealershipSelectLabel,
+  buildDealershipSelectOptions,
   resolveDealershipCodes,
   filterDealerships
 }

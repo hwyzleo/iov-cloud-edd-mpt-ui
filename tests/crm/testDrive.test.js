@@ -53,6 +53,8 @@ const {
   normalizeOverridePayload,
   dealershipOptionValue,
   dealershipOptionLabel,
+  dealershipSelectLabel,
+  buildDealershipSelectOptions,
   resolveDealershipCodes,
   filterDealerships
 } = require('../../src/utils/crm/testDrive')
@@ -227,7 +229,6 @@ test('页面文件路径与菜单迁移 component 一致', () => {
     assert.equal(fs.existsSync(path.join(ROOT, 'src/views/crm/' + page + '/index.vue')), true)
   }
 })
-
 
 test('时段来源/状态/模板状态/动作/星期常量与标签映射', () => {
   assert.deepEqual(SLOT_SOURCE_LABELS, { MANUAL: '手工', TEMPLATE: '模板' })
@@ -458,6 +459,37 @@ test('门店视图工具：全部门店展开为显式 dealershipCodes 与本地
   assert.equal(filterDealerships(list, '').length, 3)
 })
 
+test('门店下拉展示与兜底选项：门店名称（code）、缺省回退与当前值兜底', () => {
+  const list = [
+    { code: 'D_1', name: '上海一店' },
+    { dealershipCode: 'D_2', dealershipName: '北京二店' },
+    { code: 'D_3' },
+    { name: '无名店' },
+    { code: 'D_1', name: '重复门店' }
+  ]
+  assert.equal(dealershipSelectLabel(list[0]), '上海一店（D_1）')
+  assert.equal(dealershipSelectLabel(list[1]), '北京二店（D_2）')
+  assert.equal(dealershipSelectLabel(list[2]), 'D_3')
+  assert.equal(dealershipSelectLabel(list[3]), '无名店')
+  assert.equal(dealershipSelectLabel(null), '')
+  assert.deepEqual(buildDealershipSelectOptions(list, ''), [
+    { value: 'D_1', label: '上海一店（D_1）' },
+    { value: 'D_2', label: '北京二店（D_2）' },
+    { value: 'D_3', label: 'D_3' }
+  ])
+  assert.deepEqual(buildDealershipSelectOptions(list, 'D_9'), [
+    { value: 'D_1', label: '上海一店（D_1）' },
+    { value: 'D_2', label: '北京二店（D_2）' },
+    { value: 'D_3', label: 'D_3' },
+    { value: 'D_9', label: 'D_9' }
+  ])
+  assert.deepEqual(buildDealershipSelectOptions(list, 'D_1').filter(item => item.value === 'D_1'), [
+    { value: 'D_1', label: '上海一店（D_1）' }
+  ])
+  assert.deepEqual(buildDealershipSelectOptions(null, 'D_9'), [{ value: 'D_9', label: 'D_9' }])
+  assert.deepEqual(buildDealershipSelectOptions([], ''), [])
+})
+
 test('时段 PUT 载荷不再下发 status 字段', () => {
   const payload = normalizeSlotPayload({
     dealershipCode: 'D_1',
@@ -562,6 +594,43 @@ test('时段模板 tab/抽屉：分页列表、columns2、规则行内新增/编
   assert.match(drawer, /maxlength="128"/)
   assert.match(drawer, /maxlength="500"/)
   assert.match(drawer, /禁止填写客户信息/)
+})
+
+test('时段模板/配额/筛选门店改为可搜索门店下拉（复用 DealershipSelect）', () => {
+  const selectPath = 'src/views/crm/slot/components/DealershipSelect.vue'
+  assert.equal(fs.existsSync(path.join(ROOT, selectPath)), true)
+  const select = read(selectPath)
+  assert.match(select, /<el-select/)
+  assert.match(select, /filterable/)
+  assert.match(select, /:clearable="clearable"/)
+  assert.match(select, /:allow-create="allowCreate"/)
+  assert.match(select, /:default-first-option="allowCreate"/)
+  assert.match(select, /listCrmMetaDealerships/)
+  assert.match(select, /buildDealershipSelectOptions/)
+  assert.match(select, /loadFailed/)
+  assert.match(select, /catch \(err\)/)
+
+  const drawer = read('src/views/crm/slot/components/SlotTemplateFormDrawer.vue')
+  assert.doesNotMatch(drawer, /<el-input v-model="form\.dealershipCode"/)
+  assert.match(drawer, /<dealership-select/)
+  assert.match(drawer, /v-model="form\.dealershipCode"/)
+  assert.match(drawer, /allow-create/)
+  assert.match(drawer, /请选择门店/)
+
+  const slot = read('src/views/crm/slot/index.vue')
+  assert.match(slot, /<dealership-select v-model="query\.dealershipCode"/)
+  assert.match(slot, /<dealership-select[\s\S]*v-model="dialog\.form\.dealershipCode"/)
+  assert.match(slot, /:disabled="keyLocked"/)
+  assert.match(slot, /allow-create/)
+  assert.match(slot, /请选择门店/)
+  assert.match(slot, /@change="handleSearch"/)
+  assert.doesNotMatch(slot, /<el-input v-model="query\.dealershipCode"/)
+  assert.doesNotMatch(slot, /<el-input v-model="dialog\.form\.dealershipCode"/)
+
+  const tab = read('src/views/crm/slot/components/SlotTemplateTab.vue')
+  assert.match(tab, /<dealership-select v-model="query\.dealershipCode"/)
+  assert.match(tab, /@change="handleSearch"/)
+  assert.doesNotMatch(tab, /<el-input[^>]*v-model="query\.dealershipCode"/)
 })
 
 test('批量生成 tab：全部门店展开、预览/生成/滚动、columns3 与截断提示', () => {

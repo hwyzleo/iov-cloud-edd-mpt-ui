@@ -13,7 +13,11 @@
         <el-row :gutter="20">
           <el-col :span="12">
             <el-form-item label="门店编码" prop="dealershipCode">
-              <el-input v-model="form.dealershipCode" maxlength="64" placeholder="EDD-ORG 门店 code" />
+              <dealership-select
+                v-model="form.dealershipCode"
+                allow-create
+                placeholder="请选择或输入门店编码"
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -187,6 +191,7 @@ import {
   normalizeSlotRulePayload,
   validateSlotRuleForm
 } from '@/utils/crm/testDrive'
+import DealershipSelect from './DealershipSelect.vue'
 
 const COLUMN_DEFS_4 = [
   { key: 0, label: '时段编码' },
@@ -232,6 +237,7 @@ function normalizeRuleRow(rule) {
 
 export default {
   name: 'SlotTemplateFormDrawer',
+  components: { DealershipSelect },
   model: {
     prop: 'visible',
     event: 'update:visible'
@@ -253,7 +259,7 @@ export default {
       currentTemplateId: null,
       form: emptyTemplateForm(),
       templateRules: {
-        dealershipCode: [{ required: true, message: '请填写门店编码', trigger: 'blur' }],
+        dealershipCode: [{ required: true, message: '请选择门店', trigger: 'change' }],
         weekday: [{ required: true, message: '请选择星期', trigger: 'change' }],
         templateName: [{ required: true, message: '请填写模板名称', trigger: 'blur' }]
       },
@@ -341,7 +347,7 @@ export default {
     async submitTemplate() {
       const error = validateTemplateForm(this.form)
       if (error) {
-        this.$modal.msgWarning(error)
+        this.$modal.msgWarning(error === '请填写门店编码' ? '请选择门店' : error)
         return
       }
       const payload = normalizeTemplatePayload(this.form)

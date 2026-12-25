@@ -2,7 +2,7 @@
   <div class="slot-template-tab">
     <el-form v-show="showSearch" :inline="true" size="small" class="filter-bar">
       <el-form-item label="门店编码">
-        <el-input v-model="query.dealershipCode" placeholder="门店 code" clearable @keyup.enter.native="handleSearch" />
+        <dealership-select v-model="query.dealershipCode" width="200px" placeholder="全部门店" @change="handleSearch" />
       </el-form-item>
       <el-form-item label="星期">
         <el-select v-model="query.weekday" placeholder="全部" clearable @change="handleSearch">
@@ -89,6 +89,7 @@ import {
   buildPageParams
 } from '@/utils/crm/testDrive'
 import SlotTemplateFormDrawer from './SlotTemplateFormDrawer.vue'
+import DealershipSelect from './DealershipSelect.vue'
 
 const COLUMN_DEFS_2 = [
   { key: 0, label: 'ID' },
@@ -105,7 +106,7 @@ const COLUMN_DEFS_2 = [
 
 export default {
   name: 'SlotTemplateTab',
-  components: { SlotTemplateFormDrawer },
+  components: { SlotTemplateFormDrawer, DealershipSelect },
   data() {
     return {
       columns2: loadListColumns('CrmTestDriveSlot#columns2', COLUMN_DEFS_2),

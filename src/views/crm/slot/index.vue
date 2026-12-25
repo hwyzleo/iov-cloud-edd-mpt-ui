@@ -5,7 +5,7 @@
       <el-tab-pane label="时段配额" name="quota">
         <el-form v-show="showSearch" :inline="true" size="small" class="filter-bar">
           <el-form-item label="门店编码">
-            <el-input v-model="query.dealershipCode" placeholder="门店 code" clearable style="width: 160px" @keyup.enter.native="handleSearch" />
+            <dealership-select v-model="query.dealershipCode" width="200px" placeholder="全部门店" @change="handleSearch" />
           </el-form-item>
           <el-form-item label="试驾日期">
             <el-date-picker
@@ -84,9 +84,14 @@
         />
 
         <el-dialog :title="dialog.editing ? '编辑时段配额' : '新增时段配额'" :visible.sync="dialog.visible" width="560px" :close-on-click-modal="false">
-          <el-form :model="dialog.form" label-width="100px" size="small">
-            <el-form-item label="门店编码" required>
-              <el-input v-model="dialog.form.dealershipCode" maxlength="64" :disabled="keyLocked" placeholder="EDD-ORG 门店 code" />
+          <el-form ref="slotForm" :model="dialog.form" :rules="slotRules" label-width="100px" size="small">
+            <el-form-item label="门店编码" prop="dealershipCode" required>
+              <dealership-select
+                v-model="dialog.form.dealershipCode"
+                :disabled="keyLocked"
+                allow-create
+                placeholder="请选择或输入门店编码"
+              />
             </el-form-item>
             <el-form-item label="试驾日期" required>
               <el-date-picker
@@ -156,6 +161,7 @@ import {
 } from '@/utils/crm/testDrive'
 import SlotTemplateTab from './components/SlotTemplateTab.vue'
 import SlotBatchTab from './components/SlotBatchTab.vue'
+import DealershipSelect from './components/DealershipSelect.vue'
 
 // 列显隐定义（与表格列顺序一致）
 const COLUMN_DEFS = [
@@ -174,7 +180,7 @@ const COLUMN_DEFS = [
 
 export default {
   name: 'CrmTestDriveSlot',
-  components: { SlotTemplateTab, SlotBatchTab },
+  components: { SlotTemplateTab, SlotBatchTab, DealershipSelect },
   data() {
     return {
       // 列显隐（RightToolbar 统一显隐列）
@@ -190,7 +196,10 @@ export default {
       query: { dealershipCode: '', testDriveDate: '', pageNum: 1, pageSize: 10 },
       list: [],
       total: 0,
-      dialog: { visible: false, editing: false, id: null, bookedCount: 0, form: this.emptyForm() }
+      dialog: { visible: false, editing: false, id: null, bookedCount: 0, form: this.emptyForm() },
+      slotRules: {
+        dealershipCode: [{ required: true, message: '请选择门店', trigger: 'change' }]
+      }
     }
   },
   computed: {
@@ -257,6 +266,7 @@ export default {
     },
     openCreate() {
       this.dialog = { visible: true, editing: false, id: null, bookedCount: 0, form: this.emptyForm() }
+      this.clearSlotValidate()
     },
     openEdit(row) {
       this.dialog = {
@@ -273,6 +283,14 @@ export default {
           quota: row.quota
         }
       }
+      this.clearSlotValidate()
+    },
+    clearSlotValidate() {
+      this.$nextTick(() => {
+        if (this.$refs.slotForm) {
+          this.$refs.slotForm.clearValidate()
+        }
+      })
     },
     async submitForm() {
       const payload = normalizeSlotPayload(this.dialog.form)
@@ -285,7 +303,7 @@ export default {
         quota: payload.quota
       })
       if (error) {
-        this.$modal.msgWarning(error)
+        this.$modal.msgWarning(error === '请填写门店编码' ? '请选择门店' : error)
         return
       }
       this.submitting = true
