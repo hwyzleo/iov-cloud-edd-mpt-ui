@@ -1,0 +1,1191 @@
+/**
+ * 服务页编排纯逻辑（MKT-CMS-DSN-CR-013 §3、§5、§6）。
+ *
+ * 责任：
+ * - 草稿读取回显归一、组件/条目重排与连续 sortNo（10/20/30…）；
+ * - 保存草稿 payload 序列化（仅提交契约允许字段，不伪造后端字段）；
+ * - 前端校验（metadata 驱动）：列数、轮播间隔、文案 key、entryKey、icon、target、
+ *   conditions、组件/条目上限与强兜底入口 roadside_assistance；
+ * - 预览响应归一与展示辅助。
+ */
+
+import {
+  normalizeServiceMetadata,
+  componentTypeLabel as resolveComponentTypeLabel,
+  targetTypeLabel as resolveTargetTypeLabel,
+  iconKindLabel as resolveIconKindLabel,
+  KNOWN_COMPONENT_TYPES,
+  STRONG_FALLBACK_ENTRY_KEY
+} from './serviceMetadata.js'
+import {
+  normalizeConditions,
+  conditionsToPayload,
+  conditionsSummary,
+  validateConditions
+} from './serviceConditions.js'
+
+export const SORT_STEP = 10
+export const SERVICE_PAGE_CODE = 'SERVICE'
+export const STRONG_FALLBACK_KEY = STRONG_FALLBACK_ENTRY_KEY
+export const SUPPORTED_TARGET_TYPES = ['NATIVE', 'H5', 'NONE']
+export const SUPPORTED_ICON_KINDS = ['RESOURCE_KEY', 'IMAGE_URL']
+
+const ENTRY_KEY_PATTERN = /^[a-z][a-z0-9_]*$/
+const COPY_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_.-]*$/
+const PARAM_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_.-]*$/
+
+/**
+ * 是否已知组件类型
+ *
+ * @param {string} type 组件类型
+ * @returns {boolean} 是否已知
+ */
+export function isKnownServiceComponentType(type) {
+  return KNOWN_COMPONENT_TYPES.includes(type)
+}
+
+/**
+ * 组件类型标签
+ */
+export function componentTypeLabel(type, metadata) {
+  return resolveComponentTypeLabel(type, metadata)
+}
+
+/**
+ * 目标类型标签
+ */
+export function targetTypeLabel(type) {
+  return resolveTargetTypeLabel(type)
+}
+
+/**
+ * 图标类型标签
+ */
+export function iconKindLabel(kind) {
+  return resolveIconKindLabel(kind)
+}
+
+/**
+ * 连续 sortNo（10/20/30…），返回新数组不修改原对象
+ *
+ * @param {Array<object>} list 组件或条目
+ * @returns {Array<object>} 新数组
+ */
+export function withContinuousSortNo(list) {
+  return (list || []).map((item, index) => ({
+    ...item,
+    sortNo: (index + 1) * SORT_STEP
+  }))
+}
+
+/**
+ * 按 sortNo 排序并重排连续 sortNo（回显归一）
+ */
+export function normalizeOrderedList(list) {
+  const source = (list || []).map((item, index) => ({
+    item: item,
+    index: index,
+    sortNo: item && item.sortNo !== undefined && item.sortNo !== null && !isNaN(Number(item.sortNo))
+      ? Number(item.sortNo)
+      : Number.MAX_SAFE_INTEGER
+  }))
+  source.sort((left, right) => {
+    if (left.sortNo !== right.sortNo) {
+      return left.sortNo - right.sortNo
+    }
+    return left.index - right.index
+  })
+  return withContinuousSortNo(source.map(entry => entry.item))
+}
+
+/**
+ * 移动数组项（纯函数）
+ *
+ * @param {Array} list 列表
+ * @param {number} from 原索引
+ * @param {number} to 目标索引
+ * @returns {Array} 新列表
+ */
+export function moveArrayItem(list, from, to) {
+  const source = (list || []).slice()
+  if (from < 0 || from >= source.length || to < 0 || to >= source.length || from === to) {
+    return source
+  }
+  const [current] = source.splice(from, 1)
+  source.splice(to, 0, current)
+  return source
+}
+
+export function moveComponent(components, index, offset) {
+  return withContinuousSortNo(moveArrayItem(components, index, index + offset))
+}
+
+export function moveComponentTo(components, from, to) {
+  return withContinuousSortNo(moveArrayItem(components, from, to))
+}
+
+export function moveItem(component, index, offset) {
+  if (!component) return component
+  return {
+    ...component,
+    items: withContinuousSortNo(moveArrayItem(component.items || [], index, index + offset))
+  }
+}
+
+export function moveItemTo(component, from, to) {
+  if (!component) return component
+  return {
+    ...component,
+    items: withContinuousSortNo(moveArrayItem(component.items || [], from, to))
+  }
+}
+
+/**
+ * 安全解析 JSON 对象（用于 props/params 兼容字符串输入）
+ */
+function toPlainObject(value) {
+  if (value === null || value === undefined) {
+    return {}
+  }
+  if (typeof value === 'string') {
+    const text = value.trim()
+    if (!text) return {}
+    try {
+      const parsed = JSON.parse(text)
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+    } catch (error) {
+      return {}
+    }
+  }
+  if (typeof value === 'object' && !Array.isArray(value)) {
+    return { ...value }
+  }
+  return {}
+}
+
+function normalizeParams(params) {
+  const source = toPlainObject(params)
+  const result = {}
+  Object.keys(source).forEach(key => {
+    const value = source[key]
+    if (value === null || value === undefined) {
+      return
+    }
+    result[key] = typeof value === 'string' ? value : String(value)
+  })
+  return result
+}
+
+/**
+ * 目标回显归一：NATIVE / H5 / NONE
+ *
+ * @param {object|null} target 原始目标
+ * @returns {object} 表单目标
+ */
+export function normalizeTarget(target) {
+  if (!target || !target.type) {
+    return { type: 'NONE' }
+  }
+  const type = String(target.type)
+  if (type === 'NONE') {
+    return { type: 'NONE' }
+  }
+  if (type === 'H5') {
+    return { type: 'H5', url: target.url || '' }
+  }
+  if (type === 'NATIVE') {
+    return {
+      type: 'NATIVE',
+      routeCode: target.routeCode || target.refId || '',
+      params: normalizeParams(target.params || target.paramsJson || {})
+    }
+  }
+  return {
+    type: type,
+    ...(target.url !== undefined ? { url: target.url || '' } : {}),
+    ...(target.routeCode !== undefined ? { routeCode: target.routeCode || '' } : {}),
+    ...(target.params !== undefined ? { params: normalizeParams(target.params) } : {})
+  }
+}
+
+/**
+ * 图标回显归一
+ *
+ * @param {object|string|null} icon 原始图标
+ * @returns {object} 表单图标
+ */
+export function normalizeIcon(icon) {
+  if (!icon) {
+    return { kind: 'RESOURCE_KEY', value: '' }
+  }
+  if (typeof icon === 'string') {
+    return { kind: 'RESOURCE_KEY', value: icon }
+  }
+  return {
+    kind: icon.kind || 'RESOURCE_KEY',
+    value: icon.value || ''
+  }
+}
+
+/**
+ * 条目回显归一
+ *
+ * @param {object} item 原始条目
+ * @param {string} componentType 所属组件类型
+ * @param {object} metadata 归一后的 metadata
+ * @param {number} index 缺省排序索引
+ * @returns {object} 归一后的条目
+ */
+export function normalizeItem(item, componentType, metadata, index) {
+  const source = item || {}
+  const defaultSort = ((index === undefined ? 0 : index) + 1) * SORT_STEP
+  const sortNo = source.sortNo !== undefined && source.sortNo !== null && !isNaN(Number(source.sortNo))
+    ? Number(source.sortNo)
+    : defaultSort
+  const imageUrl = source.imageUrl || (source.image && source.image.url) || ''
+  return {
+    itemId: source.itemId !== undefined ? source.itemId : null,
+    entryKey: source.entryKey || '',
+    sortNo: sortNo,
+    titleKey: source.titleKey || '',
+    subtitleKey: source.subtitleKey || '',
+    icon: normalizeIcon(source.icon),
+    target: normalizeTarget(source.target),
+    badge: source.badge || '',
+    loginRequired: source.loginRequired === true,
+    conditions: normalizeConditions(source.conditions, metadata),
+    imageUrl: componentType === 'SERVICE_BANNER' ? imageUrl : (source.imageUrl || ''),
+    _localKey: source._localKey || createLocalKey('item')
+  }
+}
+
+/**
+ * 组件回显归一
+ *
+ * @param {object} component 原始组件
+ * @param {object} metadata 归一后的 metadata
+ * @returns {object} 归一后的组件
+ */
+export function normalizeComponent(component, metadata) {
+  const meta = metadata && metadata.componentTypes ? metadata : normalizeServiceMetadata(metadata)
+  const source = component || {}
+  const nested = source.config && typeof source.config === 'object' ? source.config : {}
+  const type = source.type || source.componentType || ''
+  const pick = (keys, fallback) => {
+    for (let index = 0; index < keys.length; index += 1) {
+      const key = keys[index]
+      if (source[key] !== undefined && source[key] !== null) {
+        return source[key]
+      }
+      if (nested[key] !== undefined && nested[key] !== null) {
+        return nested[key]
+      }
+    }
+    return fallback
+  }
+  const sortRaw = pick(['sortNo'], undefined)
+  const sortNo = sortRaw !== undefined && sortRaw !== '' && !isNaN(Number(sortRaw))
+    ? Number(sortRaw)
+    : SORT_STEP
+  const conditions = normalizeConditions(pick(['conditions'], []), meta)
+  const rawItems = Array.isArray(source.items) ? source.items : (Array.isArray(nested.items) ? nested.items : [])
+  if (type === 'SERVICE_NOTICE') {
+    return {
+      componentId: source.componentId !== undefined ? source.componentId : null,
+      ...(source.visible !== undefined ? { visible: source.visible } : {}),
+      type: type,
+      sortNo: sortNo,
+      titleKey: pick(['titleKey'], '') || '',
+      bodyKey: pick(['bodyKey'], '') || '',
+      conditions: conditions,
+      items: [],
+      _localKey: source._localKey || createLocalKey('component')
+    }
+  }
+  if (type === 'SERVICE_BANNER') {
+    const intervalRaw = pick(['intervalSeconds'], undefined)
+    return {
+      componentId: source.componentId !== undefined ? source.componentId : null,
+      ...(source.visible !== undefined ? { visible: source.visible } : {}),
+      type: type,
+      sortNo: sortNo,
+      titleKey: pick(['titleKey'], '') || '',
+      intervalSeconds: intervalRaw === undefined || intervalRaw === '' ? meta.intervalSeconds.default : Number(intervalRaw),
+      conditions: conditions,
+      items: normalizeOrderedList(rawItems.map((item, index) => normalizeItem(item, type, meta, index))),
+      _localKey: source._localKey || createLocalKey('component')
+    }
+  }
+  if (type === 'SERVICE_GRID') {
+    const columnsRaw = pick(['columns'], undefined)
+    const propsRaw = pick(['props'], {})
+    return {
+      componentId: source.componentId !== undefined ? source.componentId : null,
+      ...(source.visible !== undefined ? { visible: source.visible } : {}),
+      type: type,
+      sortNo: sortNo,
+      titleKey: pick(['titleKey'], '') || '',
+      columns: columnsRaw === undefined || columnsRaw === '' ? meta.defaultColumns : Number(columnsRaw),
+      style: pick(['style'], meta.defaultGridStyle) || meta.defaultGridStyle,
+      props: toPlainObject(propsRaw),
+      conditions: conditions,
+      items: normalizeOrderedList(rawItems.map((item, index) => normalizeItem(item, type, meta, index))),
+      _localKey: source._localKey || createLocalKey('component')
+    }
+  }
+  // 未知组件类型：降级保留原结构，预览忽略并提示，不崩溃
+  return {
+    ...source,
+    componentId: source.componentId !== undefined ? source.componentId : null,
+    ...(source.visible !== undefined ? { visible: source.visible } : {}),
+    type: type,
+    sortNo: sortNo,
+    titleKey: source.titleKey || '',
+    conditions: conditions,
+    items: normalizeOrderedList(rawItems.map((item, index) => normalizeItem(item, type, meta, index))),
+    _unknownType: true,
+    _localKey: source._localKey || createLocalKey('component')
+  }
+}
+
+function createLocalKey(prefix) {
+  return prefix + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8)
+}
+
+/**
+ * 新增组件默认结构
+ *
+ * @param {string} type 组件类型
+ * @param {object} metadata 归一后的 metadata
+ * @returns {object} 新组件
+ */
+export function createEmptyComponent(type, metadata) {
+  const meta = metadata && metadata.componentTypes ? metadata : normalizeServiceMetadata(metadata)
+  const component = {
+    componentId: null,
+    type: type,
+    sortNo: SORT_STEP,
+    titleKey: '',
+    conditions: [],
+    items: [],
+    _localKey: createLocalKey('component')
+  }
+  if (type === 'SERVICE_GRID') {
+    return {
+      ...component,
+      columns: meta.defaultColumns,
+      style: meta.defaultGridStyle,
+      props: {}
+    }
+  }
+  if (type === 'SERVICE_BANNER') {
+    return {
+      ...component,
+      intervalSeconds: meta.intervalSeconds.default
+    }
+  }
+  if (type === 'SERVICE_NOTICE') {
+    return {
+      ...component,
+      bodyKey: ''
+    }
+  }
+  return { ...component, _unknownType: true }
+}
+
+/**
+ * 新增条目默认结构
+ *
+ * @param {string} componentType 组件类型
+ * @param {number} index 当前条目数量（用于缺省 sortNo）
+ * @returns {object} 新条目
+ */
+export function createEmptyItem(componentType, index) {
+  const sortNo = ((index || 0) + 1) * SORT_STEP
+  const item = {
+    itemId: null,
+    entryKey: '',
+    sortNo: sortNo,
+    titleKey: '',
+    subtitleKey: '',
+    icon: { kind: 'RESOURCE_KEY', value: '' },
+    target: { type: 'NONE' },
+    badge: '',
+    loginRequired: false,
+    conditions: [],
+    _localKey: createLocalKey('item')
+  }
+  if (componentType === 'SERVICE_BANNER') {
+    item.imageUrl = ''
+  }
+  return item
+}
+
+/**
+ * 草稿页面回显归一
+ *
+ * @param {object|null} data GET /pages/SERVICE 响应 data
+ * @param {object|null} metadata 归一后的 metadata
+ * @returns {object} 归一后的页面草稿
+ */
+export function normalizeDraftPage(data, metadata) {
+  const meta = metadata && metadata.componentTypes ? metadata : normalizeServiceMetadata(metadata)
+  const source = data || {}
+  const rawComponents = Array.isArray(source.components) ? source.components : []
+  const components = normalizeOrderedList(rawComponents.map(component => normalizeComponent(component, meta)))
+  const currentRelease = source.current || source.currentRelease || null
+  return {
+    pageId: source.pageId !== undefined ? source.pageId : null,
+    pageCode: source.pageCode || SERVICE_PAGE_CODE,
+    pageVersion: source.pageVersion !== undefined ? source.pageVersion : 0,
+    status: source.status || 'DRAFT',
+    lockVersion: source.lockVersion !== undefined && source.lockVersion !== null ? Number(source.lockVersion) : 0,
+    targeting: normalizeConditions(
+      source.targeting !== undefined ? source.targeting : (source.targetingConditions !== undefined ? source.targetingConditions : source.conditions),
+      meta
+    ),
+    components: components,
+    currentReleaseId: source.currentReleaseId || source.releaseId ||
+      (currentRelease && currentRelease.releaseId) || null,
+    scheduledReleaseId: source.scheduledReleaseId || source.pendingReleaseId || null,
+    effectiveAt: source.effectiveAt || null,
+    expireAt: source.expireAt || null,
+    publishedAt: source.publishedAt || null
+  }
+}
+
+/**
+ * 归一预览接口响应（与手机契约同构）
+ *
+ * @param {object|null} data 预览响应 data
+ * @param {object|null} metadata 归一后的 metadata
+ * @returns {object} 预览数据
+ */
+export function normalizePreviewResponse(data, metadata) {
+  const meta = metadata && metadata.componentTypes ? metadata : normalizeServiceMetadata(metadata)
+  const source = data || {}
+  const rawComponents = Array.isArray(source.components) ? source.components : []
+  return {
+    schemaVersion: source.schemaVersion || 1,
+    pageCode: source.pageCode || SERVICE_PAGE_CODE,
+    releaseId: source.releaseId || null,
+    publishedAt: source.publishedAt || null,
+    preview: true,
+    components: normalizeOrderedList(rawComponents.map(component => normalizeComponent(component, meta)))
+  }
+}
+
+function propsToPayload(props) {
+  const source = toPlainObject(props)
+  const result = {}
+  Object.keys(source).forEach(key => {
+    if (key && key.trim()) {
+      result[key.trim()] = source[key]
+    }
+  })
+  return result
+}
+
+function itemToPayload(item, componentType) {
+  const base = {
+    entryKey: (item.entryKey || '').trim(),
+    sortNo: Number(item.sortNo),
+    titleKey: trimToNull(item.titleKey),
+    subtitleKey: trimToNull(item.subtitleKey),
+    icon: (item.icon && item.icon.value ? String(item.icon.value).trim() : '')
+      ? {
+        kind: (item.icon && item.icon.kind) || 'RESOURCE_KEY',
+        value: String(item.icon.value).trim()
+      }
+      : null,
+    target: targetToPayload(item.target),
+    badge: trimToNull(item.badge),
+    loginRequired: item.loginRequired === true,
+    conditions: conditionsToPayload(item.conditions)
+  }
+  if (item.itemId) {
+    base.itemId = item.itemId
+  }
+  if (componentType === 'SERVICE_BANNER') {
+    base.imageUrl = trimToNull(item.imageUrl)
+  }
+  return base
+}
+
+function trimToNull(value) {
+  if (value === null || value === undefined) return null
+  const text = String(value).trim()
+  return text === '' ? null : text
+}
+
+/**
+ * 目标提交载荷：NONE 仅保留 type
+ *
+ * @param {object} target 表单目标
+ * @returns {object} 载荷目标
+ */
+export function targetToPayload(target) {
+  const normalized = normalizeTarget(target)
+  if (normalized.type === 'NATIVE') {
+    return {
+      type: 'NATIVE',
+      routeCode: (normalized.routeCode || '').trim(),
+      params: normalizeParams(normalized.params)
+    }
+  }
+  if (normalized.type === 'H5') {
+    return {
+      type: 'H5',
+      url: (normalized.url || '').trim()
+    }
+  }
+  if (normalized.type === 'NONE') {
+    return { type: 'NONE' }
+  }
+  return normalized
+}
+
+/**
+ * 收集页面全部条目（用于 entryKey 唯一性与强兜底校验）
+ */
+export function collectAllItems(draft) {
+  const result = []
+  const components = (draft && draft.components) || []
+  components.forEach((component, componentIndex) => {
+    const items = component.items || []
+    items.forEach((item, itemIndex) => {
+      result.push({
+        item: item,
+        component: component,
+        componentIndex: componentIndex,
+        itemIndex: itemIndex
+      })
+    })
+  })
+  return result
+}
+
+/**
+ * 是否包含强兜底入口
+ *
+ * @param {object} draft 草稿
+ * @param {string} entryKey 入口 key
+ * @returns {boolean} 是否存在
+ */
+export function hasStrongFallbackEntry(draft, entryKey) {
+  const key = entryKey || STRONG_FALLBACK_KEY
+  return collectAllItems(draft).some(entry => (entry.item.entryKey || '').trim() === key)
+}
+
+/**
+ * 校验文案/entry key 长度和格式
+ */
+function validateKeyValue(value, options) {
+  const { label, maxLength, pattern, whitelist, whitelistConfigured, required } = options
+  const text = (value || '').trim()
+  if (!text) {
+    if (required) {
+      return label + '不能为空'
+    }
+    return null
+  }
+  if (text.length > maxLength) {
+    return label + '长度不能超过 ' + maxLength
+  }
+  if (whitelistConfigured && Array.isArray(whitelist)) {
+    if (!whitelist.includes(text)) {
+      return label + ' ' + text + ' 不在 metadata 白名单中'
+    }
+    return null
+  }
+  if (pattern && !pattern.test(text)) {
+    return label + ' ' + text + ' 格式非法'
+  }
+  return null
+}
+
+/**
+ * HTTPS URL 解析与校验
+ *
+ * @param {string} url 地址
+ * @returns {object} { valid, message, url, hostname, host, origin }
+ */
+export function parseHttpsUrl(url) {
+  const text = typeof url === 'string' ? url.trim() : ''
+  if (!text) {
+    return { valid: false, message: 'URL 不能为空' }
+  }
+  if (/\s/.test(text)) {
+    return { valid: false, message: 'URL 不能包含空白字符' }
+  }
+  try {
+    const parsed = new URL(text)
+    if (parsed.protocol !== 'https:') {
+      return { valid: false, message: '必须为 HTTPS 地址' }
+    }
+    if (!parsed.hostname) {
+      return { valid: false, message: 'URL 缺少域名' }
+    }
+    if (parsed.username || parsed.password) {
+      return { valid: false, message: 'URL 不允许携带账号密码' }
+    }
+    return {
+      valid: true,
+      url: text,
+      hostname: parsed.hostname.toLowerCase(),
+      host: parsed.host.toLowerCase(),
+      origin: parsed.origin.toLowerCase()
+    }
+  } catch (error) {
+    return { valid: false, message: 'URL 格式非法' }
+  }
+}
+
+/**
+ * 域名白名单匹配：支持完整 origin、host、hostname 与 *.domain
+ */
+export function isHostAllowed(parsedUrl, allowedHosts) {
+  const allowed = (allowedHosts || []).map(item => String(item || '').trim().toLowerCase()).filter(Boolean)
+  if (!allowed.length) {
+    return true
+  }
+  const hostname = parsedUrl.hostname
+  const host = parsedUrl.host
+  const origin = parsedUrl.origin
+  return allowed.some(pattern => {
+    if (pattern.indexOf('://') >= 0) {
+      try {
+        const allowedUrl = new URL(pattern)
+        return allowedUrl.origin.toLowerCase() === origin
+      } catch (error) {
+        return false
+      }
+    }
+    if (pattern.indexOf('*.') === 0) {
+      const suffix = pattern.slice(1)
+      return hostname.endsWith(suffix) || hostname === pattern.slice(2)
+    }
+    if (pattern.indexOf('*') >= 0) {
+      const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')
+      return new RegExp('^' + escaped + '$').test(hostname)
+    }
+    return hostname === pattern || host === pattern || hostname.endsWith('.' + pattern)
+  })
+}
+
+function validateIcon(icon, metadata, required) {
+  const errors = []
+  const normalized = normalizeIcon(icon)
+  const value = (normalized.value || '').trim()
+  const kinds = metadata.iconKinds || SUPPORTED_ICON_KINDS
+  if (!kinds.includes(normalized.kind)) {
+    errors.push('图标类型必须为 ' + kinds.join('/'))
+  }
+  if (!value) {
+    if (required) {
+      errors.push('图标不能为空')
+    }
+    return errors
+  }
+  if (normalized.kind === 'RESOURCE_KEY') {
+    if (value.length > 128) {
+      errors.push('图标资源 key 长度不能超过 128')
+    } else if (metadata.iconResourceKeysConfigured) {
+      if (!metadata.iconResourceKeys.includes(value)) {
+        errors.push('图标资源 key ' + value + ' 不在白名单中')
+      }
+    } else if (!COPY_KEY_PATTERN.test(value)) {
+      errors.push('图标资源 key ' + value + ' 格式非法')
+    }
+  } else if (normalized.kind === 'IMAGE_URL') {
+    const parsed = parseHttpsUrl(value)
+    if (!parsed.valid) {
+      errors.push('图标图片 URL ' + parsed.message)
+    } else if (metadata.imageAllowedHosts && metadata.imageAllowedHosts.length > 0 &&
+      !isHostAllowed(parsed, metadata.imageAllowedHosts)) {
+      errors.push('图标图片域名 ' + parsed.host + ' 不在白名单中')
+    }
+  }
+  return errors
+}
+
+function validateTarget(target, metadata) {
+  const errors = []
+  const normalized = normalizeTarget(target)
+  const allowedTypes = metadata.targetTypes || SUPPORTED_TARGET_TYPES
+  if (!allowedTypes.includes(normalized.type)) {
+    errors.push('跳转目标类型必须为 ' + allowedTypes.join('/'))
+    return errors
+  }
+  if (normalized.type === 'NONE') {
+    return errors
+  }
+  if (normalized.type === 'H5') {
+    const url = (normalized.url || '').trim()
+    if (!url) {
+      errors.push('H5 地址不能为空')
+      return errors
+    }
+    const parsed = parseHttpsUrl(url)
+    if (!parsed.valid) {
+      errors.push('H5 地址' + parsed.message)
+    } else if (metadata.h5AllowedHosts && metadata.h5AllowedHosts.length > 0 &&
+      !isHostAllowed(parsed, metadata.h5AllowedHosts)) {
+      errors.push('H5 域名 ' + parsed.host + ' 不在白名单中')
+    }
+    return errors
+  }
+  if (normalized.type === 'NATIVE') {
+    const routeCode = (normalized.routeCode || '').trim()
+    if (!routeCode) {
+      errors.push('原生路由 routeCode 不能为空')
+    } else if (metadata.nativeRoutesConfigured && metadata.nativeRouteCodes.length > 0 &&
+      !metadata.nativeRouteCodes.includes(routeCode)) {
+      errors.push('原生路由 ' + routeCode + ' 不在 metadata 路由白名单中')
+    }
+    const route = (metadata.nativeRoutes || []).find(item => item.code === routeCode)
+    const allowedParamKeys = route && Array.isArray(route.paramKeys)
+      ? route.paramKeys
+      : (metadata.nativeParamKeysConfigured ? metadata.nativeParamKeys : null)
+    const params = normalizeParams(normalized.params)
+    Object.keys(params).forEach(key => {
+      if (!PARAM_KEY_PATTERN.test(key)) {
+        errors.push('原生参数键 ' + key + ' 格式非法')
+      } else if (allowedParamKeys && !allowedParamKeys.includes(key)) {
+        errors.push('原生参数键 ' + key + ' 不在白名单中')
+      }
+    })
+  }
+  return errors
+}
+
+/**
+ * 单条目字段校验（供页面与条目编辑弹窗复用）
+ *
+ * @param {object} item 条目
+ * @param {string} componentType 组件类型
+ * @param {object} metadata 归一后的 metadata
+ * @param {object} options 额外选项（existingEntryKeys 排除自身）
+ * @returns {Array<object>} 错误列表
+ */
+export function validateItemFields(item, componentType, metadata, options) {
+  const meta = metadata && metadata.componentTypes ? metadata : normalizeServiceMetadata(metadata)
+  const opts = options || {}
+  const errors = []
+  const source = item || {}
+  const entryKey = (source.entryKey || '').trim()
+  const entryKeyError = validateKeyValue(entryKey, {
+    label: '入口标识 entryKey',
+    maxLength: meta.maxEntryKeyLength,
+    pattern: ENTRY_KEY_PATTERN,
+    required: true
+  })
+  if (entryKeyError) {
+    errors.push({ field: 'entryKey', message: entryKeyError })
+  } else if (Array.isArray(opts.existingEntryKeys) && opts.existingEntryKeys.includes(entryKey)) {
+    errors.push({ field: 'entryKey', message: '入口标识 entryKey ' + entryKey + ' 在页内重复' })
+  }
+  const titleRequired = componentType === 'SERVICE_GRID'
+  const titleError = validateKeyValue(source.titleKey, {
+    label: '标题文案 key titleKey',
+    maxLength: meta.maxTitleKeyLength,
+    pattern: COPY_KEY_PATTERN,
+    whitelist: meta.titleKeyWhitelist,
+    whitelistConfigured: meta.titleKeyWhitelistConfigured,
+    required: titleRequired
+  })
+  if (titleError) {
+    errors.push({ field: 'titleKey', message: titleError })
+  }
+  if (componentType === 'SERVICE_BANNER') {
+    const imageUrl = (source.imageUrl || '').trim()
+    if (!imageUrl) {
+      errors.push({ field: 'imageUrl', message: '轮播图片 imageUrl 不能为空' })
+    } else {
+      const parsed = parseHttpsUrl(imageUrl)
+      if (!parsed.valid) {
+        errors.push({ field: 'imageUrl', message: '轮播图片 imageUrl ' + parsed.message })
+      } else if (meta.imageAllowedHosts && meta.imageAllowedHosts.length > 0 &&
+        !isHostAllowed(parsed, meta.imageAllowedHosts)) {
+        errors.push({ field: 'imageUrl', message: '轮播图片域名 ' + parsed.host + ' 不在白名单中' })
+      }
+    }
+  }
+  const subtitleError = validateKeyValue(source.subtitleKey, {
+    label: '副标题文案 key subtitleKey',
+    maxLength: meta.maxSubtitleKeyLength,
+    pattern: COPY_KEY_PATTERN,
+    whitelist: meta.subtitleKeyWhitelist,
+    whitelistConfigured: meta.subtitleKeyWhitelistConfigured,
+    required: false
+  })
+  if (subtitleError) {
+    errors.push({ field: 'subtitleKey', message: subtitleError })
+  }
+  const badge = (source.badge || '').trim()
+  if (badge.length > meta.maxBadgeLength) {
+    errors.push({ field: 'badge', message: '角标 badge 长度不能超过 ' + meta.maxBadgeLength })
+  }
+  const iconErrors = validateIcon(source.icon, meta, componentType === 'SERVICE_GRID')
+  iconErrors.forEach(message => errors.push({ field: 'icon', message: message }))
+  const targetErrors = validateTarget(source.target, meta)
+  targetErrors.forEach(message => errors.push({ field: 'target', message: message }))
+  const conditionErrors = validateConditions(source.conditions, meta)
+  conditionErrors.forEach(issue => errors.push({ field: 'conditions', message: issue.message }))
+  return errors
+}
+
+function validateGlobalConditions(conditions, metadata, path, errors) {
+  validateConditions(conditions, metadata).forEach(issue => {
+    errors.push({
+      path: path + '[' + issue.index + ']',
+      field: 'conditions',
+      message: issue.message
+    })
+  })
+}
+
+/**
+ * 草稿整体校验（metadata 驱动；保存与发布前调用）
+ *
+ * @param {object} draft 归一后的草稿
+ * @param {object} metadata 归一后的 metadata
+ * @returns {object} { valid, errors, warnings }
+ */
+export function validateServiceDraft(draft, metadata) {
+  const meta = metadata && metadata.componentTypes ? metadata : normalizeServiceMetadata(metadata)
+  const source = draft || {}
+  const components = source.components || []
+  const errors = []
+  const warnings = []
+  validateGlobalConditions(source.targeting, meta, 'targeting', errors)
+  if ((source.targeting || []).length > 0) {
+    warnings.push('页面级定向条件已启用：请确认线上保留默认/兜底版本（无条件版本），命中失败时将回退默认版本。')
+  }
+  if (components.length === 0) {
+    errors.push({ path: 'components', field: 'components', message: '服务页至少需要 1 个组件（含强兜底入口）' })
+  }
+  if (components.length > meta.maxComponents) {
+    errors.push({
+      path: 'components',
+      field: 'components',
+      message: '组件数量超过上限：最多 ' + meta.maxComponents + ' 个组件'
+    })
+  }
+  const allItems = collectAllItems({ components: components })
+  const entryKeyCount = {}
+  allItems.forEach(entry => {
+    const key = (entry.item.entryKey || '').trim()
+    if (key) {
+      entryKeyCount[key] = (entryKeyCount[key] || 0) + 1
+    }
+  })
+  components.forEach((component, componentIndex) => {
+    const prefix = 'components[' + componentIndex + ']'
+    if (!component || !component.type) {
+      errors.push({ path: prefix, field: 'type', message: '组件类型不能为空' })
+      return
+    }
+    if (!isKnownServiceComponentType(component.type)) {
+      warnings.push('第 ' + (componentIndex + 1) + ' 个组件类型 ' + component.type + ' 未知：预览/手机端将忽略，请确认客户端兼容性。')
+      return
+    }
+    const componentLabel = componentTypeLabel(component.type, meta) + '（第 ' + (componentIndex + 1) + ' 个）'
+    const titleError = validateKeyValue(component.titleKey, {
+      label: componentLabel + ' 标题文案 key titleKey',
+      maxLength: meta.maxTitleKeyLength,
+      pattern: COPY_KEY_PATTERN,
+      whitelist: meta.titleKeyWhitelist,
+      whitelistConfigured: meta.titleKeyWhitelistConfigured,
+      required: false
+    })
+    if (titleError) {
+      errors.push({ path: prefix + '.titleKey', field: 'titleKey', componentIndex: componentIndex, message: titleError })
+    }
+    validateGlobalConditions(component.conditions, meta, prefix + '.conditions', errors)
+    if (component.type === 'SERVICE_GRID') {
+      const columns = Number(component.columns)
+      if (!meta.columns.includes(columns)) {
+        errors.push({
+          path: prefix + '.columns',
+          field: 'columns',
+          componentIndex: componentIndex,
+          message: componentLabel + ' 宫格列数仅支持 ' + meta.columns.join('/') + '，当前为 ' + component.columns
+        })
+      }
+      const styles = meta.gridStyles || []
+      if (styles.length && !styles.includes(component.style)) {
+        errors.push({
+          path: prefix + '.style',
+          field: 'style',
+          componentIndex: componentIndex,
+          message: componentLabel + ' 样式 ' + component.style + ' 不在 metadata 白名单中'
+        })
+      }
+      const props = toPlainObject(component.props)
+      if (meta.gridPropsConfigured) {
+        const allowedKeys = (meta.gridPropsWhitelist || []).map(item => item.key)
+        Object.keys(props).forEach(key => {
+          if (!allowedKeys.includes(key)) {
+            errors.push({
+              path: prefix + '.props.' + key,
+              field: 'props',
+              componentIndex: componentIndex,
+              message: componentLabel + ' 配置项 ' + key + ' 不在 metadata props 白名单中'
+            })
+          }
+        })
+      } else if (Object.keys(props).length > 0) {
+        errors.push({
+          path: prefix + '.props',
+          field: 'props',
+          componentIndex: componentIndex,
+          message: componentLabel + ' 当前 metadata 未提供可配置 props 白名单'
+        })
+      }
+    }
+    if (component.type === 'SERVICE_BANNER') {
+      const interval = Number(component.intervalSeconds)
+      if (!Number.isInteger(interval) || interval < meta.intervalSeconds.min || interval > meta.intervalSeconds.max) {
+        errors.push({
+          path: prefix + '.intervalSeconds',
+          field: 'intervalSeconds',
+          componentIndex: componentIndex,
+          message: componentLabel + ' 轮播间隔必须为 ' + meta.intervalSeconds.min + '~' +
+            meta.intervalSeconds.max + ' 秒的整数，当前为 ' + component.intervalSeconds
+        })
+      }
+    }
+    if (component.type === 'SERVICE_NOTICE') {
+      const bodyError = validateKeyValue(component.bodyKey, {
+        label: componentLabel + ' 公告正文 key bodyKey',
+        maxLength: meta.maxBodyKeyLength,
+        pattern: COPY_KEY_PATTERN,
+        whitelist: meta.bodyKeyWhitelist,
+        whitelistConfigured: meta.bodyKeyWhitelistConfigured,
+        required: true
+      })
+      if (bodyError) {
+        errors.push({ path: prefix + '.bodyKey', field: 'bodyKey', componentIndex: componentIndex, message: bodyError })
+      }
+      if ((component.items || []).length > 0) {
+        errors.push({
+          path: prefix + '.items',
+          field: 'items',
+          componentIndex: componentIndex,
+          message: componentLabel + ' 公告组件为纯静态，不允许配置条目'
+        })
+      }
+    }
+    if (component.type !== 'SERVICE_NOTICE') {
+      const items = component.items || []
+      if (items.length > meta.maxItemsPerComponent) {
+        errors.push({
+          path: prefix + '.items',
+          field: 'items',
+          componentIndex: componentIndex,
+          message: componentLabel + ' 条目数量超过上限：最多 ' + meta.maxItemsPerComponent + ' 条'
+        })
+      }
+      if (items.length === 0) {
+        warnings.push(componentLabel + ' 暂无条目。')
+      }
+      items.forEach((item, itemIndex) => {
+        const itemPrefix = prefix + '.items[' + itemIndex + ']'
+        const entryKey = (item.entryKey || '').trim()
+        const itemErrors = validateItemFields(item, component.type, meta, {
+          existingEntryKeys: []
+        })
+        itemErrors.forEach(issue => {
+          errors.push({
+            path: itemPrefix + '.' + issue.field,
+            field: issue.field,
+            componentIndex: componentIndex,
+            itemIndex: itemIndex,
+            entryKey: entryKey || undefined,
+            message: (entryKey ? '条目 ' + entryKey + '：' : '条目 #' + (itemIndex + 1) + '：') + issue.message
+          })
+        })
+        if (entryKey && entryKeyCount[entryKey] > 1) {
+          errors.push({
+            path: itemPrefix + '.entryKey',
+            field: 'entryKey',
+            componentIndex: componentIndex,
+            itemIndex: itemIndex,
+            entryKey: entryKey,
+            message: '条目 ' + entryKey + '：入口标识 entryKey 在页内重复'
+          })
+        }
+      })
+    }
+  })
+  // 强兜底入口必填且必须是无条件默认兜底
+  const requiredKeys = meta.requiredEntryKeys && meta.requiredEntryKeys.length
+    ? meta.requiredEntryKeys
+    : [STRONG_FALLBACK_KEY]
+  requiredKeys.forEach(requiredKey => {
+    const hits = allItems.filter(entry => (entry.item.entryKey || '').trim() === requiredKey)
+    if (!hits.length) {
+      errors.push({
+        path: 'components.requiredEntry',
+        field: 'entryKey',
+        entryKey: requiredKey,
+        message: '缺少强兜底入口 ' + requiredKey + '（发布前必填）'
+      })
+      return
+    }
+    hits.forEach(entry => {
+      const hasConditions = (entry.item.conditions || []).length > 0 ||
+        (entry.component.conditions || []).length > 0
+      if (hasConditions) {
+        errors.push({
+          path: 'components[' + entry.componentIndex + '].items[' + entry.itemIndex + '].conditions',
+          field: 'conditions',
+          componentIndex: entry.componentIndex,
+          itemIndex: entry.itemIndex,
+          entryKey: requiredKey,
+          message: '强兜底入口 ' + requiredKey + ' 必须为默认兜底，不能配置页面/组件/条目条件'
+        })
+      }
+    })
+  })
+  return {
+    valid: errors.length === 0,
+    errors: errors,
+    warnings: warnings
+  }
+}
+
+/**
+ * 构造保存草稿载荷（保存时写入连续 sortNo：组件与各组件条目均 10/20/30…）
+ *
+ * @param {object} draft 归一后的草稿
+ * @param {object} metadata 归一后的 metadata（可选，仅用于兜底默认）
+ * @returns {object} PUT /pages/SERVICE 请求载荷
+ */
+export function buildServiceDraftPayload(draft, metadata) {
+  const meta = metadata && metadata.componentTypes ? metadata : normalizeServiceMetadata(metadata)
+  const source = draft || {}
+  const components = normalizeOrderedList(source.components || [])
+  return {
+    lockVersion: source.lockVersion !== undefined && source.lockVersion !== null ? Number(source.lockVersion) : 0,
+    targeting: conditionsToPayload(source.targeting || []),
+    components: components.map(component => {
+      const normalized = normalizeComponent(component, meta)
+      const componentPayload = {
+        type: normalized.type,
+        sortNo: normalized.sortNo,
+        titleKey: trimToNull(normalized.titleKey),
+        conditions: conditionsToPayload(normalized.conditions)
+      }
+      if (normalized.componentId) {
+        componentPayload.componentId = normalized.componentId
+      }
+      if (normalized.type === 'SERVICE_GRID') {
+        componentPayload.columns = Number(normalized.columns)
+        componentPayload.style = normalized.style
+        componentPayload.props = propsToPayload(normalized.props)
+        componentPayload.items = (normalized.items || []).map(item => itemToPayload(item, normalized.type))
+      } else if (normalized.type === 'SERVICE_BANNER') {
+        componentPayload.intervalSeconds = Number(normalized.intervalSeconds)
+        componentPayload.items = (normalized.items || []).map(item => itemToPayload(item, normalized.type))
+      } else if (normalized.type === 'SERVICE_NOTICE') {
+        componentPayload.bodyKey = trimToNull(normalized.bodyKey)
+        componentPayload.items = []
+      } else {
+        // 未知类型保留原字段以便后端判定（前端不编造新字段）
+        Object.keys(normalized).forEach(key => {
+          if (key.indexOf('_') === 0 || ['items', 'type', 'sortNo', 'titleKey', 'conditions', 'componentId'].includes(key)) {
+            return
+          }
+          componentPayload[key] = normalized[key]
+        })
+        componentPayload.items = (normalized.items || []).map(item => itemToPayload(item, normalized.type))
+      }
+      return componentPayload
+    })
+  }
+}
+
+/**
+ * 组件配置摘要
+ */
+export function componentSummary(component, metadata) {
+  if (!component) return ''
+  const meta = metadata || normalizeServiceMetadata({})
+  const label = componentTypeLabel(component.type, meta)
+  if (component.type === 'SERVICE_GRID') {
+    return label + ' · ' + (component.columns || meta.defaultColumns) + ' 列 · 样式 ' + (component.style || meta.defaultGridStyle)
+  }
+  if (component.type === 'SERVICE_BANNER') {
+    return label + ' · 轮播 ' + (component.intervalSeconds || meta.intervalSeconds.default) + ' 秒'
+  }
+  if (component.type === 'SERVICE_NOTICE') {
+    return label + ' · 纯静态公告'
+  }
+  return label
+}
+
+/**
+ * 条目摘要（图标/目标/角标/条件）
+ */
+export function itemSummary(item, metadata) {
+  if (!item) return '-'
+  const meta = metadata || normalizeServiceMetadata({})
+  const parts = []
+  if (item.imageUrl) {
+    parts.push('图片 ' + item.imageUrl)
+  }
+  const icon = normalizeIcon(item.icon)
+  if (icon.value) {
+    parts.push('图标 ' + icon.kind + ':' + icon.value)
+  }
+  parts.push('目标 ' + describeTarget(item.target))
+  if (item.badge) {
+    parts.push('角标 ' + item.badge)
+  }
+  if (item.loginRequired) {
+    parts.push('需登录')
+  }
+  const cond = conditionsSummary(item.conditions, meta)
+  if ((item.conditions || []).length) {
+    parts.push('条件 ' + cond)
+  }
+  return parts.join(' · ')
+}
+
+export function describeTarget(target) {
+  const normalized = normalizeTarget(target)
+  if (normalized.type === 'H5') {
+    return 'H5：' + (normalized.url || '-')
+  }
+  if (normalized.type === 'NATIVE') {
+    const params = normalized.params || {}
+    const keys = Object.keys(params)
+    return '原生：' + (normalized.routeCode || '-') + (keys.length ? '（' + keys.join(',') + '）' : '')
+  }
+  if (normalized.type === 'NONE') {
+    return '无跳转'
+  }
+  return normalized.type || '-'
+}
+
+/**
+ * 条件摘要
+ */
+export function conditionText(conditions, metadata) {
+  return conditionsSummary(conditions, metadata)
+}
+
+/**
+ * 预览上下文参数：仅在预览接口上传 preview=true 与受控维度上下文
+ *
+ * @param {object} context 上下文
+ * @param {object} metadata 归一后的 metadata
+ * @returns {object} 查询参数
+ */
+export function buildPreviewRequestParams() {
+  // 契约仅约定 preview=true；指定上下文的命中预览由纯函数 applyTargetingPreview 本地求值，
+  // 不向预览接口编造未定义的上下文字段。
+  return { preview: true }
+}
