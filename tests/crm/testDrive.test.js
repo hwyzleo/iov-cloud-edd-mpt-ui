@@ -651,4 +651,8 @@ test('批量生成 tab：全部门店展开、预览/生成/滚动、columns3 �
   assert.match(batch, /dealershipCodes/)
   assert.match(batch, /raw\.allDealerships = false/)
   assert.match(batch, /v-hasPermi="\['mkt:crm:manage'\]"/)
+  assert.match(batch, /type="daterange"/)
+
+  const listStyle = read('src/assets/styles/list.scss')
+  assert.match(listStyle, /\.el-date-editor\.el-input__inner\.el-date-editor--daterange[\s\S]*width:\s*380px\s*!important/)
 })

@@ -47,10 +47,11 @@
       width: 180px !important;
     }
 
-    .el-date-editor--daterange,
-    .el-date-editor--datetimerange,
-    .el-date-editor--monthrange {
-      width: 260px !important;
+    // 日期范围/月范围控件需完整展示「yyyy-MM-dd 至 yyyy-MM-dd」，避免被上方 180px 规则压窄
+    .el-date-editor.el-input__inner.el-date-editor--daterange,
+    .el-date-editor.el-input__inner.el-date-editor--datetimerange,
+    .el-date-editor.el-input__inner.el-date-editor--monthrange {
+      width: 380px !important;
     }
 
     .el-form-item__content {
