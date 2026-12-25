@@ -1,6 +1,6 @@
 <template>
   <div class="app-container crm-appointment-page">
-    <el-form :inline="true" size="small" class="filter-bar" v-show="showSearch" >
+    <el-form v-show="showSearch" :inline="true" size="small" class="filter-bar">
       <el-form-item label="状态">
         <el-select v-model="query.status" clearable placeholder="全部" style="width: 130px" @change="handleSearch">
           <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
@@ -28,59 +28,58 @@
       </el-form-item>
     </el-form>
 
-    
     <el-row :gutter="10" class="mb8 list-toolbar">
       <right-toolbar :columns="columns" @queryTable="getList" />
     </el-row>
 
     <el-table v-loading="loading" :data="list">
-      <el-table-column prop="appointmentNo" label="预约单号" width="190" show-overflow-tooltip v-if="columns[0].visible" />
-      <el-table-column label="用户" width="160" show-overflow-tooltip v-if="columns[1].visible" >
+      <el-table-column v-if="columns[0].visible" prop="appointmentNo" label="预约单号" width="190" show-overflow-tooltip />
+      <el-table-column v-if="columns[1].visible" label="用户" width="160" show-overflow-tooltip>
         <template slot-scope="scope">
           <span>{{ scope.row.userName || '-' }}</span>
           <span class="sub-text">（{{ scope.row.userId }}）</span>
         </template>
       </el-table-column>
-      <el-table-column prop="phone" label="手机号" width="130" v-if="columns[2].visible" />
-      <el-table-column prop="seriesCode" label="意向车系" width="120" show-overflow-tooltip v-if="columns[3].visible" align="center" />
-      <el-table-column prop="dealershipCode" label="门店" width="120" show-overflow-tooltip v-if="columns[4].visible" align="center" />
-      <el-table-column prop="testDriveDate" label="试驾日期" width="110" align="center" v-if="columns[5].visible" />
-      <el-table-column prop="slotCode" label="时段" width="90" align="center" v-if="columns[6].visible" />
-      <el-table-column label="状态" width="100" align="center" v-if="columns[7].visible" >
+      <el-table-column v-if="columns[2].visible" prop="phone" label="手机号" width="130" />
+      <el-table-column v-if="columns[3].visible" prop="seriesCode" label="意向车系" width="120" show-overflow-tooltip align="center" />
+      <el-table-column v-if="columns[4].visible" prop="dealershipCode" label="门店" width="120" show-overflow-tooltip align="center" />
+      <el-table-column v-if="columns[5].visible" prop="testDriveDate" label="试驾日期" width="110" align="center" />
+      <el-table-column v-if="columns[6].visible" prop="slotCode" label="时段" width="90" align="center" />
+      <el-table-column v-if="columns[7].visible" label="状态" width="100" align="center">
         <template slot-scope="scope">
           <el-tag :type="appointmentStatusTag(scope.row.status)" size="mini">
             {{ appointmentStatusLabel(scope.row.status) }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="销售顾问" width="120" show-overflow-tooltip v-if="columns[8].visible" align="center" >
+      <el-table-column v-if="columns[8].visible" label="销售顾问" width="120" show-overflow-tooltip align="center">
         <template slot-scope="scope">{{ scope.row.salesStaffId || '-' }}</template>
       </el-table-column>
-      <el-table-column label="驾照" width="80" align="center" v-if="columns[9].visible" >
+      <el-table-column v-if="columns[9].visible" label="驾照" width="80" align="center">
         <template slot-scope="scope">
           <el-tag :type="scope.row.hasLicense ? 'success' : 'info'" size="mini">
             {{ scope.row.hasLicense ? '有' : '无' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="提醒" width="80" align="center" v-if="columns[10].visible" >
+      <el-table-column v-if="columns[10].visible" label="提醒" width="80" align="center">
         <template slot-scope="scope">
           <el-tag :type="scope.row.reminderSent ? 'success' : 'info'" size="mini">
             {{ scope.row.reminderSent ? '已发' : '未发' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="remark" label="备注" min-width="150" show-overflow-tooltip v-if="columns[11].visible" />
-      <el-table-column label="原预约单号" width="180" show-overflow-tooltip v-if="columns[12].visible" >
+      <el-table-column v-if="columns[11].visible" prop="remark" label="备注" min-width="150" show-overflow-tooltip />
+      <el-table-column v-if="columns[12].visible" label="原预约单号" width="180" show-overflow-tooltip>
         <template slot-scope="scope">{{ scope.row.originAppointmentNo || '-' }}</template>
       </el-table-column>
-      <el-table-column label="取消原因" min-width="140" show-overflow-tooltip v-if="columns[13].visible" >
+      <el-table-column v-if="columns[13].visible" label="取消原因" min-width="140" show-overflow-tooltip>
         <template slot-scope="scope">{{ scope.row.cancelReason || '-' }}</template>
       </el-table-column>
-      <el-table-column label="创建时间" width="170" v-if="columns[14].visible" align="center" >
+      <el-table-column v-if="columns[14].visible" label="创建时间" width="170" align="center">
         <template slot-scope="scope">{{ formatTime(scope.row.createdAt) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="260" fixed="right" align="center" >
+      <el-table-column label="操作" width="260" fixed="right" align="center">
         <template slot-scope="scope">
           <template v-if="rowActions(scope.row).confirm">
             <el-button v-hasPermi="['mkt:crm:manage']" type="text" size="mini" @click="openConfirm(scope.row)">确认</el-button>
@@ -118,7 +117,7 @@
           <span>{{ confirmDialog.appointmentNo }}</span>
         </el-form-item>
         <el-form-item label="销售顾问">
-          <el-input v-model="confirmDialog.salesStaffId" maxlength="64" placeholder="可选，填写销售顾问标识" />
+          <staff-select v-model="confirmDialog.salesStaffId" :dealership-code="confirmDialog.dealershipCode" :allow-create="true" width="100%" placeholder="请选择销售顾问（可搜索姓名/工号）" />
         </el-form-item>
         <div class="form-tip">确认后状态置为「已确认」，并发送已确认通知。</div>
       </el-form>
@@ -148,7 +147,8 @@
 </template>
 
 <script>
-import { loadListColumns } from "@/utils/listColumns";
+import { loadListColumns } from '@/utils/listColumns'
+import StaffSelect from '@/views/crm/slot/components/StaffSelect.vue'
 import {
   listCrmAppointments,
   confirmCrmAppointment,
@@ -165,29 +165,30 @@ import {
 
 // 列显隐定义（与表格列顺序一致）
 const COLUMN_DEFS = [
-  { key: 0, label: "预约单号" },
-  { key: 1, label: "用户" },
-  { key: 2, label: "手机号" },
-  { key: 3, label: "意向车系" },
-  { key: 4, label: "门店" },
-  { key: 5, label: "试驾日期" },
-  { key: 6, label: "时段" },
-  { key: 7, label: "状态" },
-  { key: 8, label: "销售顾问" },
-  { key: 9, label: "驾照" },
-  { key: 10, label: "提醒" },
-  { key: 11, label: "备注" },
-  { key: 12, label: "原预约单号" },
-  { key: 13, label: "取消原因" },
-  { key: 14, label: "创建时间" }
-];
+  { key: 0, label: '预约单号' },
+  { key: 1, label: '用户' },
+  { key: 2, label: '手机号' },
+  { key: 3, label: '意向车系' },
+  { key: 4, label: '门店' },
+  { key: 5, label: '试驾日期' },
+  { key: 6, label: '时段' },
+  { key: 7, label: '状态' },
+  { key: 8, label: '销售顾问' },
+  { key: 9, label: '驾照' },
+  { key: 10, label: '提醒' },
+  { key: 11, label: '备注' },
+  { key: 12, label: '原预约单号' },
+  { key: 13, label: '取消原因' },
+  { key: 14, label: '创建时间' }
+]
 
 export default {
   name: 'CrmTestDriveAppointment',
+  components: { StaffSelect },
   data() {
     return {
       // 列显隐（RightToolbar 统一显隐列）
-      columns: loadListColumns("CrmTestDriveAppointment", COLUMN_DEFS),
+      columns: loadListColumns('CrmTestDriveAppointment', COLUMN_DEFS),
       // 显示搜索条件
       showSearch: true,
       loading: false,
@@ -202,7 +203,7 @@ export default {
       query: { status: '', dealershipCode: '', testDriveDate: '', pageNum: 1, pageSize: 10 },
       list: [],
       total: 0,
-      confirmDialog: { visible: false, appointmentNo: '', salesStaffId: '' },
+      confirmDialog: { visible: false, appointmentNo: '', dealershipCode: '', salesStaffId: '' },
       cancelDialog: { visible: false, appointmentNo: '', cancelReason: '' }
     }
   },
@@ -251,6 +252,7 @@ export default {
       this.confirmDialog = {
         visible: true,
         appointmentNo: row.appointmentNo,
+        dealershipCode: row.dealershipCode || '',
         salesStaffId: row.salesStaffId || ''
       }
     },

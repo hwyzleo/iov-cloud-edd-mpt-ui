@@ -607,6 +607,54 @@ export function filterSeries(list, keyword) {
   })
 }
 
+/** 门店员工视图取值：销售顾问记录 employeeId（字符串化），缺省回退 id */
+export function staffOptionValue(item) {
+  if (!item) return ''
+  const employeeId = item.employeeId !== null && item.employeeId !== undefined ? item.employeeId : item.id
+  return trimText(employeeId)
+}
+
+export function staffOptionLabel(item) {
+  if (!item) return ''
+  const name = trimText(item.employeeName || item.name)
+  const code = trimText(item.employeeCode)
+  if (name && code) return name + '（' + code + '）'
+  return name || code || staffOptionValue(item)
+}
+
+/**
+ * 销售顾问下拉选项：去重并以 employeeId 为值；当前值不在列表中时补兜底选项以正确回显
+ */
+export function buildStaffSelectOptions(list, currentValue) {
+  const options = []
+  const seen = Object.create(null)
+  const source = Array.isArray(list) ? list : []
+  source.forEach(function(item) {
+    const value = staffOptionValue(item)
+    if (!value || seen[value]) return
+    seen[value] = true
+    options.push({ value: value, label: staffOptionLabel(item) })
+  })
+  const current = trimText(currentValue)
+  if (current && !seen[current]) {
+    options.push({ value: current, label: current })
+  }
+  return options
+}
+
+/**
+ * 销售顾问下拉本地过滤（按员工姓名/工号/员工标识）
+ */
+export function filterStaff(list, keyword) {
+  if (!Array.isArray(list)) return []
+  const kw = trimText(keyword).toLowerCase()
+  if (!kw) return list
+  return list.filter(function(item) {
+    const text = (staffOptionLabel(item) + ' ' + staffOptionValue(item)).toLowerCase()
+    return text.indexOf(kw) !== -1
+  })
+}
+
 export default {
   APPOINTMENT_STATUS_LABELS,
   APPOINTMENT_STATUS_TAGS,
@@ -671,5 +719,9 @@ export default {
   seriesOptionLabel,
   seriesSelectLabel,
   buildSeriesSelectOptions,
-  filterSeries
+  filterSeries,
+  staffOptionValue,
+  staffOptionLabel,
+  buildStaffSelectOptions,
+  filterStaff
 }

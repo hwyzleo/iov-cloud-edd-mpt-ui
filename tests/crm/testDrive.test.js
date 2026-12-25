@@ -61,7 +61,11 @@ const {
   seriesOptionLabel,
   seriesSelectLabel,
   buildSeriesSelectOptions,
-  filterSeries
+  filterSeries,
+  staffOptionValue,
+  staffOptionLabel,
+  buildStaffSelectOptions,
+  filterStaff
 } = require('../../src/utils/crm/testDrive')
 
 const ROOT = path.resolve(__dirname, '../..')
@@ -749,4 +753,56 @@ test('批量生成 tab：全部门店展开、预览/生成/滚动、columns3 �
 
   const listStyle = read('src/assets/styles/list.scss')
   assert.match(listStyle, /\.el-date-editor\.el-input__inner\.el-date-editor--daterange[\s\S]*width:\s*380px\s*!important/)
+})
+
+test('预约试驾确认弹窗销售顾问改为门店员工可搜索下拉（StaffSelect）', () => {
+  const staffSelectPath = 'src/views/crm/slot/components/StaffSelect.vue'
+  assert.equal(fs.existsSync(path.join(ROOT, staffSelectPath)), true)
+  const select = read(staffSelectPath)
+  assert.match(select, /<el-select/)
+  assert.match(select, /filterable/)
+  assert.match(select, /:clearable="clearable"/)
+  assert.match(select, /:allow-create="allowCreate"/)
+  assert.match(select, /:default-first-option="allowCreate"/)
+  assert.match(select, /listDealershipStaff/)
+  assert.match(select, /buildStaffSelectOptions/)
+  assert.match(select, /dealershipCode/)
+  assert.match(select, /loadFailed/)
+  assert.match(select, /catch \(err\)/)
+
+  const appointment = read('src/views/crm/appointment/index.vue')
+  assert.match(appointment, /StaffSelect/)
+  assert.match(appointment, /<staff-select[\s\S]*v-model="confirmDialog\.salesStaffId"/)
+  assert.match(appointment, /:dealership-code="confirmDialog\.dealershipCode"/)
+  assert.match(appointment, /:allow-create="true"/)
+  assert.match(appointment, /请选择销售顾问/)
+  assert.doesNotMatch(appointment, /<el-input v-model="confirmDialog\.salesStaffId"/)
+  assert.match(appointment, /dealershipCode: row\.dealershipCode/)
+
+  const api = read('src/api/org/dealership/staff.js')
+  assert.match(api, /export function listDealershipStaff/)
+  assert.match(api, /\/edd-org\/api\/mpt\/dealershipStaff\/v1\/list/)
+
+  const staff = [
+    { id: 1, employeeId: 101, employeeCode: 'E001', employeeName: '张三', dealershipCode: 'D_1' },
+    { id: 2, employeeId: '102', employeeCode: 'E002', employeeName: '李四', dealershipCode: 'D_1' }
+  ]
+  assert.equal(staffOptionValue(staff[0]), '101')
+  assert.equal(staffOptionValue(staff[1]), '102')
+  assert.equal(staffOptionLabel(staff[0]), '张三（E001）')
+  assert.equal(staffOptionLabel({ employeeId: 103 }), '103')
+  assert.deepEqual(buildStaffSelectOptions(staff, ''), [
+    { value: '101', label: '张三（E001）' },
+    { value: '102', label: '李四（E002）' }
+  ])
+  assert.deepEqual(buildStaffSelectOptions(staff, '999'), [
+    { value: '101', label: '张三（E001）' },
+    { value: '102', label: '李四（E002）' },
+    { value: '999', label: '999' }
+  ])
+  assert.deepEqual(buildStaffSelectOptions(null, 'OLD'), [{ value: 'OLD', label: 'OLD' }])
+  assert.equal(filterStaff(staff, '张').length, 1)
+  assert.equal(filterStaff(staff, 'E002').length, 1)
+  assert.equal(filterStaff(staff, '102').length, 1)
+  assert.equal(filterStaff(staff, '').length, 2)
 })
