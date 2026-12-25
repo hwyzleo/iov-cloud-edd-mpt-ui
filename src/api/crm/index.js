@@ -120,3 +120,106 @@ export function deleteCrmSlot(id) {
     method: 'delete'
   })
 }
+
+// ---------------- 时段模板与规则（MKT-CRM-DSN-CR-002，端点 1~8） ----------------
+export function listCrmSlotTemplates(params) {
+  return request({
+    url: BASE + '/slot-templates',
+    method: 'get',
+    params: params
+  })
+}
+
+export function getCrmSlotTemplate(id) {
+  return request({
+    url: BASE + '/slot-templates/' + encodeURIComponent(id),
+    method: 'get'
+  })
+}
+
+export function createCrmSlotTemplate(data) {
+  return request({
+    url: BASE + '/slot-templates',
+    method: 'post',
+    data: data
+  })
+}
+
+export function updateCrmSlotTemplate(id, data) {
+  return request({
+    url: BASE + '/slot-templates/' + encodeURIComponent(id),
+    method: 'put',
+    data: data
+  })
+}
+
+export function deleteCrmSlotTemplate(id) {
+  return request({
+    url: BASE + '/slot-templates/' + encodeURIComponent(id),
+    method: 'delete'
+  })
+}
+
+export function createCrmSlotRule(templateId, data) {
+  return request({
+    url: BASE + '/slot-templates/' + encodeURIComponent(templateId) + '/rules',
+    method: 'post',
+    data: data
+  })
+}
+
+export function updateCrmSlotRule(id, data) {
+  return request({
+    url: BASE + '/slot-rules/' + encodeURIComponent(id),
+    method: 'put',
+    data: data
+  })
+}
+
+export function deleteCrmSlotRule(id) {
+  return request({
+    url: BASE + '/slot-rules/' + encodeURIComponent(id),
+    method: 'delete'
+  })
+}
+
+// ---------------- 时段批量生成 / 滚动生成 / 例外覆盖（CR-002，端点 9~13） ----------------
+export function previewCrmSlotBatch(data) {
+  return request({
+    url: BASE + '/slots/batch/preview',
+    method: 'post',
+    data: data
+  })
+}
+
+export function generateCrmSlotBatch(data) {
+  return request({
+    url: BASE + '/slots/batch/generate',
+    method: 'post',
+    data: data
+  })
+}
+
+export function rollCrmSlotGeneration(data) {
+  return request({
+    url: BASE + '/slots/roll',
+    method: 'post',
+    data: data || {}
+  })
+}
+
+export function overrideCrmSlot(data) {
+  return request({
+    url: BASE + '/slots/overrides',
+    method: 'post',
+    data: data
+  })
+}
+
+export function listCrmMetaDealerships(params) {
+  return request({
+    url: BASE + '/meta/dealerships',
+    method: 'get',
+    params: params
+  })
+}

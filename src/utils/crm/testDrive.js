@@ -27,11 +27,100 @@ export const VEHICLE_STATUS_TAGS = {
   OFFLINE: 'info'
 }
 
+// ---------------- 时段模板与自动生成（MKT-CRM-DSN-CR-002） ----------------
+
+/** 时段来源：MANUAL 手工配置 / TEMPLATE 模板生成 */
+export const SLOT_SOURCE_LABELS = {
+  MANUAL: '手工',
+  TEMPLATE: '模板'
+}
+
+export const SLOT_SOURCE_TAGS = {
+  MANUAL: 'info',
+  TEMPLATE: ''
+}
+
+/** 时段状态：ENABLED 启用（可预约）/ CLOSED 已关闭（不可预约） */
+export const SLOT_STATUS_LABELS = {
+  ENABLED: '启用',
+  CLOSED: '已关闭'
+}
+
+export const SLOT_STATUS_TAGS = {
+  ENABLED: 'success',
+  CLOSED: 'info'
+}
+
+/** 模板/规则状态：ENABLED 启用 / DISABLED 停用 */
+export const TEMPLATE_STATUS_LABELS = {
+  ENABLED: '启用',
+  DISABLED: '停用'
+}
+
+export const TEMPLATE_STATUS_TAGS = {
+  ENABLED: 'success',
+  DISABLED: 'info'
+}
+
+/** 例外覆盖动作（POST /slots/overrides） */
+export const SLOT_ACTION_LABELS = {
+  CLOSE: '关闭',
+  ENABLE: '启用',
+  ADJUST_QUOTA: '调整配额',
+  ADD_TEMP: '新增临时时段'
+}
+
+export const SLOT_ACTIONS = ['CLOSE', 'ENABLE', 'ADJUST_QUOTA', 'ADD_TEMP']
+
+// 字面量枚举（供表单选项/校验复用）
+export const SLOT_SOURCE = ['MANUAL', 'TEMPLATE']
+export const SLOT_STATUS = ['ENABLED', 'CLOSED']
+export const TEMPLATE_STATUS = ['ENABLED', 'DISABLED']
+export const SLOT_ACTION = SLOT_ACTIONS
+export const WEEKDAY = [0, 1, 2, 3, 4, 5, 6, 7]
+
+/** 星期：0=每天，1..7=周一..周日 */
+export const WEEKDAY_OPTIONS = [
+  { value: 0, label: '每天' },
+  { value: 1, label: '周一' },
+  { value: 2, label: '周二' },
+  { value: 3, label: '周三' },
+  { value: 4, label: '周四' },
+  { value: 5, label: '周五' },
+  { value: 6, label: '周六' },
+  { value: 7, label: '周日' }
+]
+
+/** 批量预览/生成明细动作 */
+export const BATCH_ACTION_LABELS = {
+  CREATE: '新增',
+  RAISE_QUOTA: '调高配额',
+  KEEP: '保持不变',
+  SKIP_MANUAL: '跳动手工时段',
+  NO_TEMPLATE: '无启用模板'
+}
+
+export const BATCH_ACTION_TAGS = {
+  CREATE: 'success',
+  RAISE_QUOTA: 'warning',
+  KEEP: 'info',
+  SKIP_MANUAL: 'info',
+  NO_TEMPLATE: 'info'
+}
+
 function resolveLabel(map, value) {
   if (value === null || value === undefined || value === '') {
     return '-'
   }
   return map[value] || value
+}
+
+function resolveTag(map, value) {
+  if (value === null || value === undefined || value === '') {
+    return 'info'
+  }
+  const tag = map[value]
+  return tag === undefined ? 'info' : tag
 }
 
 export function appointmentStatusLabel(status) {
@@ -52,6 +141,51 @@ export function vehicleStatusTag(status) {
   if (!status) return 'info'
   const tag = VEHICLE_STATUS_TAGS[status]
   return tag === undefined ? 'info' : tag
+}
+
+export function slotSourceLabel(source) {
+  return resolveLabel(SLOT_SOURCE_LABELS, source)
+}
+
+export function slotSourceTag(source) {
+  return resolveTag(SLOT_SOURCE_TAGS, source)
+}
+
+export function slotStatusLabel(status) {
+  return resolveLabel(SLOT_STATUS_LABELS, status)
+}
+
+export function slotStatusTag(status) {
+  return resolveTag(SLOT_STATUS_TAGS, status)
+}
+
+export function templateStatusLabel(status) {
+  return resolveLabel(TEMPLATE_STATUS_LABELS, status)
+}
+
+export function templateStatusTag(status) {
+  return resolveTag(TEMPLATE_STATUS_TAGS, status)
+}
+
+export function slotActionLabel(action) {
+  return resolveLabel(SLOT_ACTION_LABELS, action)
+}
+
+export function batchActionLabel(action) {
+  return resolveLabel(BATCH_ACTION_LABELS, action)
+}
+
+export function batchActionTag(action) {
+  return resolveTag(BATCH_ACTION_TAGS, action)
+}
+
+/** 星期展示：0=每天，1..7=周一..周日，未知回退原值 */
+export function weekdayLabel(value) {
+  if (value === null || value === undefined || value === '') return '-'
+  const num = Number(value)
+  if (!Number.isFinite(num)) return String(value)
+  const hit = WEEKDAY_OPTIONS.find(function(item) { return item.value === num })
+  return hit ? hit.label : String(value)
 }
 
 /**
@@ -115,6 +249,20 @@ export function normalizeTimeValue(value) {
   return String(value).trim()
 }
 
+/** 校验 HH:mm（后端时段/规则/临时时段时间格式） */
+export function isValidTimeValue(value) {
+  const text = normalizeTimeValue(value)
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(text)
+}
+
+/** 校验 yyyy-MM-dd（可选生效起止日期） */
+export function isValidDateValue(value) {
+  const text = trimText(value)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false
+  const date = new Date(text + 'T00:00:00')
+  return !isNaN(date.getTime())
+}
+
 /**
  * 时段配额保存载荷：时间归一化、配额转为数字，空值保持 null 由后端返回参数校验错误
  */
@@ -135,6 +283,12 @@ export function normalizeSlotPayload(form) {
   }
 }
 
+function toNumberOrNull(value) {
+  if (value === '' || value === null || value === undefined) return null
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
 /**
  * 校验时段表单基础约束（后端仍会再次校验）
  */
@@ -151,19 +305,263 @@ export function validateSlotForm(form) {
   return ''
 }
 
+/**
+ * 时段模板保存载荷：weekday 整数 0..7、状态默认 ENABLED、备注 trim
+ */
+export function normalizeTemplatePayload(form) {
+  const source = form || {}
+  return {
+    dealershipCode: trimText(source.dealershipCode),
+    weekday: toNumberOrNull(source.weekday),
+    templateName: trimText(source.templateName),
+    status: source.status || 'ENABLED',
+    remark: trimText(source.remark)
+  }
+}
+
+/**
+ * 校验时段模板表单（后端仍会再次校验，含同门店同星期冲突 103019）
+ */
+export function validateTemplateForm(form) {
+  const source = form || {}
+  if (!trimText(source.dealershipCode)) return '请填写门店编码'
+  const weekday = toNumberOrNull(source.weekday)
+  if (weekday === null || !Number.isInteger(weekday) || weekday < 0 || weekday > 7) {
+    return '请选择星期（0=每天，1~7=周一至周日）'
+  }
+  if (!trimText(source.templateName)) return '请填写模板名称'
+  if (source.status && !TEMPLATE_STATUS_LABELS[source.status]) return '模板状态非法'
+  return ''
+}
+
+/**
+ * 时段规则保存载荷：时间归一化、配额转数字、生效起止日期可空、状态默认 ENABLED
+ */
+export function normalizeSlotRulePayload(form) {
+  const source = form || {}
+  return {
+    slotCode: trimText(source.slotCode),
+    startTime: normalizeTimeValue(source.startTime),
+    endTime: normalizeTimeValue(source.endTime),
+    quota: toNumberOrNull(source.quota),
+    effectiveStartDate: trimText(source.effectiveStartDate) || null,
+    effectiveEndDate: trimText(source.effectiveEndDate) || null,
+    status: source.status || 'ENABLED'
+  }
+}
+
+/**
+ * 校验时段规则行（与时段配额基础约束一致，另校验生效起止顺序）
+ */
+export function validateSlotRuleForm(form) {
+  const source = form || {}
+  if (!trimText(source.slotCode)) return '请填写时段编码'
+  const startTime = normalizeTimeValue(source.startTime)
+  const endTime = normalizeTimeValue(source.endTime)
+  if (!startTime) return '请选择开始时间'
+  if (!endTime) return '请选择结束时间'
+  if (!isValidTimeValue(startTime) || !isValidTimeValue(endTime)) return '时间格式必须为 HH:mm'
+  if (startTime >= endTime) return '开始时间必须早于结束时间'
+  const quota = Number(source.quota)
+  if (!Number.isFinite(quota) || quota <= 0) return '配额必须大于 0'
+  const startDate = trimText(source.effectiveStartDate)
+  const endDate = trimText(source.effectiveEndDate)
+  if (startDate && !isValidDateValue(startDate)) return '生效开始日期格式必须为 yyyy-MM-dd'
+  if (endDate && !isValidDateValue(endDate)) return '生效结束日期格式必须为 yyyy-MM-dd'
+  if (startDate && endDate && startDate > endDate) return '生效开始日期不能晚于生效结束日期'
+  return ''
+}
+
+/**
+ * 门店编码去重归一（剔除空值并 trim）
+ */
+export function normalizeDealershipCodes(codes) {
+  if (!Array.isArray(codes)) return []
+  const result = []
+  codes.forEach(function(code) {
+    const trimmed = trimText(code)
+    if (trimmed && result.indexOf(trimmed) === -1) {
+      result.push(trimmed)
+    }
+  })
+  return result
+}
+
+/**
+ * 批量预览/生成载荷：allDealerships + 显式 dealershipCodes + 日期范围（yyyy-MM-dd）
+ */
+export function normalizeBatchPayload(form) {
+  const source = form || {}
+  return {
+    allDealerships: source.allDealerships === true,
+    dealershipCodes: normalizeDealershipCodes(source.dealershipCodes),
+    startDate: trimText(source.startDate) || null,
+    endDate: trimText(source.endDate) || null
+  }
+}
+
+/**
+ * 校验批量预览/生成表单（后端返回 103021）
+ */
+export function validateBatchForm(form) {
+  const source = form || {}
+  const startDate = trimText(source.startDate)
+  const endDate = trimText(source.endDate)
+  if (!startDate) return '请选择开始日期'
+  if (!endDate) return '请选择结束日期'
+  if (startDate > endDate) return '开始日期不能晚于结束日期'
+  if (source.allDealerships !== true && normalizeDealershipCodes(source.dealershipCodes).length === 0) {
+    return '请选择至少一个门店，或勾选「全部门店」'
+  }
+  return ''
+}
+
+/**
+ * 例外覆盖动作校验（POST /slots/overrides）
+ * CLOSE/ENABLE：仅需 dealershipCode+testDriveDate+slotCode+action；
+ * ADJUST_QUOTA：+ quota（>0 且 >= bookedCount）；
+ * ADD_TEMP：+ startTime/endTime（start<end）/quota。
+ */
+export function validateOverrideAction(form) {
+  const source = form || {}
+  if (!source.action || SLOT_ACTIONS.indexOf(source.action) === -1) return '请选择例外操作'
+  if (!trimText(source.dealershipCode)) return '请填写门店编码'
+  if (!source.testDriveDate) return '请选择试驾日期'
+  if (!trimText(source.slotCode)) return '请填写时段编码'
+  if (source.action === 'ADJUST_QUOTA') {
+    const quota = Number(source.quota)
+    if (!Number.isFinite(quota) || quota <= 0) return '配额必须大于 0'
+    const booked = toNumberOrNull(source.bookedCount)
+    if (booked !== null && quota < booked) return '配额不得低于已预约数量'
+  }
+  if (source.action === 'ADD_TEMP') {
+    const startTime = normalizeTimeValue(source.startTime)
+    const endTime = normalizeTimeValue(source.endTime)
+    if (!startTime) return '请选择开始时间'
+    if (!endTime) return '请选择结束时间'
+    if (!isValidTimeValue(startTime) || !isValidTimeValue(endTime)) return '时间格式必须为 HH:mm'
+    if (startTime >= endTime) return '开始时间必须早于结束时间'
+    const quota = Number(source.quota)
+    if (!Number.isFinite(quota) || quota <= 0) return '配额必须大于 0'
+  }
+  return ''
+}
+
+/**
+ * 例外覆盖载荷：按 action 只下发必要字段
+ */
+export function normalizeOverridePayload(form) {
+  const source = form || {}
+  const action = trimText(source.action)
+  const payload = {
+    dealershipCode: trimText(source.dealershipCode),
+    testDriveDate: source.testDriveDate || null,
+    slotCode: trimText(source.slotCode),
+    action: action
+  }
+  if (action === 'ADJUST_QUOTA') {
+    payload.quota = toNumberOrNull(source.quota)
+  }
+  if (action === 'ADD_TEMP') {
+    payload.startTime = normalizeTimeValue(source.startTime)
+    payload.endTime = normalizeTimeValue(source.endTime)
+    payload.quota = toNumberOrNull(source.quota)
+  }
+  const remark = trimText(source.remark)
+  if (remark) payload.remark = remark
+  return payload
+}
+
+/** 门店视图取值（既有 CrmDealershipView：code/name/address） */
+export function dealershipOptionValue(item) {
+  if (!item) return ''
+  return trimText(item.code || item.dealershipCode)
+}
+
+export function dealershipOptionLabel(item) {
+  if (!item) return ''
+  const code = trimText(item.code || item.dealershipCode)
+  const name = trimText(item.name || item.dealershipName)
+  if (code && name) return code + ' - ' + name
+  return code || name || ''
+}
+
+/**
+ * 门店列表展开为显式 dealershipCodes（MPT-UI「全部门店」前端展开）
+ */
+export function resolveDealershipCodes(list) {
+  if (!Array.isArray(list)) return []
+  return normalizeDealershipCodes(list.map(function(item) {
+    return dealershipOptionValue(item)
+  }))
+}
+
+/**
+ * 门店下拉本地过滤（GET /meta/dealerships 无关键字参数，远程搜索后本地过滤）
+ */
+export function filterDealerships(list, keyword) {
+  if (!Array.isArray(list)) return []
+  const kw = trimText(keyword).toLowerCase()
+  if (!kw) return list
+  return list.filter(function(item) {
+    return dealershipOptionLabel(item).toLowerCase().indexOf(kw) !== -1
+  })
+}
+
 export default {
   APPOINTMENT_STATUS_LABELS,
   APPOINTMENT_STATUS_TAGS,
   VEHICLE_STATUS_LABELS,
   VEHICLE_STATUS_TAGS,
+  SLOT_SOURCE_LABELS,
+  SLOT_SOURCE_TAGS,
+  SLOT_STATUS_LABELS,
+  SLOT_STATUS_TAGS,
+  TEMPLATE_STATUS_LABELS,
+  TEMPLATE_STATUS_TAGS,
+  SLOT_ACTION_LABELS,
+  SLOT_ACTIONS,
+  SLOT_SOURCE,
+  SLOT_STATUS,
+  TEMPLATE_STATUS,
+  SLOT_ACTION,
+  WEEKDAY,
+  WEEKDAY_OPTIONS,
+  BATCH_ACTION_LABELS,
+  BATCH_ACTION_TAGS,
   appointmentStatusLabel,
   appointmentStatusTag,
   vehicleStatusLabel,
   vehicleStatusTag,
+  slotSourceLabel,
+  slotSourceTag,
+  slotStatusLabel,
+  slotStatusTag,
+  templateStatusLabel,
+  templateStatusTag,
+  slotActionLabel,
+  batchActionLabel,
+  batchActionTag,
+  weekdayLabel,
   appointmentActions,
   buildPageParams,
   normalizeVehiclePayload,
   normalizeTimeValue,
+  isValidTimeValue,
+  isValidDateValue,
   normalizeSlotPayload,
-  validateSlotForm
+  validateSlotForm,
+  normalizeTemplatePayload,
+  validateTemplateForm,
+  normalizeSlotRulePayload,
+  validateSlotRuleForm,
+  normalizeDealershipCodes,
+  normalizeBatchPayload,
+  validateBatchForm,
+  validateOverrideAction,
+  normalizeOverridePayload,
+  dealershipOptionValue,
+  dealershipOptionLabel,
+  resolveDealershipCodes,
+  filterDealerships
 }

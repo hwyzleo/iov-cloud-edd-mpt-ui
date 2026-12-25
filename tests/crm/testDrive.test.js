@@ -6,16 +6,53 @@ const path = require('node:path')
 const {
   APPOINTMENT_STATUS_LABELS,
   VEHICLE_STATUS_LABELS,
+  SLOT_SOURCE_LABELS,
+  SLOT_STATUS_LABELS,
+  TEMPLATE_STATUS_LABELS,
+  SLOT_ACTION_LABELS,
+  BATCH_ACTION_LABELS,
+  SLOT_SOURCE,
+  SLOT_STATUS,
+  TEMPLATE_STATUS,
+  SLOT_ACTION,
+  SLOT_ACTIONS,
+  WEEKDAY,
+  WEEKDAY_OPTIONS,
   appointmentStatusLabel,
   appointmentStatusTag,
   vehicleStatusLabel,
   vehicleStatusTag,
+  slotSourceLabel,
+  slotSourceTag,
+  slotStatusLabel,
+  slotStatusTag,
+  templateStatusLabel,
+  templateStatusTag,
+  slotActionLabel,
+  batchActionLabel,
+  batchActionTag,
+  weekdayLabel,
   appointmentActions,
   buildPageParams,
   normalizeVehiclePayload,
   normalizeTimeValue,
+  isValidTimeValue,
+  isValidDateValue,
   normalizeSlotPayload,
-  validateSlotForm
+  validateSlotForm,
+  normalizeTemplatePayload,
+  validateTemplateForm,
+  normalizeSlotRulePayload,
+  validateSlotRuleForm,
+  normalizeDealershipCodes,
+  normalizeBatchPayload,
+  validateBatchForm,
+  validateOverrideAction,
+  normalizeOverridePayload,
+  dealershipOptionValue,
+  dealershipOptionLabel,
+  resolveDealershipCodes,
+  filterDealerships
 } = require('../../src/utils/crm/testDrive')
 
 const ROOT = path.resolve(__dirname, '../..')
@@ -187,4 +224,336 @@ test('页面文件路径与菜单迁移 component 一致', () => {
   for (const page of ['appointment', 'vehicle', 'slot']) {
     assert.equal(fs.existsSync(path.join(ROOT, 'src/views/crm/' + page + '/index.vue')), true)
   }
+})
+
+
+test('时段来源/状态/模板状态/动作/星期常量与标签映射', () => {
+  assert.deepEqual(SLOT_SOURCE_LABELS, { MANUAL: '手工', TEMPLATE: '模板' })
+  assert.deepEqual(SLOT_STATUS_LABELS, { ENABLED: '启用', CLOSED: '已关闭' })
+  assert.deepEqual(TEMPLATE_STATUS_LABELS, { ENABLED: '启用', DISABLED: '停用' })
+  assert.deepEqual(SLOT_ACTION_LABELS, { CLOSE: '关闭', ENABLE: '启用', ADJUST_QUOTA: '调整配额', ADD_TEMP: '新增临时时段' })
+  assert.deepEqual(SLOT_SOURCE, ['MANUAL', 'TEMPLATE'])
+  assert.deepEqual(SLOT_STATUS, ['ENABLED', 'CLOSED'])
+  assert.deepEqual(TEMPLATE_STATUS, ['ENABLED', 'DISABLED'])
+  assert.deepEqual(SLOT_ACTION, SLOT_ACTIONS)
+  assert.deepEqual(WEEKDAY, [0, 1, 2, 3, 4, 5, 6, 7])
+  assert.equal(WEEKDAY_OPTIONS.length, 8)
+  assert.equal(WEEKDAY_OPTIONS[0].label, '每天')
+  assert.equal(WEEKDAY_OPTIONS[7].label, '周日')
+
+  assert.equal(slotSourceLabel('MANUAL'), '手工')
+  assert.equal(slotSourceLabel('TEMPLATE'), '模板')
+  assert.equal(slotSourceLabel(null), '-')
+  assert.equal(slotSourceTag('MANUAL'), 'info')
+  assert.equal(slotSourceTag('TEMPLATE'), '')
+  assert.equal(slotSourceTag('UNKNOWN'), 'info')
+  assert.equal(slotStatusLabel('ENABLED'), '启用')
+  assert.equal(slotStatusLabel('CLOSED'), '已关闭')
+  assert.equal(slotStatusTag('ENABLED'), 'success')
+  assert.equal(slotStatusTag('CLOSED'), 'info')
+  assert.equal(templateStatusLabel('DISABLED'), '停用')
+  assert.equal(templateStatusTag('ENABLED'), 'success')
+  assert.equal(slotActionLabel('CLOSE'), '关闭')
+  assert.equal(slotActionLabel('ADD_TEMP'), '新增临时时段')
+  assert.equal(batchActionLabel('CREATE'), '新增')
+  assert.equal(batchActionLabel('RAISE_QUOTA'), '调高配额')
+  assert.equal(batchActionTag('CREATE'), 'success')
+  assert.equal(batchActionTag('NO_TEMPLATE'), 'info')
+  assert.equal(BATCH_ACTION_LABELS.SKIP_MANUAL, '跳动手工时段')
+  assert.equal(weekdayLabel(0), '每天')
+  assert.equal(weekdayLabel(1), '周一')
+  assert.equal(weekdayLabel(7), '周日')
+  assert.equal(weekdayLabel(''), '-')
+  assert.equal(weekdayLabel(9), '9')
+})
+
+test('时段模板载荷与校验：weekday 0..7、状态默认 ENABLED', () => {
+  assert.deepEqual(normalizeTemplatePayload({
+    dealershipCode: ' D_1 ',
+    weekday: '2',
+    templateName: ' 工作日模板 ',
+    remark: ' 备注 '
+  }), {
+    dealershipCode: 'D_1',
+    weekday: 2,
+    templateName: '工作日模板',
+    status: 'ENABLED',
+    remark: '备注'
+  })
+  assert.deepEqual(normalizeTemplatePayload({ dealershipCode: 'D', weekday: 0, templateName: 'N', status: 'DISABLED' }), {
+    dealershipCode: 'D',
+    weekday: 0,
+    templateName: 'N',
+    status: 'DISABLED',
+    remark: ''
+  })
+  const valid = { dealershipCode: 'D_1', weekday: 0, templateName: '每天模板' }
+  assert.equal(validateTemplateForm(valid), '')
+  assert.equal(validateTemplateForm({ ...valid, dealershipCode: ' ' }), '请填写门店编码')
+  assert.equal(validateTemplateForm({ ...valid, weekday: '' }), '请选择星期（0=每天，1~7=周一至周日）')
+  assert.equal(validateTemplateForm({ ...valid, weekday: 8 }), '请选择星期（0=每天，1~7=周一至周日）')
+  assert.equal(validateTemplateForm({ ...valid, weekday: -1 }), '请选择星期（0=每天，1~7=周一至周日）')
+  assert.equal(validateTemplateForm({ ...valid, weekday: 1.5 }), '请选择星期（0=每天，1~7=周一至周日）')
+  assert.equal(validateTemplateForm({ ...valid, templateName: ' ' }), '请填写模板名称')
+  assert.equal(validateTemplateForm({ ...valid, status: 'OFFLINE' }), '模板状态非法')
+})
+
+test('时段规则载荷与校验：HH:mm、start<end、配额>0、生效日期顺序', () => {
+  assert.equal(isValidTimeValue('09:00'), true)
+  assert.equal(isValidTimeValue('23:59'), true)
+  assert.equal(isValidTimeValue('24:00'), false)
+  assert.equal(isValidTimeValue('9:00'), false)
+  assert.equal(isValidDateValue('2026-12-25'), true)
+  assert.equal(isValidDateValue('2026/12/25'), false)
+  assert.deepEqual(normalizeSlotRulePayload({
+    slotCode: ' AM ',
+    startTime: '09:00',
+    endTime: '10:00',
+    quota: '3',
+    effectiveStartDate: '',
+    effectiveEndDate: ' 2026-12-31 '
+  }), {
+    slotCode: 'AM',
+    startTime: '09:00',
+    endTime: '10:00',
+    quota: 3,
+    effectiveStartDate: null,
+    effectiveEndDate: '2026-12-31',
+    status: 'ENABLED'
+  })
+  const valid = {
+    slotCode: 'AM', startTime: '09:00', endTime: '10:00', quota: 2,
+    effectiveStartDate: '2026-01-01', effectiveEndDate: '2026-12-31'
+  }
+  assert.equal(validateSlotRuleForm(valid), '')
+  assert.equal(validateSlotRuleForm({ ...valid, slotCode: ' ' }), '请填写时段编码')
+  assert.equal(validateSlotRuleForm({ ...valid, startTime: '' }), '请选择开始时间')
+  assert.equal(validateSlotRuleForm({ ...valid, endTime: '' }), '请选择结束时间')
+  assert.equal(validateSlotRuleForm({ ...valid, startTime: '9:00' }), '时间格式必须为 HH:mm')
+  assert.equal(validateSlotRuleForm({ ...valid, startTime: '10:00', endTime: '10:00' }), '开始时间必须早于结束时间')
+  assert.equal(validateSlotRuleForm({ ...valid, quota: 0 }), '配额必须大于 0')
+  assert.equal(validateSlotRuleForm({ ...valid, effectiveStartDate: '2026/01/01' }), '生效开始日期格式必须为 yyyy-MM-dd')
+  assert.equal(validateSlotRuleForm({ ...valid, effectiveEndDate: '2026/13/01' }), '生效结束日期格式必须为 yyyy-MM-dd')
+  assert.equal(validateSlotRuleForm({ ...valid, effectiveStartDate: '2026-12-31', effectiveEndDate: '2026-01-01' }), '生效开始日期不能晚于生效结束日期')
+})
+
+test('批量生成载荷与校验：全部门店 / 显式 dealershipCodes / 日期范围', () => {
+  assert.deepEqual(normalizeDealershipCodes([' D_1 ', 'D_1', '', null, 'D_2']), ['D_1', 'D_2'])
+  assert.deepEqual(normalizeDealershipCodes('D_1'), [])
+  assert.deepEqual(normalizeBatchPayload({
+    allDealerships: true,
+    dealershipCodes: [' D_1 ', 'D_1', 'D_2'],
+    startDate: '2026-12-26',
+    endDate: '2026-12-31'
+  }), {
+    allDealerships: true,
+    dealershipCodes: ['D_1', 'D_2'],
+    startDate: '2026-12-26',
+    endDate: '2026-12-31'
+  })
+  assert.deepEqual(normalizeBatchPayload({}), {
+    allDealerships: false,
+    dealershipCodes: [],
+    startDate: null,
+    endDate: null
+  })
+  const valid = {
+    allDealerships: false,
+    dealershipCodes: ['D_1'],
+    startDate: '2026-12-26',
+    endDate: '2026-12-31'
+  }
+  assert.equal(validateBatchForm(valid), '')
+  assert.equal(validateBatchForm({ ...valid, allDealerships: true, dealershipCodes: [] }), '')
+  assert.equal(validateBatchForm({ ...valid, startDate: '' }), '请选择开始日期')
+  assert.equal(validateBatchForm({ ...valid, endDate: '' }), '请选择结束日期')
+  assert.equal(validateBatchForm({ ...valid, startDate: '2026-12-31', endDate: '2026-12-26' }), '开始日期不能晚于结束日期')
+  assert.equal(validateBatchForm({ ...valid, dealershipCodes: [] }), '请选择至少一个门店，或勾选「全部门店」')
+})
+
+test('例外覆盖校验与载荷：CLOSE/ENABLE 仅键+action；ADJUST_QUOTA/ADD_TEMP 按需字段', () => {
+  const base = {
+    dealershipCode: 'D_1',
+    testDriveDate: '2026-12-26',
+    slotCode: 'AM'
+  }
+  assert.equal(validateOverrideAction({ ...base, action: 'CLOSE' }), '')
+  assert.equal(validateOverrideAction({ ...base, action: 'ENABLE' }), '')
+  assert.equal(validateOverrideAction({ ...base, action: 'UNKNOWN' }), '请选择例外操作')
+  assert.equal(validateOverrideAction({ ...base, action: 'CLOSE', dealershipCode: '' }), '请填写门店编码')
+  assert.equal(validateOverrideAction({ ...base, action: 'CLOSE', testDriveDate: '' }), '请选择试驾日期')
+  assert.equal(validateOverrideAction({ ...base, action: 'CLOSE', slotCode: '' }), '请填写时段编码')
+
+  assert.equal(validateOverrideAction({ ...base, action: 'ADJUST_QUOTA', quota: 3, bookedCount: 2 }), '')
+  assert.equal(validateOverrideAction({ ...base, action: 'ADJUST_QUOTA', quota: 0 }), '配额必须大于 0')
+  assert.equal(validateOverrideAction({ ...base, action: 'ADJUST_QUOTA', quota: 1, bookedCount: 2 }), '配额不得低于已预约数量')
+  assert.equal(validateOverrideAction({ ...base, action: 'ADD_TEMP', startTime: '09:00', endTime: '10:00', quota: 1 }), '')
+  assert.equal(validateOverrideAction({ ...base, action: 'ADD_TEMP', startTime: '9:00', endTime: '10:00', quota: 1 }), '时间格式必须为 HH:mm')
+  assert.equal(validateOverrideAction({ ...base, action: 'ADD_TEMP', startTime: '10:00', endTime: '10:00', quota: 1 }), '开始时间必须早于结束时间')
+  assert.equal(validateOverrideAction({ ...base, action: 'ADD_TEMP', startTime: '09:00', endTime: '10:00', quota: 0 }), '配额必须大于 0')
+
+  assert.deepEqual(normalizeOverridePayload({ ...base, action: 'CLOSE', quota: 5, startTime: '09:00', remark: ' 临时闭店 ' }), {
+    dealershipCode: 'D_1',
+    testDriveDate: '2026-12-26',
+    slotCode: 'AM',
+    action: 'CLOSE',
+    remark: '临时闭店'
+  })
+  assert.deepEqual(normalizeOverridePayload({ ...base, action: 'ADJUST_QUOTA', quota: '4', bookedCount: 2 }), {
+    dealershipCode: 'D_1',
+    testDriveDate: '2026-12-26',
+    slotCode: 'AM',
+    action: 'ADJUST_QUOTA',
+    quota: 4
+  })
+  assert.deepEqual(normalizeOverridePayload({ ...base, action: 'ADD_TEMP', startTime: ' 09:00 ', endTime: '10:00', quota: '2' }), {
+    dealershipCode: 'D_1',
+    testDriveDate: '2026-12-26',
+    slotCode: 'AM',
+    action: 'ADD_TEMP',
+    startTime: '09:00',
+    endTime: '10:00',
+    quota: 2
+  })
+})
+
+test('门店视图工具：全部门店展开为显式 dealershipCodes 与本地过滤', () => {
+  const list = [
+    { code: 'D_1', name: '上海一店' },
+    { dealershipCode: 'D_2', dealershipName: '北京二店' },
+    { code: 'D_1', name: '重复门店' }
+  ]
+  assert.equal(dealershipOptionValue(list[0]), 'D_1')
+  assert.equal(dealershipOptionValue(list[1]), 'D_2')
+  assert.equal(dealershipOptionValue(null), '')
+  assert.equal(dealershipOptionLabel(list[0]), 'D_1 - 上海一店')
+  assert.equal(dealershipOptionLabel(list[1]), 'D_2 - 北京二店')
+  assert.equal(dealershipOptionLabel({ code: 'D_3' }), 'D_3')
+  assert.deepEqual(resolveDealershipCodes(list), ['D_1', 'D_2'])
+  assert.deepEqual(resolveDealershipCodes(null), [])
+  assert.deepEqual(filterDealerships(list, '上海'), [list[0]])
+  assert.deepEqual(filterDealerships(list, 'd_2'), [list[1]])
+  assert.equal(filterDealerships(list, '').length, 3)
+})
+
+test('时段 PUT 载荷不再下发 status 字段', () => {
+  const payload = normalizeSlotPayload({
+    dealershipCode: 'D_1',
+    testDriveDate: '2026-12-26',
+    slotCode: 'AM',
+    startTime: '09:00',
+    endTime: '10:00',
+    quota: 2,
+    status: 'CLOSED',
+    source: 'TEMPLATE'
+  })
+  assert.equal(Object.prototype.hasOwnProperty.call(payload, 'status'), false)
+  assert.equal(Object.prototype.hasOwnProperty.call(payload, 'source'), false)
+})
+
+test('CRM CR-002 新增 13 个 API 路径与既有 /slots 兼容', () => {
+  const api = read('src/api/crm/index.js')
+  const names = [
+    'listCrmSlotTemplates',
+    'getCrmSlotTemplate',
+    'createCrmSlotTemplate',
+    'updateCrmSlotTemplate',
+    'deleteCrmSlotTemplate',
+    'createCrmSlotRule',
+    'updateCrmSlotRule',
+    'deleteCrmSlotRule',
+    'previewCrmSlotBatch',
+    'generateCrmSlotBatch',
+    'rollCrmSlotGeneration',
+    'overrideCrmSlot',
+    'listCrmMetaDealerships'
+  ]
+  names.forEach(name => assert.match(api, new RegExp('export function ' + name + '\\(')))
+  assert.match(api, /url: BASE \+ '\/slot-templates'/)
+  assert.match(api, /BASE \+ '\/slot-templates\/' \+ encodeURIComponent\(id\)/)
+  assert.match(api, /'\/slot-templates\/' \+ encodeURIComponent\(templateId\) \+ '\/rules'/)
+  assert.match(api, /BASE \+ '\/slot-rules\/' \+ encodeURIComponent\(id\)/)
+  assert.match(api, /url: BASE \+ '\/slots\/batch\/preview'/)
+  assert.match(api, /url: BASE \+ '\/slots\/batch\/generate'/)
+  assert.match(api, /url: BASE \+ '\/slots\/roll'/)
+  assert.match(api, /url: BASE \+ '\/slots\/overrides'/)
+  assert.match(api, /url: BASE \+ '\/meta\/dealerships'/)
+  assert.match(api, /listCrmSlots/)
+  assert.match(api, /createCrmSlot/)
+  assert.match(api, /updateCrmSlot/)
+  assert.match(api, /deleteCrmSlot/)
+})
+
+test('时段配额页三 tab 契约与规范：来源/状态列、关闭/启用、列显隐与分页', () => {
+  const slot = read('src/views/crm/slot/index.vue')
+  assert.match(slot, /<el-tabs/)
+  assert.match(slot, /label="时段配额"/)
+  assert.match(slot, /label="时段模板"/)
+  assert.match(slot, /label="批量生成"/)
+  assert.match(slot, /<slot-template-tab/)
+  assert.match(slot, /<slot-batch-tab/)
+  assert.match(slot, /overrideCrmSlot/)
+  assert.match(slot, /handleToggleStatus/)
+  assert.match(slot, /103022/)
+  assert.match(slot, /label="来源"/)
+  assert.match(slot, /label="状态"/)
+  assert.match(slot, /slotSourceLabel/)
+  assert.match(slot, /slotStatusLabel/)
+  assert.match(slot, /关闭|启用/)
+  assert.match(slot, /:page-sizes="\[10, 20, 30, 50\]"/)
+  assert.match(slot, /fixed="right"/)
+  assert.match(slot, /right-toolbar/)
+  assert.match(slot, /v-hasPermi="\['mkt:crm:manage'\]"/)
+  assert.match(slot, /v-hasPermi="\['mkt:crm:manage'\]"/)
+})
+
+test('时段模板 tab/抽屉：分页列表、columns2、规则行内新增/编辑/删除', () => {
+  const tabPath = 'src/views/crm/slot/components/SlotTemplateTab.vue'
+  const drawerPath = 'src/views/crm/slot/components/SlotTemplateFormDrawer.vue'
+  assert.equal(fs.existsSync(path.join(ROOT, tabPath)), true)
+  assert.equal(fs.existsSync(path.join(ROOT, drawerPath)), true)
+  const tab = read(tabPath)
+  assert.match(tab, /listCrmSlotTemplates/)
+  assert.match(tab, /deleteCrmSlotTemplate/)
+  assert.match(tab, /CrmTestDriveSlot#columns2/)
+  assert.match(tab, /columns2\[0\]\.visible/)
+  assert.match(tab, /right-toolbar/)
+  assert.match(tab, /:page-sizes="\[10, 20, 30, 50\]"/)
+  assert.match(tab, /fixed="right"/)
+  assert.match(tab, /SlotTemplateFormDrawer/)
+  assert.match(tab, /v-hasPermi="\['mkt:crm:manage'\]"/)
+
+  const drawer = read(drawerPath)
+  assert.match(drawer, /createCrmSlotTemplate/)
+  assert.match(drawer, /updateCrmSlotTemplate/)
+  assert.match(drawer, /getCrmSlotTemplate/)
+  assert.match(drawer, /createCrmSlotRule/)
+  assert.match(drawer, /updateCrmSlotRule/)
+  assert.match(drawer, /deleteCrmSlotRule/)
+  assert.match(drawer, /validateTemplateForm/)
+  assert.match(drawer, /validateSlotRuleForm/)
+  assert.match(drawer, /CrmTestDriveSlot#columns4/)
+  assert.match(drawer, /handleAddRule/)
+  assert.match(drawer, /handleEditRule/)
+  assert.match(drawer, /handleDeleteRule/)
+  assert.match(drawer, /v-hasPermi="\['mkt:crm:manage'\]"/)
+})
+
+test('批量生成 tab：全部门店展开、预览/生成/滚动、columns3 与截断提示', () => {
+  const batchPath = 'src/views/crm/slot/components/SlotBatchTab.vue'
+  assert.equal(fs.existsSync(path.join(ROOT, batchPath)), true)
+  const batch = read(batchPath)
+  assert.match(batch, /listCrmMetaDealerships/)
+  assert.match(batch, /previewCrmSlotBatch/)
+  assert.match(batch, /generateCrmSlotBatch/)
+  assert.match(batch, /rollCrmSlotGeneration/)
+  assert.match(batch, /全部门店/)
+  assert.match(batch, /resolveDealershipCodes/)
+  assert.match(batch, /CrmTestDriveSlot#columns3/)
+  assert.match(batch, /columns3\[0\]\.visible/)
+  assert.match(batch, /right-toolbar/)
+  assert.match(batch, /truncated/)
+  assert.match(batch, /failedCount/)
+  assert.match(batch, /dealershipCodes/)
+  assert.match(batch, /v-hasPermi="\['mkt:crm:manage'\]"/)
 })
