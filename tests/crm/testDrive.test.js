@@ -56,7 +56,12 @@ const {
   dealershipSelectLabel,
   buildDealershipSelectOptions,
   resolveDealershipCodes,
-  filterDealerships
+  filterDealerships,
+  seriesOptionValue,
+  seriesOptionLabel,
+  seriesSelectLabel,
+  buildSeriesSelectOptions,
+  filterSeries
 } = require('../../src/utils/crm/testDrive')
 
 const ROOT = path.resolve(__dirname, '../..')
@@ -217,10 +222,15 @@ test('三个管理页面：路由组件、权限点与后端接口调用齐备',
   assert.match(vehicle, /DealershipSelect/)
   assert.match(vehicle, /<dealership-select v-model="query\.dealershipCode"/)
   assert.match(vehicle, /<dealership-select[\s\S]*v-model="dialog\.form\.dealershipCode"/)
+  assert.match(vehicle, /<series-select v-model="query\.seriesCode"/)
+  assert.match(vehicle, /<series-select[\s\S]*v-model="dialog\.form\.seriesCode"/)
   assert.match(vehicle, /:allow-create="true"/)
   assert.match(vehicle, /请选择门店/)
+  assert.match(vehicle, /请选择车系/)
   assert.doesNotMatch(vehicle, /<el-input v-model="query\.dealershipCode"/)
   assert.doesNotMatch(vehicle, /<el-input v-model="dialog\.form\.dealershipCode"/)
+  assert.doesNotMatch(vehicle, /<el-input v-model="query\.seriesCode"/)
+  assert.doesNotMatch(vehicle, /<el-input v-model="dialog\.form\.seriesCode"/)
 
   const slot = read('src/views/crm/slot/index.vue')
   assert.match(slot, /listCrmSlots/)
@@ -497,6 +507,79 @@ test('门店下拉展示与兜底选项：门店名称（code）、缺省回退�
   assert.deepEqual(buildDealershipSelectOptions([], ''), [])
 })
 
+test('车系下拉展示与兜底选项：车系名称（code）、缺省回退与当前值兜底', () => {
+  const list = [
+    { code: 'S_1', name: '汉EV' },
+    { seriesCode: 'S_2', seriesName: '唐DM' },
+    { code: 'S_3' },
+    { name: '无码车系' },
+    { code: 'S_1', name: '重复车系' }
+  ]
+  assert.equal(seriesOptionValue(list[0]), 'S_1')
+  assert.equal(seriesOptionValue(list[1]), 'S_2')
+  assert.equal(seriesOptionValue(null), '')
+  assert.equal(seriesOptionLabel(list[0]), 'S_1 - 汉EV')
+  assert.equal(seriesOptionLabel(list[1]), 'S_2 - 唐DM')
+  assert.equal(seriesOptionLabel({ code: 'S_4' }), 'S_4')
+  assert.equal(seriesSelectLabel(list[0]), '汉EV（S_1）')
+  assert.equal(seriesSelectLabel(list[1]), '唐DM（S_2）')
+  assert.equal(seriesSelectLabel(list[2]), 'S_3')
+  assert.equal(seriesSelectLabel(list[3]), '无码车系')
+  assert.equal(seriesSelectLabel(null), '')
+  assert.deepEqual(buildSeriesSelectOptions(list, ''), [
+    { value: 'S_1', label: '汉EV（S_1）' },
+    { value: 'S_2', label: '唐DM（S_2）' },
+    { value: 'S_3', label: 'S_3' }
+  ])
+  assert.deepEqual(buildSeriesSelectOptions(list, 'S_9'), [
+    { value: 'S_1', label: '汉EV（S_1）' },
+    { value: 'S_2', label: '唐DM（S_2）' },
+    { value: 'S_3', label: 'S_3' },
+    { value: 'S_9', label: 'S_9' }
+  ])
+  assert.deepEqual(buildSeriesSelectOptions(list, 'S_1').filter(item => item.value === 'S_1'), [
+    { value: 'S_1', label: '汉EV（S_1）' }
+  ])
+  assert.deepEqual(buildSeriesSelectOptions(null, 'S_9'), [{ value: 'S_9', label: 'S_9' }])
+  assert.deepEqual(buildSeriesSelectOptions([], ''), [])
+  assert.deepEqual(filterSeries(list, '汉'), [list[0]])
+  assert.deepEqual(filterSeries(list, 's_2'), [list[1]])
+  assert.equal(filterSeries(list, '').length, 5)
+  assert.deepEqual(filterSeries(null, '汉'), [])
+})
+
+test('车系下拉组件 SeriesSelect：可搜索、可手工输入、加载失败降级与兜底', () => {
+  const seriesSelectPath = 'src/views/crm/slot/components/SeriesSelect.vue'
+  assert.equal(fs.existsSync(path.join(ROOT, seriesSelectPath)), true)
+  const select = read(seriesSelectPath)
+  assert.match(select, /<el-select/)
+  assert.match(select, /filterable/)
+  assert.match(select, /:clearable="clearable"/)
+  assert.match(select, /:allow-create="allowCreate"/)
+  assert.match(select, /:default-first-option="allowCreate"/)
+  assert.match(select, /listCrmMetaSeries/)
+  assert.match(select, /buildSeriesSelectOptions/)
+  assert.match(select, /loadFailed/)
+  assert.match(select, /catch \(err\)/)
+  assert.match(select, /请选择车系/)
+  assert.doesNotMatch(select, /listCrmMetaDealerships/)
+})
+
+test('试驾车资源页车系筛选/表单接入 SeriesSelect 且不再使用 el-input', () => {
+  const vehicle = read('src/views/crm/vehicle/index.vue')
+  assert.match(vehicle, /import SeriesSelect from '@\/views\/crm\/slot\/components\/SeriesSelect\.vue'/)
+  assert.match(vehicle, /components: \{ DealershipSelect, SeriesSelect \}/)
+  assert.match(vehicle, /<series-select v-model="query\.seriesCode"/)
+  assert.match(vehicle, /<series-select[\s\S]*v-model="dialog\.form\.seriesCode"/)
+  assert.match(vehicle, /series-select[^>]*width="180px"/)
+  assert.match(vehicle, /series-select[\s\S]*placeholder="请选择车系"/)
+  assert.match(vehicle, /series-select[\s\S]*@change="handleSearch"/)
+  assert.match(vehicle, /:allow-create="true"/)
+  assert.match(vehicle, /请选择车系/)
+  assert.doesNotMatch(vehicle, /<el-input v-model="query\.seriesCode"/)
+  assert.doesNotMatch(vehicle, /<el-input v-model="dialog\.form\.seriesCode"/)
+})
+
 test('时段 PUT 载荷不再下发 status 字段', () => {
   const payload = normalizeSlotPayload({
     dealershipCode: 'D_1',
@@ -539,6 +622,10 @@ test('CRM CR-002 新增 13 个 API 路径与既有 /slots 兼容', () => {
   assert.match(api, /url: BASE \+ '\/slots\/roll'/)
   assert.match(api, /url: BASE \+ '\/slots\/overrides'/)
   assert.match(api, /url: BASE \+ '\/meta\/dealerships'/)
+  assert.match(api, /export function listCrmMetaSeries\(params\)/)
+  assert.match(api, /url: BASE \+ '\/meta\/series'/)
+  assert.match(api, /method: 'get'\s*,\s*params: params/)
+  assert.match(api, /listCrmMetaSeries/)
   assert.match(api, /listCrmSlots/)
   assert.match(api, /createCrmSlot/)
   assert.match(api, /updateCrmSlot/)

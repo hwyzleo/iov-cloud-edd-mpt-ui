@@ -5,7 +5,7 @@
         <dealership-select v-model="query.dealershipCode" :allow-create="true" width="180px" placeholder="请选择门店" @change="handleSearch" />
       </el-form-item>
       <el-form-item label="车系编码">
-        <el-input v-model="query.seriesCode" placeholder="车系 code" clearable style="width: 160px" @keyup.enter.native="handleSearch" />
+        <series-select v-model="query.seriesCode" :allow-create="true" width="180px" placeholder="请选择车系" @change="handleSearch" />
       </el-form-item>
       <el-form-item label="状态">
         <el-select v-model="query.status" clearable placeholder="全部" style="width: 120px" @change="handleSearch">
@@ -73,7 +73,7 @@
           <dealership-select v-model="dialog.form.dealershipCode" :allow-create="true" width="100%" placeholder="请选择门店" />
         </el-form-item>
         <el-form-item label="车系编码" required>
-          <el-input v-model="dialog.form.seriesCode" maxlength="64" placeholder="EDD-MDM 车系 code" />
+          <series-select v-model="dialog.form.seriesCode" :allow-create="true" width="100%" placeholder="请选择车系" />
         </el-form-item>
         <el-form-item label="VIN">
           <el-input v-model="dialog.form.vin" maxlength="32" placeholder="可选；填写时校验 VIN 主数据" />
@@ -96,6 +96,7 @@
 <script>
 import { loadListColumns } from '@/utils/listColumns'
 import DealershipSelect from '@/views/crm/slot/components/DealershipSelect.vue'
+import SeriesSelect from '@/views/crm/slot/components/SeriesSelect.vue'
 import {
   listCrmVehicles,
   createCrmVehicle,
@@ -122,7 +123,7 @@ const COLUMN_DEFS = [
 
 export default {
   name: 'CrmTestDriveVehicle',
-  components: { DealershipSelect },
+  components: { DealershipSelect, SeriesSelect },
   data() {
     return {
       // 列显隐（RightToolbar 统一显隐列）
@@ -197,7 +198,7 @@ export default {
         return
       }
       if (!payload.seriesCode) {
-        this.$modal.msgWarning('请填写车系编码')
+        this.$modal.msgWarning('请选择车系')
         return
       }
       this.submitting = true

@@ -550,6 +550,63 @@ export function filterDealerships(list, keyword) {
   })
 }
 
+/** 车系视图取值（code/name 或 seriesCode/seriesName） */
+export function seriesOptionValue(item) {
+  if (!item) return ''
+  return trimText(item.code || item.seriesCode)
+}
+
+export function seriesOptionLabel(item) {
+  if (!item) return ''
+  const code = trimText(item.code || item.seriesCode)
+  const name = trimText(item.name || item.seriesName)
+  if (code && name) return code + ' - ' + name
+  return code || name || ''
+}
+
+/**
+ * 车系下拉展示：车系名称（code）；缺名称回退 code，缺 code 回退 name，空值回退空串
+ */
+export function seriesSelectLabel(item) {
+  if (!item) return ''
+  const code = trimText(item.code || item.seriesCode)
+  const name = trimText(item.name || item.seriesName)
+  if (name && code) return name + '（' + code + '）'
+  return name || code || ''
+}
+
+/**
+ * 车系下拉选项：去重并以 code 为值；当前值不在列表中时补兜底选项以正确回显
+ */
+export function buildSeriesSelectOptions(list, currentValue) {
+  const options = []
+  const seen = Object.create(null)
+  const source = Array.isArray(list) ? list : []
+  source.forEach(function(item) {
+    const value = seriesOptionValue(item)
+    if (!value || seen[value]) return
+    seen[value] = true
+    options.push({ value: value, label: seriesSelectLabel(item) })
+  })
+  const current = trimText(currentValue)
+  if (current && !seen[current]) {
+    options.push({ value: current, label: current })
+  }
+  return options
+}
+
+/**
+ * 车系下拉本地过滤（GET /meta/series 无关键字参数，远程搜索后本地过滤）
+ */
+export function filterSeries(list, keyword) {
+  if (!Array.isArray(list)) return []
+  const kw = trimText(keyword).toLowerCase()
+  if (!kw) return list
+  return list.filter(function(item) {
+    return seriesOptionLabel(item).toLowerCase().indexOf(kw) !== -1
+  })
+}
+
 export default {
   APPOINTMENT_STATUS_LABELS,
   APPOINTMENT_STATUS_TAGS,
@@ -609,5 +666,10 @@ export default {
   dealershipSelectLabel,
   buildDealershipSelectOptions,
   resolveDealershipCodes,
-  filterDealerships
+  filterDealerships,
+  seriesOptionValue,
+  seriesOptionLabel,
+  seriesSelectLabel,
+  buildSeriesSelectOptions,
+  filterSeries
 }

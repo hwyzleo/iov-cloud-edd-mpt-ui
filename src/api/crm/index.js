@@ -223,3 +223,11 @@ export function listCrmMetaDealerships(params) {
     params: params
   })
 }
+
+export function listCrmMetaSeries(params) {
+  return request({
+    url: BASE + '/meta/series',
+    method: 'get',
+    params: params
+  })
+}
