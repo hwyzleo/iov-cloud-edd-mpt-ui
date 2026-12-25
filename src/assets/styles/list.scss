@@ -147,12 +147,17 @@
     }
   }
 
-  .el-table__body-wrapper td.el-table__cell {
+  // 主表体与左/右固定列表体必须使用完全一致的行高与内边距，否则固定列会逐行错位
+  .el-table__body-wrapper td.el-table__cell,
+  .el-table__fixed-body-wrapper td.el-table__cell,
+  td.el-table__cell {
     height: 40px;
     padding: 6px 0;
+    box-sizing: border-box;
   }
 
-  .el-table__row:hover > td.el-table__cell {
+  .el-table__row:hover > td.el-table__cell,
+  .el-table__fixed-body-wrapper .el-table__row:hover > td.el-table__cell {
     background-color: $surface-hover;
   }
 
@@ -198,10 +203,9 @@
     }
   }
 
-  // 固定操作列内容不换行
-  .el-table__fixed-right .cell {
-    white-space: nowrap;
-  }
+  // 注意：不要给 .el-table__fixed-right .cell 设置 white-space/追加非对称样式。
+  // Element UI 的固定列会渲染全量列并用 is-hidden 隐藏非固定列，主表/左固定/右固定三张表
+  // 必须保持完全一致的换行与行高计算，否则任意一侧的换行差异都会导致行错位。
 }
 
 // ---------------------------------------------------------------------------
