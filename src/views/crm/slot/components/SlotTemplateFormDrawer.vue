@@ -27,7 +27,7 @@
         <el-row :gutter="20">
           <el-col :span="12">
             <el-form-item label="模板名称" prop="templateName">
-              <el-input v-model="form.templateName" maxlength="64" placeholder="请输入模板名称" />
+              <el-input v-model="form.templateName" maxlength="128" show-word-limit placeholder="请输入模板名称" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -40,7 +40,8 @@
           </el-col>
         </el-row>
         <el-form-item label="备注" prop="remark">
-          <el-input v-model="form.remark" type="textarea" :rows="2" maxlength="255" placeholder="可选" />
+          <el-input v-model="form.remark" type="textarea" :rows="2" maxlength="500" show-word-limit placeholder="可选，禁止填写客户信息" />
+          <div class="form-tip">备注禁止填写客户信息，最多 500 字。</div>
         </el-form-item>
         <el-form-item>
           <el-button v-hasPermi="['mkt:crm:manage']" type="primary" size="mini" plain :loading="submitting" @click="submitTemplate">保存模板</el-button>
@@ -61,7 +62,7 @@
             @click="handleAddRule"
           >新增规则</el-button>
           <span v-if="!currentTemplateId" class="form-tip">请先保存模板，再维护时段规则</span>
-          <span v-else class="form-tip">同模板内时段编码不可重复；生效起止日期可选</span>
+          <span v-else class="form-tip">同模板内时段编码不可重复；生效起止日期可选；禁止填写客户信息</span>
         </div>
 
         <el-row :gutter="10" class="mb8 list-toolbar">

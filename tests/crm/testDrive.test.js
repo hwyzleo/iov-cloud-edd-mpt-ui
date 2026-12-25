@@ -18,6 +18,8 @@ const {
   SLOT_ACTIONS,
   WEEKDAY,
   WEEKDAY_OPTIONS,
+  TEMPLATE_NAME_MAX_LENGTH,
+  REMARK_MAX_LENGTH,
   appointmentStatusLabel,
   appointmentStatusTag,
   vehicleStatusLabel,
@@ -296,6 +298,12 @@ test('时段模板载荷与校验：weekday 0..7、状态默认 ENABLED', () => 
   assert.equal(validateTemplateForm({ ...valid, weekday: 1.5 }), '请选择星期（0=每天，1~7=周一至周日）')
   assert.equal(validateTemplateForm({ ...valid, templateName: ' ' }), '请填写模板名称')
   assert.equal(validateTemplateForm({ ...valid, status: 'OFFLINE' }), '模板状态非法')
+  assert.equal(TEMPLATE_NAME_MAX_LENGTH, 128)
+  assert.equal(REMARK_MAX_LENGTH, 500)
+  assert.equal(validateTemplateForm({ ...valid, templateName: 'A'.repeat(128) }), '')
+  assert.equal(validateTemplateForm({ ...valid, templateName: 'A'.repeat(129) }), '模板名称不能超过 128 个字符')
+  assert.equal(validateTemplateForm({ ...valid, remark: 'B'.repeat(500) }), '')
+  assert.equal(validateTemplateForm({ ...valid, remark: 'B'.repeat(501) }), '备注不能超过 500 个字符')
 })
 
 test('时段规则载荷与校验：HH:mm、start<end、配额>0、生效日期顺序', () => {
@@ -340,14 +348,26 @@ test('时段规则载荷与校验：HH:mm、start<end、配额>0、生效日期�
 test('批量生成载荷与校验：全部门店 / 显式 dealershipCodes / 日期范围', () => {
   assert.deepEqual(normalizeDealershipCodes([' D_1 ', 'D_1', '', null, 'D_2']), ['D_1', 'D_2'])
   assert.deepEqual(normalizeDealershipCodes('D_1'), [])
+  // 显式 dealershipCodes 展开时必须关闭 allDealerships，避免后端忽略 codes
   assert.deepEqual(normalizeBatchPayload({
     allDealerships: true,
     dealershipCodes: [' D_1 ', 'D_1', 'D_2'],
     startDate: '2026-12-26',
     endDate: '2026-12-31'
   }), {
-    allDealerships: true,
+    allDealerships: false,
     dealershipCodes: ['D_1', 'D_2'],
+    startDate: '2026-12-26',
+    endDate: '2026-12-31'
+  })
+  assert.deepEqual(normalizeBatchPayload({
+    allDealerships: true,
+    dealershipCodes: [],
+    startDate: '2026-12-26',
+    endDate: '2026-12-31'
+  }), {
+    allDealerships: true,
+    dealershipCodes: [],
     startDate: '2026-12-26',
     endDate: '2026-12-31'
   })
@@ -391,6 +411,8 @@ test('例外覆盖校验与载荷：CLOSE/ENABLE 仅键+action；ADJUST_QUOTA/AD
   assert.equal(validateOverrideAction({ ...base, action: 'ADD_TEMP', startTime: '9:00', endTime: '10:00', quota: 1 }), '时间格式必须为 HH:mm')
   assert.equal(validateOverrideAction({ ...base, action: 'ADD_TEMP', startTime: '10:00', endTime: '10:00', quota: 1 }), '开始时间必须早于结束时间')
   assert.equal(validateOverrideAction({ ...base, action: 'ADD_TEMP', startTime: '09:00', endTime: '10:00', quota: 0 }), '配额必须大于 0')
+  assert.equal(validateOverrideAction({ ...base, action: 'CLOSE', remark: 'B'.repeat(500) }), '')
+  assert.equal(validateOverrideAction({ ...base, action: 'CLOSE', remark: 'B'.repeat(501) }), '备注不能超过 500 个字符')
 
   assert.deepEqual(normalizeOverridePayload({ ...base, action: 'CLOSE', quota: 5, startTime: '09:00', remark: ' 临时闭店 ' }), {
     dealershipCode: 'D_1',
@@ -504,7 +526,7 @@ test('时段配额页三 tab 契约与规范：来源/状态列、关闭/启用�
   assert.match(slot, /fixed="right"/)
   assert.match(slot, /right-toolbar/)
   assert.match(slot, /v-hasPermi="\['mkt:crm:manage'\]"/)
-  assert.match(slot, /v-hasPermi="\['mkt:crm:manage'\]"/)
+  assert.match(slot, /禁止填写客户信息/)
 })
 
 test('时段模板 tab/抽屉：分页列表、columns2、规则行内新增/编辑/删除', () => {
@@ -537,6 +559,9 @@ test('时段模板 tab/抽屉：分页列表、columns2、规则行内新增/编
   assert.match(drawer, /handleEditRule/)
   assert.match(drawer, /handleDeleteRule/)
   assert.match(drawer, /v-hasPermi="\['mkt:crm:manage'\]"/)
+  assert.match(drawer, /maxlength="128"/)
+  assert.match(drawer, /maxlength="500"/)
+  assert.match(drawer, /禁止填写客户信息/)
 })
 
 test('批量生成 tab：全部门店展开、预览/生成/滚动、columns3 与截断提示', () => {
@@ -555,5 +580,6 @@ test('批量生成 tab：全部门店展开、预览/生成/滚动、columns3 �
   assert.match(batch, /truncated/)
   assert.match(batch, /failedCount/)
   assert.match(batch, /dealershipCodes/)
+  assert.match(batch, /raw\.allDealerships = false/)
   assert.match(batch, /v-hasPermi="\['mkt:crm:manage'\]"/)
 })

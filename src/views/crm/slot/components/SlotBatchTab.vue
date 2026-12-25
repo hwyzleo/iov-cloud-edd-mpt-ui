@@ -39,7 +39,7 @@
         <el-button v-hasPermi="['mkt:crm:manage']" type="success" size="mini" plain icon="el-icon-check" :loading="generateLoading" @click="handleGenerate">批量生成</el-button>
       </el-form-item>
       <el-form-item>
-        <el-tag type="info">全部门店将展开为显式门店编码；生成幂等，不覆盖手工时段</el-tag>
+        <el-tag type="info">全部门店将展开为显式门店编码并按显式门店生成；生成幂等，不覆盖手工时段</el-tag>
       </el-form-item>
     </el-form>
 
@@ -233,6 +233,8 @@ export default {
           return null
         }
         raw.dealershipCodes = allCodes
+        // 后端 allDealerships=true 时忽略 dealershipCodes；前端展开后以显式门店编码为准
+        raw.allDealerships = false
       }
       return normalizeBatchPayload(raw)
     },

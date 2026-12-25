@@ -79,6 +79,10 @@ export const TEMPLATE_STATUS = ['ENABLED', 'DISABLED']
 export const SLOT_ACTION = SLOT_ACTIONS
 export const WEEKDAY = [0, 1, 2, 3, 4, 5, 6, 7]
 
+/** 模板名称/备注最大长度（与后端参数校验对齐；备注禁止填写客户信息） */
+export const TEMPLATE_NAME_MAX_LENGTH = 128
+export const REMARK_MAX_LENGTH = 500
+
 /** 星期：0=每天，1..7=周一..周日 */
 export const WEEKDAY_OPTIONS = [
   { value: 0, label: '每天' },
@@ -329,8 +333,11 @@ export function validateTemplateForm(form) {
   if (weekday === null || !Number.isInteger(weekday) || weekday < 0 || weekday > 7) {
     return '请选择星期（0=每天，1~7=周一至周日）'
   }
-  if (!trimText(source.templateName)) return '请填写模板名称'
+  const templateName = trimText(source.templateName)
+  if (!templateName) return '请填写模板名称'
+  if (templateName.length > TEMPLATE_NAME_MAX_LENGTH) return '模板名称不能超过 128 个字符'
   if (source.status && !TEMPLATE_STATUS_LABELS[source.status]) return '模板状态非法'
+  if (trimText(source.remark).length > REMARK_MAX_LENGTH) return '备注不能超过 500 个字符'
   return ''
 }
 
@@ -389,12 +396,15 @@ export function normalizeDealershipCodes(codes) {
 
 /**
  * 批量预览/生成载荷：allDealerships + 显式 dealershipCodes + 日期范围（yyyy-MM-dd）
+ * 注意：后端 allDealerships=true 时会忽略 dealershipCodes，因此前端「全部门店」展开为
+ * 显式 dealershipCodes 时必须同时下发 allDealerships=false，确保覆盖全量门店。
  */
 export function normalizeBatchPayload(form) {
   const source = form || {}
+  const dealershipCodes = normalizeDealershipCodes(source.dealershipCodes)
   return {
-    allDealerships: source.allDealerships === true,
-    dealershipCodes: normalizeDealershipCodes(source.dealershipCodes),
+    allDealerships: source.allDealerships === true && dealershipCodes.length === 0,
+    dealershipCodes: dealershipCodes,
     startDate: trimText(source.startDate) || null,
     endDate: trimText(source.endDate) || null
   }
@@ -444,6 +454,7 @@ export function validateOverrideAction(form) {
     const quota = Number(source.quota)
     if (!Number.isFinite(quota) || quota <= 0) return '配额必须大于 0'
   }
+  if (trimText(source.remark).length > REMARK_MAX_LENGTH) return '备注不能超过 500 个字符'
   return ''
 }
 
@@ -527,6 +538,8 @@ export default {
   SLOT_ACTION,
   WEEKDAY,
   WEEKDAY_OPTIONS,
+  TEMPLATE_NAME_MAX_LENGTH,
+  REMARK_MAX_LENGTH,
   BATCH_ACTION_LABELS,
   BATCH_ACTION_TAGS,
   appointmentStatusLabel,

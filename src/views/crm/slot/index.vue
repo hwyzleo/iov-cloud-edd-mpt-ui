@@ -111,7 +111,7 @@
               <el-input-number v-model="dialog.form.quota" :min="1" :step="1" style="width: 100%" />
             </el-form-item>
             <div v-if="keyLocked" class="form-tip">该时段已有预约，门店/日期/时段编码不可修改。</div>
-            <div class="form-tip">保存仅调整配额/时间；状态迁移请使用行内「关闭/启用」（例外覆盖，来源置为手工）。</div>
+            <div class="form-tip">保存仅调整配额/时间；状态迁移请使用行内「关闭/启用」（例外覆盖，来源置为手工）；备注禁止填写客户信息。</div>
           </el-form>
           <span slot="footer">
             <el-button size="small" @click="dialog.visible = false">取 消</el-button>
