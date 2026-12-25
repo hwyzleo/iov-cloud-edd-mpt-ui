@@ -47,6 +47,7 @@ test('模板页面：权限点、筛选、分页与抽屉集成', () => {
   assert.match(source, /umr:template:edit/)
   assert.match(source, /umr:template:remove/)
   assert.match(source, /umr:template:test/)
+  assert.match(source, /v-if="scope\.row\.type === 'MP'"[\s\S]*?umr:template:test/)
   assert.match(source, /pageTemplate\(buildTemplateQuery\(this\.queryParams\)\)/)
   assert.match(source, /data\.items/)
   assert.match(source, /data\.total/)

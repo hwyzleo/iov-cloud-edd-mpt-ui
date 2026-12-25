@@ -93,6 +93,7 @@
             @click="handleEdit(scope.row)"
           >编辑</el-button>
           <el-button
+            v-if="scope.row.type === 'MP'"
             v-hasPermi="['umr:template:test']"
             type="text"
             size="mini"
@@ -221,6 +222,10 @@ export default {
       this.formVisible = true
     },
     handleTest(row) {
+      if (row.type !== 'MP') {
+        this.$modal.msgWarning('测试推送仅支持 MP 模板')
+        return
+      }
       this.currentRow = row
       this.testVisible = true
     },
