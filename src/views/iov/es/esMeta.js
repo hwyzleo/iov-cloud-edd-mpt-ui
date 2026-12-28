@@ -686,3 +686,161 @@ export function isPriceKnown(price) {
   const ser = price.serviceFee
   return ele !== null && ele !== undefined && ser !== null && ser !== undefined
 }
+
+/**
+ * 行政区划选项（IOV-ES-DSN-CR-002 §2）：层级标签、归一化、展示与回填工具。
+ * 选项契约：{ code, name, fullName, level, provinceCode, cityCode, provinceName, cityName }。
+ */
+export const REGION_LEVEL_OPTIONS = [
+  { value: 'PROVINCE', label: '省', tag: 'info' },
+  { value: 'CITY', label: '市', tag: 'primary' },
+  { value: 'COUNTY', label: '区县', tag: 'success' }
+]
+
+export const REGION_SEARCH_LIMIT = 30
+export const REGION_SEARCH_DEBOUNCE = 250
+export const REGION_UNAVAILABLE_MESSAGE = '行政区划数据暂不可用，可手动输入 6 位行政区划代码'
+
+function regionCodeOf(region) {
+  if (!region) {
+    return ''
+  }
+  const raw = region.code !== undefined ? region.code
+    : (region.adcode !== undefined ? region.adcode
+      : (region.value !== undefined ? region.value : ''))
+  return raw === null || raw === undefined ? '' : String(raw).trim()
+}
+
+export function formatRegionOptionLabel(region) {
+  if (!region) {
+    return ''
+  }
+  const code = regionCodeOf(region)
+  const fullName = trimOrNull(region.fullName) || trimOrNull(region.name) || ''
+  if (fullName && code) {
+    return fullName + '（' + code + '）'
+  }
+  return fullName || code || ''
+}
+
+/**
+ * 行政区划选项归一化：兼容 ApiResponse.data 数组、分页/包装对象与字段别名，按 code 去重。
+ */
+export function normalizeRegionOptions(data) {
+  let list = []
+  if (Array.isArray(data)) {
+    list = data
+  } else if (data && typeof data === 'object') {
+    const candidates = [data.items, data.list, data.rows, data.options, data.data]
+    for (let i = 0; i < candidates.length; i++) {
+      if (Array.isArray(candidates[i])) {
+        list = candidates[i]
+        break
+      }
+    }
+  }
+  const seen = {}
+  const result = []
+  list.forEach(item => {
+    if (!item) {
+      return
+    }
+    const code = regionCodeOf(item)
+    if (!code || seen[code]) {
+      return
+    }
+    seen[code] = true
+    const name = trimOrNull(item.name) || ''
+    const fullName = trimOrNull(item.fullName) || name || code
+    const normalized = {
+      value: code,
+      code: code,
+      name: name,
+      fullName: fullName,
+      level: trimOrNull(item.level) || '',
+      provinceCode: trimOrNull(item.provinceCode) || '',
+      cityCode: trimOrNull(item.cityCode) || '',
+      provinceName: trimOrNull(item.provinceName) || '',
+      cityName: trimOrNull(item.cityName) || '',
+      label: ''
+    }
+    normalized.label = formatRegionOptionLabel(normalized) || code
+    result.push(normalized)
+  })
+  return result
+}
+
+/**
+ * 远程搜索参数：keyword 去首尾空白（空串=默认首屏目录）；limit 默认 30、上限 50。
+ */
+export function buildRegionSearchParams(keyword, limit) {
+  const text = keyword === null || keyword === undefined ? '' : String(keyword).trim()
+  let size = Number(limit)
+  if (!isFinite(size) || size <= 0) {
+    size = REGION_SEARCH_LIMIT
+  }
+  size = Math.floor(size)
+  if (size > 50) {
+    size = 50
+  }
+  return {
+    keyword: text,
+    limit: size
+  }
+}
+
+/**
+ * 选中区划回填：adcode=code，regionName=fullName（缺省退回 name）；空选择清空二者。
+ */
+export function applyRegionSelection(region) {
+  if (!region) {
+    return { adcode: '', regionName: '' }
+  }
+  const code = regionCodeOf(region)
+  if (!code) {
+    return { adcode: '', regionName: '' }
+  }
+  const regionName = trimOrNull(region.fullName) || trimOrNull(region.name) || ''
+  return { adcode: code, regionName: regionName }
+}
+
+/**
+ * 编辑回填/未命中选项的兜底 label：regionName（adcode） / adcode / regionName。
+ */
+export function formatRegionFallbackLabel(adcode, regionName) {
+  const code = trimOrNull(adcode) || ''
+  const name = trimOrNull(regionName) || ''
+  if (name && code) {
+    return name + '（' + code + '）'
+  }
+  return name || code || ''
+}
+
+/**
+ * 下拉选项合并：把当前已选但不在选项列表中的 adcode/regionName 作为兜底选项置顶，
+ * 避免编辑回填或首屏未命中时下拉显示为空。
+ */
+export function buildRegionSelectOptions(options, adcode, regionName) {
+  const list = Array.isArray(options) ? options.slice() : []
+  const current = trimOrNull(adcode) || ''
+  if (!current) {
+    return list
+  }
+  if (list.some(item => item && String(item.value) === current)) {
+    return list
+  }
+  const name = trimOrNull(regionName) || ''
+  list.unshift({
+    value: current,
+    code: current,
+    name: name,
+    fullName: name,
+    level: '',
+    provinceCode: '',
+    cityCode: '',
+    provinceName: '',
+    cityName: '',
+    label: formatRegionFallbackLabel(current, name) || current
+  })
+  return list
+}

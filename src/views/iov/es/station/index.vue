@@ -9,7 +9,7 @@
           <el-input v-model="queryParams.stationCode" placeholder="请输入站点编码" clearable style="width: 180px" @keyup.enter.native="handleQuery" />
         </el-form-item>
         <el-form-item label="行政区划" prop="adcode">
-          <el-input v-model="queryParams.adcode" placeholder="请输入6位行政区划代码" clearable style="width: 180px" @keyup.enter.native="handleQuery" />
+          <el-input v-model="queryParams.adcode" placeholder="行政区划代码或名称" clearable style="width: 220px" @keyup.enter.native="handleQuery" />
         </el-form-item>
         <el-form-item label="来源标识" prop="sourceId">
           <source-select v-model="queryParams.sourceId" placeholder="请选择来源" style="width: 250px" />
@@ -112,13 +112,18 @@
         </el-row>
         <el-row :gutter="16">
           <el-col :span="12">
-            <el-form-item label="行政区划代码" prop="adcode">
-              <el-input v-model="stationForm.adcode" placeholder="6位行政区划代码（上架必填）" maxlength="6" />
+            <el-form-item label="行政区划" prop="adcode">
+              <region-select
+                v-model="stationForm.adcode"
+                :region-name="stationForm.regionName"
+                placeholder="请输入行政区划代码或名称搜索"
+                @region-change="handleRegionChange"
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="区域名称" prop="regionName">
-              <el-input v-model="stationForm.regionName" placeholder="区域名称（可选）" maxlength="128" />
+              <el-input v-model="stationForm.regionName" placeholder="选择区划后自动带出，可微调" maxlength="128" />
             </el-form-item>
           </el-col>
         </el-row>
@@ -551,6 +556,7 @@ import {
   isPriceKnown
 } from '../esMeta'
 import SourceSelect from '../components/SourceSelect.vue'
+import RegionSelect from '../components/RegionSelect.vue'
 import { listSource } from '@/api/iov/es/source'
 import {
   listStation,
@@ -678,7 +684,7 @@ function stationToForm(data) {
 
 export default {
   name: 'IovEsStation',
-  components: { SourceSelect },
+  components: { SourceSelect, RegionSelect },
   data() {
     return {
       columns: loadListColumns('IovEsStation', COLUMN_DEFS),
@@ -868,6 +874,7 @@ export default {
         form.sourceUpdateTime = this.pickerTime(form.sourceUpdateTime)
         return form
       }
+      // 站点编辑回填 adcode/regionName：下拉未命中选项时由 RegionSelect 兜底显示 regionName（adcode）
       this.stationForm = toForm(row)
       this.stationFormTitle = '编辑站点'
       if (this.hasPermi('iov:es:station:query')) {
@@ -883,6 +890,20 @@ export default {
       this.$nextTick(() => {
         if (this.$refs.stationForm) {
           this.$refs.stationForm.clearValidate()
+        }
+      })
+    },
+    handleRegionChange(region) {
+      if (!region || !region.adcode) {
+        this.stationForm.adcode = ''
+        this.stationForm.regionName = ''
+        return
+      }
+      this.stationForm.adcode = region.adcode
+      this.stationForm.regionName = region.regionName || ''
+      this.$nextTick(() => {
+        if (this.$refs.stationForm) {
+          this.$refs.stationForm.clearValidate('adcode')
         }
       })
     },

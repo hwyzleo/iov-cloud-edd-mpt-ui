@@ -55,7 +55,17 @@ const {
   validateNewGunForm,
   hasPermission,
   canManualSetGunStatus,
-  isPriceKnown
+  isPriceKnown,
+  REGION_LEVEL_OPTIONS,
+  REGION_SEARCH_LIMIT,
+  REGION_SEARCH_DEBOUNCE,
+  REGION_UNAVAILABLE_MESSAGE,
+  formatRegionOptionLabel,
+  normalizeRegionOptions,
+  buildRegionSearchParams,
+  applyRegionSelection,
+  formatRegionFallbackLabel,
+  buildRegionSelectOptions
 } = helperModule.exports
 
 const stationApi = read('src/api/iov/es/station.js')
@@ -66,6 +76,7 @@ const priceApi = read('src/api/iov/es/price.js')
 const sourceApi = read('src/api/iov/es/source.js')
 const logApi = read('src/api/iov/es/log.js')
 const dictApi = read('src/api/iov/es/dict.js')
+const regionApi = read('src/api/iov/es/region.js')
 
 const stationPage = read('src/views/iov/es/station/index.vue')
 const gunStatusPage = read('src/views/iov/es/gunStatus/index.vue')
@@ -73,6 +84,7 @@ const sourcePage = read('src/views/iov/es/source/index.vue')
 const logPage = read('src/views/iov/es/log/index.vue')
 const sourceSelect = read('src/views/iov/es/components/SourceSelect.vue')
 const stationSelect = read('src/views/iov/es/components/StationSelect.vue')
+const regionSelect = read('src/views/iov/es/components/RegionSelect.vue')
 
 const ALL_PERMS = [
   'iov:es:station:list',
@@ -150,6 +162,9 @@ test('API 契约：统一 /iov-es/api/mpt/energy 前缀、端点/方法/参数�
   assert.ok(sourceApi.includes("'/source/v1/list'") && sourceApi.includes("'/source/v1'"))
   assert.ok(logApi.includes("'/log/v1/list'"))
   assert.ok(dictApi.includes("'/dict/interface-standard/options'"))
+  assert.ok(regionApi.includes("'/iov-es/api/mpt/energy'"), '行政区划接口前缀为 /iov-es/api/mpt/energy')
+  assert.ok(regionApi.includes("'/region/v1/options'"), '行政区划选项端点对齐 §1.3')
+  assert.ok(regionApi.includes("method: 'get'") && regionApi.includes('params: query'))
 })
 
 test('枚举文案与标签色覆盖 §7 全部受控值，未知值有兜底', () => {
@@ -656,4 +671,129 @@ test('枪状态查询参数与新增枪表单校验/payload 组装', () => {
   assert.ok(gunStatusPage.includes('prop="stationId"') && gunStatusPage.includes('prop="gunCode"'), '筛选条件改为所属站点/枪编码')
   assert.ok(!gunStatusPage.includes('v-model="queryParams.gunId"'), '枪状态筛选不再使用 gunId 输入框')
   assert.ok(gunStatusPage.includes('gunCode: undefined') && gunStatusPage.includes('stationId: undefined'))
+})
+
+test('行政区划纯函数：选项归一化/展示 label/搜索参数/回填与兜底显示', () => {
+  assert.deepEqual(REGION_LEVEL_OPTIONS.map(item => item.value), ['PROVINCE', 'CITY', 'COUNTY'])
+  assert.equal(REGION_SEARCH_LIMIT, 30)
+  assert.equal(REGION_SEARCH_DEBOUNCE, 250)
+  assert.equal(REGION_UNAVAILABLE_MESSAGE, '行政区划数据暂不可用，可手动输入 6 位行政区划代码')
+
+  assert.equal(formatRegionOptionLabel({ code: '440305', name: '南山区', fullName: '广东省 深圳市 南山区' }),
+    '广东省 深圳市 南山区（440305）')
+  assert.equal(formatRegionOptionLabel({ code: '110101', name: '东城区' }), '东城区（110101）', '缺 fullName 退回 name')
+  assert.equal(formatRegionOptionLabel({ code: '440305' }), '440305')
+  assert.equal(formatRegionOptionLabel(null), '')
+  assert.equal(formatRegionOptionLabel({ code: ' 440305 ', fullName: ' 广东省 深圳市 南山区 ' }), '广东省 深圳市 南山区（440305）')
+
+  const options = normalizeRegionOptions({
+    data: [
+      {
+        code: '440305',
+        name: '南山区',
+        fullName: '广东省 深圳市 南山区',
+        level: 'COUNTY',
+        provinceCode: '440000',
+        cityCode: '440300',
+        provinceName: '广东省',
+        cityName: '深圳市'
+      },
+      { code: '110101', name: '东城区', fullName: '北京市 东城区', level: 'COUNTY' },
+      { code: '440305', name: '重复项' },
+      { code: '', name: '无代码' },
+      null
+    ]
+  })
+  assert.equal(options.length, 2)
+  assert.deepEqual(options[0], {
+    value: '440305',
+    code: '440305',
+    name: '南山区',
+    fullName: '广东省 深圳市 南山区',
+    level: 'COUNTY',
+    provinceCode: '440000',
+    cityCode: '440300',
+    provinceName: '广东省',
+    cityName: '深圳市',
+    label: '广东省 深圳市 南山区（440305）'
+  })
+  assert.equal(options[1].label, '北京市 东城区（110101）')
+  assert.equal(options[1].provinceCode, '')
+  assert.deepEqual(normalizeRegionOptions([{ code: '440300', name: '深圳市' }])[0].label, '深圳市（440300）')
+  assert.deepEqual(normalizeRegionOptions({ items: [{ code: '440000', fullName: '广东省' }] })[0].value, '440000')
+  assert.deepEqual(normalizeRegionOptions(null), [])
+
+  assert.deepEqual(buildRegionSearchParams(' 南山 '), { keyword: '南山', limit: 30 })
+  assert.deepEqual(buildRegionSearchParams(''), { keyword: '', limit: 30 })
+  assert.deepEqual(buildRegionSearchParams(undefined), { keyword: '', limit: 30 })
+  assert.deepEqual(buildRegionSearchParams('深圳', 50), { keyword: '深圳', limit: 50 })
+  assert.deepEqual(buildRegionSearchParams('深圳', 100), { keyword: '深圳', limit: 50 }, 'limit 上限 50')
+  assert.deepEqual(buildRegionSearchParams('深圳', 0), { keyword: '深圳', limit: 30 }, 'limit 非法回退默认')
+
+  assert.deepEqual(applyRegionSelection({ code: '440305', fullName: '广东省 深圳市 南山区', name: '南山区' }),
+    { adcode: '440305', regionName: '广东省 深圳市 南山区' })
+  assert.deepEqual(applyRegionSelection({ code: '110101', name: '东城区' }), { adcode: '110101', regionName: '东城区' })
+  assert.deepEqual(applyRegionSelection({ value: '440300' }), { adcode: '440300', regionName: '' })
+  assert.deepEqual(applyRegionSelection(null), { adcode: '', regionName: '' })
+  assert.deepEqual(applyRegionSelection({ code: '' }), { adcode: '', regionName: '' })
+
+  assert.equal(formatRegionFallbackLabel('440305', '广东省 深圳市 南山区'), '广东省 深圳市 南山区（440305）')
+  assert.equal(formatRegionFallbackLabel('440305', ''), '440305')
+  assert.equal(formatRegionFallbackLabel('', '南山区'), '南山区')
+  assert.equal(formatRegionFallbackLabel(' ', '  '), '')
+
+  const baseOptions = [{ value: '440305', code: '440305', label: '广东省 深圳市 南山区（440305）' }]
+  const matched = buildRegionSelectOptions(baseOptions, '440305', '南山区')
+  assert.equal(matched.length, 1)
+  assert.equal(matched[0].label, '广东省 深圳市 南山区（440305）')
+  const fallback = buildRegionSelectOptions(baseOptions, '500103', '重庆市 渝中区')
+  assert.equal(fallback.length, 2)
+  assert.equal(fallback[0].value, '500103')
+  assert.equal(fallback[0].label, '重庆市 渝中区（500103）')
+  assert.equal(baseOptions.length, 1, '不得修改原选项数组')
+  const codeOnly = buildRegionSelectOptions([], '500103', '')
+  assert.equal(codeOnly[0].label, '500103')
+
+  const stationPayload = buildStationPayload({
+    stationCode: 'ST-1',
+    adcode: '440305',
+    regionName: '广东省 深圳市 南山区'
+  })
+  assert.equal(stationPayload.adcode, '440305')
+  assert.equal(stationPayload.regionName, '广东省 深圳市 南山区')
+})
+
+test('行政区划组件与站点页接线：远程搜索/回填/清空/兜底提示/手工输入', () => {
+  assert.ok(regionSelect.includes("import { listRegionOptions } from '@/api/iov/es/region'"), '调用 region options 接口封装')
+  for (const token of ['filterable', 'remote', 'clearable', ':remote-method="remoteSearch"']) {
+    assert.ok(regionSelect.includes(token), 'RegionSelect 缺少 ' + token)
+  }
+  assert.ok(regionSelect.includes('buildRegionSearchParams(keyword)') && regionSelect.includes('listRegionOptions(normalizeQuery(params))'), '远程搜索参数复用纯函数')
+  assert.ok(regionSelect.includes('REGION_SEARCH_DEBOUNCE'), '远程搜索防抖')
+  assert.ok(regionSelect.includes('normalizeRegionOptions(data)'), '选项归一化')
+  assert.ok(regionSelect.includes('buildRegionSelectOptions(this.options, this.selectedValue, this.regionName)'), '编辑回填兜底 label')
+  assert.ok(regionSelect.includes('applyRegionSelection(hit)'), '选中回填 adcode/regionName')
+  assert.ok(regionSelect.includes("this.$emit('region-change', null)"), '清空同步通知表单清空')
+  assert.ok(regionSelect.includes('@focus="handleFocus"') && regionSelect.includes('@visible-change="handleVisibleChange"'), '聚焦/打开下拉加载首屏')
+  assert.ok(regionSelect.includes('行政区划数据暂不可用，可手动输入 6 位行政区划代码'), '失败/空目录提示')
+  assert.ok(regionSelect.includes('<el-input') && regionSelect.includes('maxlength="6"'), '失败/空目录降级手工输入 6 位 adcode')
+  assert.ok(regionSelect.includes('handleManualInput'), '手工输入 adcode 不阻断')
+  assert.ok(regionSelect.includes('手动输入行政区划代码') && regionSelect.includes('返回区划搜索'), '始终保留手工输入入口')
+
+  assert.ok(stationPage.includes('placeholder="行政区划代码或名称"'), '搜索栏 placeholder 改为行政区划代码或名称')
+  assert.ok(!stationPage.includes('placeholder="请输入6位行政区划代码"'), '搜索栏旧 placeholder 已移除')
+  assert.ok(stationPage.includes('v-model="queryParams.adcode"'), '搜索字段仍为 adcode')
+  assert.ok(stationPage.includes('width: 220px'), '行政区划搜索框适当加宽')
+  assert.ok(stationPage.includes("import RegionSelect from '../components/RegionSelect.vue'"))
+  assert.ok(stationPage.includes('components: { SourceSelect, RegionSelect }'))
+  assert.ok(stationPage.includes('<region-select'), '站点表单行政区划改远程搜索下拉')
+  assert.ok(stationPage.includes('v-model="stationForm.adcode"'), '下拉绑定 adcode')
+  assert.ok(stationPage.includes(':region-name="stationForm.regionName"'), '下拉接收 regionName 兜底显示')
+  assert.ok(stationPage.includes('@region-change="handleRegionChange"'), '选中事件回填 regionName')
+  assert.ok(stationPage.includes('v-model="stationForm.regionName"'), 'regionName 字段保留可见可微调')
+  assert.ok(!stationPage.includes('<el-input v-model="stationForm.adcode"'), 'adcode 不再使用独立手填输入框（兜底手工输入由组件降级承载）')
+  assert.ok(stationPage.includes('handleRegionChange(region)'))
+  assert.ok(stationPage.includes("this.stationForm.adcode = ''") && stationPage.includes("this.stationForm.regionName = ''"), '清空时同步清空 adcode/regionName')
+  assert.ok(stationPage.includes("this.stationForm.regionName = region.regionName || ''"), '选中回填 fullName')
+  assert.ok(stationPage.includes('buildStationPayload(this.stationForm)'), '保存 payload 继续提交 adcode 与 regionName')
 })
