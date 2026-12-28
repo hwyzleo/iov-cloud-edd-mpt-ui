@@ -65,7 +65,22 @@ const {
   buildRegionSearchParams,
   applyRegionSelection,
   formatRegionFallbackLabel,
-  buildRegionSelectOptions
+  buildRegionSelectOptions,
+  REGION_CASCADE_LIMIT,
+  REGION_CASCADE_LEVELS,
+  REGION_CITY_UNAVAILABLE_MESSAGE,
+  REGION_COUNTY_UNAVAILABLE_MESSAGE,
+  REGION_FALLBACK_HINT_PREFIX,
+  normalizeRegionCode,
+  buildRegionOptionsParams,
+  parseRegionAdcode,
+  matchRegionOption,
+  resolveRegionBackfillPath,
+  buildRegionSelectionPayload,
+  isRegionLevelUnavailable,
+  isRegionCascadeUnavailable,
+  resolveRegionUnavailableMessage,
+  buildRegionCascadeSelectOptions
 } = helperModule.exports
 
 const stationApi = read('src/api/iov/es/station.js')
@@ -721,6 +736,18 @@ test('行政区划纯函数：选项归一化/展示 label/搜索参数/回填�
   assert.equal(options[1].provinceCode, '')
   assert.deepEqual(normalizeRegionOptions([{ code: '440300', name: '深圳市' }])[0].label, '深圳市（440300）')
   assert.deepEqual(normalizeRegionOptions({ items: [{ code: '440000', fullName: '广东省' }] })[0].value, '440000')
+  const virtualCountyOption = normalizeRegionOptions([{
+    code: '441900',
+    name: '东莞市',
+    fullName: '广东省 东莞市',
+    level: 'COUNTY',
+    provinceCode: '440000',
+    cityCode: '441900',
+    provinceName: '广东省',
+    cityName: '东莞市'
+  }])[0]
+  assert.equal(virtualCountyOption.label, '广东省 东莞市（441900）', '无区县市虚拟县节点按普通 COUNTY 展示')
+  assert.equal(virtualCountyOption.level, 'COUNTY')
   assert.deepEqual(normalizeRegionOptions(null), [])
 
   assert.deepEqual(buildRegionSearchParams(' 南山 '), { keyword: '南山', limit: 30 })
@@ -763,22 +790,165 @@ test('行政区划纯函数：选项归一化/展示 label/搜索参数/回填�
   assert.equal(stationPayload.regionName, '广东省 深圳市 南山区')
 })
 
-test('行政区划组件与站点页接线：远程搜索/回填/清空/兜底提示/手工输入', () => {
+test('行政区划三级联动纯函数：加载参数/路径解析/回填兜底/降级判断', () => {
+  assert.equal(REGION_CASCADE_LIMIT, 50)
+  assert.deepEqual(REGION_CASCADE_LEVELS, ['PROVINCE', 'CITY', 'COUNTY'])
+  assert.equal(REGION_CITY_UNAVAILABLE_MESSAGE, '该省下属市级行政区划加载失败或为空，可手动输入 6 位行政区划代码')
+  assert.equal(REGION_COUNTY_UNAVAILABLE_MESSAGE, '该市下属区县行政区划加载失败或为空，可手动输入 6 位行政区划代码')
+  assert.equal(REGION_FALLBACK_HINT_PREFIX, '未匹配到完整行政区划，已保留当前值：')
+  assert.equal(normalizeRegionCode(' 440305 '), '440305')
+  assert.equal(normalizeRegionCode(null), '')
+
+  assert.deepEqual(buildRegionOptionsParams('PROVINCE'), { level: 'PROVINCE', limit: 50 }, '省列表忽略 parentCode')
+  assert.deepEqual(buildRegionOptionsParams('PROVINCE', '44'), { level: 'PROVINCE', limit: 50 })
+  assert.deepEqual(buildRegionOptionsParams('PROVINCE', '', 100), { level: 'PROVINCE', limit: 50 }, 'limit 上限 50')
+  assert.deepEqual(buildRegionOptionsParams('province', '', 0), { level: 'PROVINCE', limit: 50 }, 'level 大小写归一/非法 limit 回退')
+  assert.deepEqual(buildRegionOptionsParams('CITY', '44'), { level: 'CITY', parentCode: '44', limit: 50 })
+  assert.deepEqual(buildRegionOptionsParams('CITY', '440000'), { level: 'CITY', parentCode: '44', limit: 50 }, '6 位省码取前 2 位')
+  assert.deepEqual(buildRegionOptionsParams('COUNTY', '4403'), { level: 'COUNTY', parentCode: '4403', limit: 50 })
+  assert.deepEqual(buildRegionOptionsParams('COUNTY', '440300'), { level: 'COUNTY', parentCode: '4403', limit: 50 }, '6 位市码取前 4 位')
+  assert.equal(buildRegionOptionsParams('CITY', ''), null, '市缺少 parentCode')
+  assert.equal(buildRegionOptionsParams('COUNTY', '44'), null, '区县 parentCode 不足 4 位')
+  assert.equal(buildRegionOptionsParams('TOWN', '44'), null, '非法 level')
+
+  assert.deepEqual(parseRegionAdcode('440305'), {
+    adcode: '440305',
+    provinceCode: '44',
+    cityCode: '4403',
+    countyCode: '440305'
+  })
+  assert.deepEqual(parseRegionAdcode(' 441900 ').cityCode, '4419')
+  assert.equal(parseRegionAdcode('4403'), null)
+  assert.equal(parseRegionAdcode('abcdef'), null)
+  assert.equal(parseRegionAdcode(''), null)
+
+  const provinces = [
+    { value: '440000', code: '440000', label: '广东省（440000）' },
+    { value: '110000', code: '110000', label: '北京市（110000）' }
+  ]
+  const cities = [
+    { value: '440300', code: '440300', label: '广东省 深圳市（440300）' },
+    { value: '441900', code: '441900', label: '广东省 东莞市（441900）' }
+  ]
+  const counties = [
+    { value: '440305', code: '440305', name: '南山区', fullName: '广东省 深圳市 南山区', level: 'COUNTY', provinceCode: '440000', cityCode: '440300', provinceName: '广东省', cityName: '深圳市', label: '广东省 深圳市 南山区（440305）' },
+    { value: '441900', code: '441900', name: '东莞市', fullName: '广东省 东莞市', level: 'COUNTY', provinceCode: '440000', cityCode: '441900', provinceName: '广东省', cityName: '东莞市', label: '广东省 东莞市（441900）' }
+  ]
+  assert.equal(matchRegionOption(provinces, '44', 'PROVINCE').value, '440000')
+  assert.equal(matchRegionOption(provinces, '440000', 'PROVINCE').value, '440000')
+  assert.equal(matchRegionOption(cities, '4403', 'CITY').value, '440300')
+  assert.equal(matchRegionOption(cities, '4419', 'CITY').value, '441900')
+  assert.equal(matchRegionOption(counties, '440305', 'COUNTY').value, '440305')
+  assert.equal(matchRegionOption(counties, '441900', 'COUNTY').value, '441900', '无区县市虚拟县节点精确命中')
+  assert.equal(matchRegionOption(counties, '4419', 'COUNTY'), null)
+  assert.equal(matchRegionOption(provinces, '', 'PROVINCE'), null)
+
+  const fullPath = resolveRegionBackfillPath('440305', '广东省 深圳市 南山区', provinces, cities, counties)
+  assert.equal(fullPath.valid, true)
+  assert.equal(fullPath.complete, true)
+  assert.equal(fullPath.missingLevel, '')
+  assert.equal(fullPath.province.value, '440000')
+  assert.equal(fullPath.city.value, '440300')
+  assert.equal(fullPath.county.value, '440305')
+  assert.equal(fullPath.fallbackLabel, '广东省 深圳市 南山区（440305）')
+
+  const virtualCounty = resolveRegionBackfillPath('441900', '广东省 东莞市', provinces, cities, counties)
+  assert.equal(virtualCounty.complete, true)
+  assert.equal(virtualCounty.county.value, '441900', '虚拟县节点按普通 COUNTY 回填')
+
+  const missCounty = resolveRegionBackfillPath('440399', '广东省 深圳市 未知区', provinces, cities, counties)
+  assert.equal(missCounty.valid, true)
+  assert.equal(missCounty.complete, false)
+  assert.equal(missCounty.missingLevel, 'COUNTY')
+  assert.equal(missCounty.province.value, '440000')
+  assert.equal(missCounty.city.value, '440300')
+  assert.equal(missCounty.county, null)
+  assert.equal(missCounty.fallbackLabel, '广东省 深圳市 未知区（440399）')
+
+  const missProvince = resolveRegionBackfillPath('500103', '重庆市 渝中区', provinces, cities, counties)
+  assert.equal(missProvince.complete, false)
+  assert.equal(missProvince.missingLevel, 'PROVINCE')
+  const oldInvalid = resolveRegionBackfillPath('4403', '旧数据', provinces, cities, counties)
+  assert.equal(oldInvalid.valid, false)
+  assert.equal(oldInvalid.complete, false)
+  assert.equal(oldInvalid.fallbackLabel, '旧数据（4403）')
+
+  const payload = buildRegionSelectionPayload(counties[0])
+  assert.deepEqual(payload, {
+    adcode: '440305',
+    regionName: '广东省 深圳市 南山区',
+    code: '440305',
+    name: '南山区',
+    fullName: '广东省 深圳市 南山区',
+    level: 'COUNTY',
+    provinceCode: '440000',
+    cityCode: '440300',
+    provinceName: '广东省',
+    cityName: '深圳市'
+  })
+  const virtualPayload = buildRegionSelectionPayload(counties[1])
+  assert.equal(virtualPayload.adcode, '441900')
+  assert.equal(virtualPayload.regionName, '广东省 东莞市')
+  assert.equal(buildRegionSelectionPayload(null), null)
+
+  assert.equal(isRegionLevelUnavailable({ loading: true, failed: true, empty: true }), false, '加载中不算不可用')
+  assert.equal(isRegionLevelUnavailable({ failed: true }), true)
+  assert.equal(isRegionLevelUnavailable({ empty: true }), true)
+  assert.equal(isRegionLevelUnavailable({}), false)
+  assert.equal(isRegionCascadeUnavailable({ province: { failed: true } }), true)
+  assert.equal(isRegionCascadeUnavailable({ province: { empty: true } }), true)
+  assert.equal(isRegionCascadeUnavailable({ province: { loading: true } }), false)
+  assert.equal(isRegionCascadeUnavailable({ province: {}, city: { failed: true }, provinceCode: '440000' }), true)
+  assert.equal(isRegionCascadeUnavailable({ province: {}, city: { failed: true }, provinceCode: '' }), false, '未选省时不因市状态降级')
+  assert.equal(isRegionCascadeUnavailable({ province: {}, city: {}, county: { empty: true }, provinceCode: '440000', cityCode: '440300' }), true)
+  assert.equal(isRegionCascadeUnavailable({ province: {}, city: {}, county: { empty: true }, provinceCode: '440000', cityCode: '' }), false)
+
+  assert.equal(resolveRegionUnavailableMessage({ province: { failed: true } }), REGION_UNAVAILABLE_MESSAGE)
+  assert.equal(resolveRegionUnavailableMessage({ province: {}, city: { empty: true }, provinceCode: '440000' }), REGION_CITY_UNAVAILABLE_MESSAGE)
+  assert.equal(resolveRegionUnavailableMessage({ province: {}, city: {}, county: { failed: true }, provinceCode: '440000', cityCode: '440300' }), REGION_COUNTY_UNAVAILABLE_MESSAGE)
+  assert.equal(resolveRegionUnavailableMessage({ province: {}, city: {}, county: {} }), '')
+
+  const cascadeOptions = [{ value: '440305', label: '广东省 深圳市 南山区（440305）' }]
+  const cascadeMatched = buildRegionCascadeSelectOptions(cascadeOptions, '440305', '兜底')
+  assert.equal(cascadeMatched.length, 1)
+  const cascadeFallback = buildRegionCascadeSelectOptions(cascadeOptions, '440399', '广东省 深圳市 未知区（440399）')
+  assert.equal(cascadeFallback.length, 2)
+  assert.equal(cascadeFallback[0].value, '440399')
+  assert.equal(cascadeFallback[0].label, '广东省 深圳市 未知区（440399）')
+  assert.equal(buildRegionCascadeSelectOptions(cascadeOptions, '', '兜底').length, 1)
+  assert.equal(cascadeOptions.length, 1, '不得修改原选项数组')
+})
+
+test('行政区划组件与站点页接线：三级联动/回填/清空/降级手工输入/虚拟县展示', () => {
   assert.ok(regionSelect.includes("import { listRegionOptions } from '@/api/iov/es/region'"), '调用 region options 接口封装')
-  for (const token of ['filterable', 'remote', 'clearable', ':remote-method="remoteSearch"']) {
-    assert.ok(regionSelect.includes(token), 'RegionSelect 缺少 ' + token)
-  }
-  assert.ok(regionSelect.includes('buildRegionSearchParams(keyword)') && regionSelect.includes('listRegionOptions(normalizeQuery(params))'), '远程搜索参数复用纯函数')
-  assert.ok(regionSelect.includes('REGION_SEARCH_DEBOUNCE'), '远程搜索防抖')
-  assert.ok(regionSelect.includes('normalizeRegionOptions(data)'), '选项归一化')
-  assert.ok(regionSelect.includes('buildRegionSelectOptions(this.options, this.selectedValue, this.regionName)'), '编辑回填兜底 label')
-  assert.ok(regionSelect.includes('applyRegionSelection(hit)'), '选中回填 adcode/regionName')
+  assert.ok(regionSelect.includes('buildRegionOptionsParams(level, parentCode)'), '按 level/parentCode 生成加载参数')
+  assert.ok(regionSelect.includes('listRegionOptions(normalizeQuery(params))'), '请求携带 level/parentCode/limit')
+  assert.ok(regionSelect.includes("fetchRegionOptions('PROVINCE')"), '初始化加载省列表')
+  assert.ok(regionSelect.includes("fetchRegionOptions('CITY', provinceCode)"), '省选中加载市列表')
+  assert.ok(regionSelect.includes("fetchRegionOptions('COUNTY', cityCode)"), '市选中加载区县列表')
+  assert.ok(regionSelect.includes('provinceSelectOptions') && regionSelect.includes('citySelectOptions') && regionSelect.includes('countySelectOptions'), '三个省市区下拉')
+  assert.equal((regionSelect.match(/filterable/g) || []).length, 3, '三个下拉均可本地过滤')
+  assert.ok(!regionSelect.includes('remote-method'), '不再使用平铺远程搜索')
+  assert.ok(regionSelect.includes('@change="handleProvinceChange"') && regionSelect.includes('@change="handleCityChange"') && regionSelect.includes('@change="handleCountyChange"'), '三级联动 change 处理')
+  assert.ok(regionSelect.includes('handleProvinceChange(value)') && regionSelect.includes('handleCityChange(value)') && regionSelect.includes('handleCountyChange(value)'))
+  assert.ok(regionSelect.includes('this.emitRegionClear()'), '切换上级/清空同步清空 adcode/regionName')
   assert.ok(regionSelect.includes("this.$emit('region-change', null)"), '清空同步通知表单清空')
-  assert.ok(regionSelect.includes('@focus="handleFocus"') && regionSelect.includes('@visible-change="handleVisibleChange"'), '聚焦/打开下拉加载首屏')
-  assert.ok(regionSelect.includes('行政区划数据暂不可用，可手动输入 6 位行政区划代码'), '失败/空目录提示')
+  assert.ok(regionSelect.includes("this.$emit('input', selection.adcode)") && regionSelect.includes("this.$emit('region-change', selection)"), '选中区县回填 6 位 adcode 与 fullName')
+  assert.ok(regionSelect.includes('buildRegionSelectionPayload(hit)'), '回填 payload 复用纯函数')
+  assert.ok(regionSelect.includes('parseRegionAdcode(raw)') && regionSelect.includes("matchRegionOption(this.provinceOptions, parsed.provinceCode, 'PROVINCE')"), '编辑回填按前 2 位定位省')
+  assert.ok(regionSelect.includes("matchRegionOption(this.cityOptions, parsed.cityCode, 'CITY')"), '编辑回填按前 4 位定位市')
+  assert.ok(regionSelect.includes("matchRegionOption(this.countyOptions, parsed.adcode, 'COUNTY')"), '编辑回填按 6 位定位区县')
+  assert.ok(regionSelect.includes('backfillIncomplete') && regionSelect.includes('REGION_FALLBACK_HINT_PREFIX'), '未命中保留兜底提示')
+  assert.ok(regionSelect.includes('buildRegionCascadeSelectOptions') && regionSelect.includes('formatRegionFallbackLabel'), '编辑回填兜底选项 label')
+  assert.ok(regionSelect.includes('normalizeRegionOptions(response && response.data)'), '选项归一化')
+  assert.ok(regionSelect.includes('isRegionCascadeUnavailable') && regionSelect.includes('resolveRegionUnavailableMessage'), '任一层失败/为空降级判断')
+  assert.ok(regionSelect.includes('REGION_UNAVAILABLE_MESSAGE'), '失败/空目录提示')
   assert.ok(regionSelect.includes('<el-input') && regionSelect.includes('maxlength="6"'), '失败/空目录降级手工输入 6 位 adcode')
   assert.ok(regionSelect.includes('handleManualInput'), '手工输入 adcode 不阻断')
   assert.ok(regionSelect.includes('手动输入行政区划代码') && regionSelect.includes('返回区划搜索'), '始终保留手工输入入口')
+  assert.ok(regionSelect.includes('retryCascade'), '返回区划搜索时重试目录加载')
+  assert.ok(regionSelect.includes('this.resetCascadeState()') && regionSelect.includes('this.manualMode = false'), '外部清空重置级联状态')
+  assert.ok(regionSelect.includes('if (next === normalizeRegionCode(this.countyCode))'), '编辑回填过程不误清空已有 adcode')
 
   assert.ok(stationPage.includes('placeholder="行政区划代码或名称"'), '搜索栏 placeholder 改为行政区划代码或名称')
   assert.ok(!stationPage.includes('placeholder="请输入6位行政区划代码"'), '搜索栏旧 placeholder 已移除')
@@ -786,7 +956,7 @@ test('行政区划组件与站点页接线：远程搜索/回填/清空/兜底�
   assert.ok(stationPage.includes('width: 220px'), '行政区划搜索框适当加宽')
   assert.ok(stationPage.includes("import RegionSelect from '../components/RegionSelect.vue'"))
   assert.ok(stationPage.includes('components: { SourceSelect, RegionSelect }'))
-  assert.ok(stationPage.includes('<region-select'), '站点表单行政区划改远程搜索下拉')
+  assert.ok(stationPage.includes('<region-select'), '站点表单行政区划使用三级联动组件')
   assert.ok(stationPage.includes('v-model="stationForm.adcode"'), '下拉绑定 adcode')
   assert.ok(stationPage.includes(':region-name="stationForm.regionName"'), '下拉接收 regionName 兜底显示')
   assert.ok(stationPage.includes('@region-change="handleRegionChange"'), '选中事件回填 regionName')

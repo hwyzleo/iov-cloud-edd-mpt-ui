@@ -111,17 +111,19 @@
           </el-col>
         </el-row>
         <el-row :gutter="16">
-          <el-col :span="12">
+          <el-col :span="24">
             <el-form-item label="行政区划" prop="adcode">
               <region-select
                 v-model="stationForm.adcode"
                 :region-name="stationForm.regionName"
-                placeholder="请输入行政区划代码或名称搜索"
+                placeholder="请选择省/市/区县"
                 @region-change="handleRegionChange"
               />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+        </el-row>
+        <el-row :gutter="16">
+          <el-col :span="24">
             <el-form-item label="区域名称" prop="regionName">
               <el-input v-model="stationForm.regionName" placeholder="选择区划后自动带出，可微调" maxlength="128" />
             </el-form-item>

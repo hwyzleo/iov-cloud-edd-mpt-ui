@@ -1,31 +1,47 @@
 <template>
   <div class="es-region-select">
-    <el-select
-      v-if="useSelect"
-      :value="selectedValue"
-      :placeholder="effectivePlaceholder"
-      :loading="loading"
-      filterable
-      remote
-      clearable
-      :remote-method="remoteSearch"
-      :disabled="disabled"
-      style="width: 100%"
-      @input="handleSelectInput"
-      @focus="handleFocus"
-      @visible-change="handleVisibleChange"
-    >
-      <el-option v-for="item in selectOptions" :key="item.value" :label="item.label" :value="item.value">
-        <span class="es-region-option">
-          <el-tag v-if="item.level" :type="levelTagType(item.level)" size="mini" style="margin-right: 6px">{{ levelLabel(item.level) }}</el-tag>
-          <span>{{ item.label }}</span>
-        </span>
-      </el-option>
-    </el-select>
+    <div v-if="useCascade" class="es-region-cascade">
+      <el-select
+        :value="provinceSelectValue"
+        :placeholder="provincePlaceholder"
+        :loading="provinceLoading"
+        :disabled="disabled"
+        filterable
+        clearable
+        class="es-region-cascade-item"
+        @change="handleProvinceChange"
+      >
+        <el-option v-for="item in provinceSelectOptions" :key="item.value" :label="item.label" :value="item.value" />
+      </el-select>
+      <el-select
+        :value="citySelectValue"
+        :placeholder="cityPlaceholder"
+        :loading="cityLoading"
+        :disabled="disabled || !provinceCode"
+        filterable
+        clearable
+        class="es-region-cascade-item"
+        @change="handleCityChange"
+      >
+        <el-option v-for="item in citySelectOptions" :key="item.value" :label="item.label" :value="item.value" />
+      </el-select>
+      <el-select
+        :value="countySelectValue"
+        :placeholder="countyPlaceholder"
+        :loading="countyLoading"
+        :disabled="disabled || !cityCode"
+        filterable
+        clearable
+        class="es-region-cascade-item"
+        @change="handleCountyChange"
+      >
+        <el-option v-for="item in countySelectOptions" :key="item.value" :label="item.label" :value="item.value" />
+      </el-select>
+    </div>
     <el-input
       v-else
       :value="selectedValue"
-      :placeholder="effectivePlaceholder"
+      :placeholder="manualPlaceholder"
       :disabled="disabled"
       clearable
       maxlength="6"
@@ -35,32 +51,37 @@
       <i class="el-icon-warning-outline" />
       <span>{{ hintText }}</span>
     </div>
-    <div v-if="!catalogUnavailable" class="es-region-manual-toggle">
-      <el-button type="text" size="mini" @click="manualMode = !manualMode">{{ manualMode ? '返回区划搜索' : '手动输入行政区划代码' }}</el-button>
+    <div class="es-region-manual-toggle">
+      <el-button type="text" size="mini" @click="toggleManualMode">{{ manualActive ? '返回区划搜索' : '手动输入行政区划代码' }}</el-button>
     </div>
   </div>
 </template>
 
 <script>
 import {
-  REGION_LEVEL_OPTIONS,
-  REGION_SEARCH_DEBOUNCE,
-  optionLabel,
-  optionTag,
-  normalizeQuery,
+  REGION_UNAVAILABLE_MESSAGE,
+  REGION_FALLBACK_HINT_PREFIX,
+  normalizeRegionCode,
   normalizeRegionOptions,
-  buildRegionSearchParams,
-  buildRegionSelectOptions,
-  applyRegionSelection
+  normalizeQuery,
+  buildRegionOptionsParams,
+  parseRegionAdcode,
+  matchRegionOption,
+  buildRegionSelectionPayload,
+  buildRegionCascadeSelectOptions,
+  formatRegionFallbackLabel,
+  isRegionCascadeUnavailable,
+  resolveRegionUnavailableMessage
 } from '../esMeta'
 import { listRegionOptions } from '@/api/iov/es/region'
 
 /**
- * 行政区划远程搜索下拉（站点新增/编辑复用，IOV-ES-DSN-CR-002 §2）。
- * - 远程搜索 GET /region/v1/options?keyword=&limit=，防抖 250ms，聚焦/打开加载默认首屏目录；
- * - 选中回填 adcode(=code) 与 regionName(=fullName)，清空同步清空二者（通过 input + region-change 事件）；
- * - 接口失败/目录为空时降级为手工输入 adcode 并提示，不阻断输入；
- * - 编辑回填：已有 adcode/regionName 不在选项列表时兜底显示 regionName（adcode）/adcode。
+ * 行政区划省→市→区三级联动选择（站点新增/编辑复用，IOV-ES-DSN-CR-002 v0.3）。
+ * - 省：level=PROVINCE&limit=50；市：level=CITY&parentCode=<2位省码>&limit=50；
+ *   区县：level=COUNTY&parentCode=<4位市码>&limit=50；三个下拉均支持本地过滤；
+ * - 仅选中区县（含无区县地市合成虚拟县节点）才 emit 6 位 adcode 与 regionName(fullName)；
+ * - 切换上级清空下级并 emit 清空回填；编辑已有 adcode 时按前 2/4/6 位回填，未命中保留兜底不误清空；
+ * - 任一层失败/为空提示并可切换手工输入 6 位 adcode（不阻断输入），清空同步清空 adcode+regionName。
  */
 export default {
   name: 'RegionSelect',
@@ -75,7 +96,7 @@ export default {
     },
     placeholder: {
       type: String,
-      default: '请输入行政区划代码或名称搜索'
+      default: '请选择省/市/区县'
     },
     disabled: {
       type: Boolean,
@@ -84,140 +105,428 @@ export default {
   },
   data() {
     return {
-      options: [],
-      loading: false,
-      loadFailed: false,
-      catalogEmpty: false,
-      noMatch: false,
+      provinceOptions: [],
+      cityOptions: [],
+      countyOptions: [],
+      provinceCode: '',
+      cityCode: '',
+      countyCode: '',
+      provinceLoading: false,
+      cityLoading: false,
+      countyLoading: false,
+      provinceFailed: false,
+      provinceEmpty: false,
+      cityFailed: false,
+      cityEmpty: false,
+      countyFailed: false,
+      countyEmpty: false,
       manualMode: false,
-      requestSeq: 0,
-      remoteTimer: null
+      backfillIncomplete: false,
+      requestSeq: { PROVINCE: 0, CITY: 0, COUNTY: 0 },
+      backfillSeq: 0
     }
   },
   computed: {
     selectedValue() {
-      if (this.value === null || this.value === undefined) {
-        return ''
+      return normalizeRegionCode(this.value)
+    },
+    fallbackLabel() {
+      return formatRegionFallbackLabel(this.selectedValue, this.regionName)
+    },
+    cascadeStates() {
+      return {
+        province: { loading: this.provinceLoading, failed: this.provinceFailed, empty: this.provinceEmpty },
+        city: { loading: this.cityLoading, failed: this.cityFailed, empty: this.cityEmpty },
+        county: { loading: this.countyLoading, failed: this.countyFailed, empty: this.countyEmpty },
+        provinceCode: this.provinceCode,
+        cityCode: this.cityCode
       }
-      return String(this.value)
     },
-    catalogUnavailable() {
-      return this.loadFailed || this.catalogEmpty
+    cascadeUnavailable() {
+      return isRegionCascadeUnavailable(this.cascadeStates)
     },
-    useSelect() {
-      return !this.catalogUnavailable && !this.manualMode
+    unavailableMessage() {
+      return resolveRegionUnavailableMessage(this.cascadeStates) || REGION_UNAVAILABLE_MESSAGE
     },
-    effectivePlaceholder() {
-      if (this.catalogUnavailable) {
-        return '请输入6位行政区划代码'
+    manualActive() {
+      return this.manualMode || this.cascadeUnavailable
+    },
+    useCascade() {
+      return !this.manualActive
+    },
+    provincePlaceholder() {
+      if (this.provinceLoading && this.provinceOptions.length === 0) {
+        return '加载省份中...'
       }
-      if (this.loading && this.options.length === 0) {
-        return '加载行政区划中...'
+      return this.placeholder || '请选择省'
+    },
+    cityPlaceholder() {
+      if (!this.provinceCode) {
+        return '请先选择省'
       }
-      return this.placeholder
+      return this.cityLoading ? '加载城市中...' : '请选择市'
     },
-    selectOptions() {
-      return buildRegionSelectOptions(this.options, this.selectedValue, this.regionName)
+    countyPlaceholder() {
+      if (!this.cityCode) {
+        return '请先选择市'
+      }
+      return this.countyLoading ? '加载区县中...' : '请选择区县'
     },
-    showHint() {
-      return this.catalogUnavailable || this.noMatch
+    manualPlaceholder() {
+      return '请输入6位行政区划代码'
+    },
+    provinceSelectValue() {
+      if (this.provinceCode) {
+        return this.provinceCode
+      }
+      if (this.backfillIncomplete && this.selectedValue) {
+        return this.selectedValue
+      }
+      return ''
+    },
+    provinceSelectOptions() {
+      return buildRegionCascadeSelectOptions(this.provinceOptions, this.provinceSelectValue, this.fallbackLabel)
+    },
+    citySelectValue() {
+      if (this.cityCode) {
+        return this.cityCode
+      }
+      if (this.provinceCode && this.backfillIncomplete && this.selectedValue) {
+        return this.selectedValue
+      }
+      return ''
+    },
+    citySelectOptions() {
+      return buildRegionCascadeSelectOptions(this.cityOptions, this.citySelectValue, this.fallbackLabel)
+    },
+    countySelectValue() {
+      if (this.countyCode) {
+        return this.countyCode
+      }
+      if (this.cityCode && this.backfillIncomplete && this.selectedValue) {
+        return this.selectedValue
+      }
+      return ''
+    },
+    countySelectOptions() {
+      return buildRegionCascadeSelectOptions(this.countyOptions, this.countySelectValue, this.fallbackLabel)
     },
     hintText() {
-      if (this.catalogUnavailable) {
-        return '行政区划数据暂不可用，可手动输入 6 位行政区划代码'
+      if (this.cascadeUnavailable) {
+        if (this.selectedValue) {
+          return this.unavailableMessage + '；当前：' + this.fallbackLabel
+        }
+        return this.unavailableMessage
       }
-      return '未找到匹配的行政区划，可更换关键词或清空后重试'
+      if (this.backfillIncomplete && this.selectedValue) {
+        return REGION_FALLBACK_HINT_PREFIX + this.fallbackLabel
+      }
+      return ''
+    },
+    showHint() {
+      return this.hintText !== ''
+    }
+  },
+  watch: {
+    value(newVal) {
+      const next = normalizeRegionCode(newVal)
+      if (next === normalizeRegionCode(this.countyCode)) {
+        return
+      }
+      if (next === '') {
+        this.resetCascadeState()
+        this.manualMode = false
+        if (this.provinceOptions.length === 0 && !this.provinceLoading) {
+          this.loadProvinces()
+        }
+        return
+      }
+      this.resetCascadeState()
+      this.backfillFromAdcode(next)
     }
   },
   created() {
-    this.loadRegions('')
-  },
-  beforeDestroy() {
-    if (this.remoteTimer) {
-      clearTimeout(this.remoteTimer)
-      this.remoteTimer = null
-    }
+    this.initialize()
   },
   methods: {
-    levelLabel(level) {
-      return optionLabel(REGION_LEVEL_OPTIONS, level)
+    initialize() {
+      this.manualMode = false
+      this.loadProvinces().then(() => {
+        if (this.selectedValue) {
+          this.backfillFromAdcode(this.selectedValue)
+        }
+      })
     },
-    levelTagType(level) {
-      return optionTag(REGION_LEVEL_OPTIONS, level)
+    fetchRegionOptions(level, parentCode) {
+      const params = buildRegionOptionsParams(level, parentCode)
+      if (!params) {
+        return Promise.resolve({ ok: false, skipped: true, stale: false, list: [] })
+      }
+      const seq = ++this.requestSeq[level]
+      return listRegionOptions(normalizeQuery(params)).then(response => {
+        if (seq !== this.requestSeq[level]) {
+          return { ok: false, stale: true, list: [] }
+        }
+        return { ok: true, stale: false, list: normalizeRegionOptions(response && response.data) }
+      }).catch(() => {
+        if (seq !== this.requestSeq[level]) {
+          return { ok: false, stale: true, list: [] }
+        }
+        return { ok: false, stale: false, list: [] }
+      })
     },
-    handleSelectInput(value) {
-      const code = value === null || value === undefined ? '' : String(value).trim()
-      this.$emit('input', code)
+    loadProvinces() {
+      this.provinceLoading = true
+      this.provinceFailed = false
+      this.provinceEmpty = false
+      return this.fetchRegionOptions('PROVINCE').then(res => {
+        if (res.stale) {
+          return res
+        }
+        this.provinceLoading = false
+        this.provinceOptions = res.list || []
+        this.provinceFailed = !res.ok
+        this.provinceEmpty = res.ok && this.provinceOptions.length === 0
+        return res
+      })
+    },
+    loadCities(provinceCode) {
+      const params = buildRegionOptionsParams('CITY', provinceCode)
+      this.cityFailed = false
+      this.cityEmpty = false
+      if (!params) {
+        this.cityLoading = false
+        this.cityOptions = []
+        this.cityEmpty = true
+        return Promise.resolve({ ok: true, skipped: true, stale: false, list: [] })
+      }
+      this.cityLoading = true
+      return this.fetchRegionOptions('CITY', provinceCode).then(res => {
+        if (res.stale) {
+          return res
+        }
+        this.cityLoading = false
+        this.cityOptions = res.list || []
+        this.cityFailed = !res.ok
+        this.cityEmpty = res.ok && this.cityOptions.length === 0
+        return res
+      })
+    },
+    loadCounties(cityCode) {
+      const params = buildRegionOptionsParams('COUNTY', cityCode)
+      this.countyFailed = false
+      this.countyEmpty = false
+      if (!params) {
+        this.countyLoading = false
+        this.countyOptions = []
+        this.countyEmpty = true
+        return Promise.resolve({ ok: true, skipped: true, stale: false, list: [] })
+      }
+      this.countyLoading = true
+      return this.fetchRegionOptions('COUNTY', cityCode).then(res => {
+        if (res.stale) {
+          return res
+        }
+        this.countyLoading = false
+        this.countyOptions = res.list || []
+        this.countyFailed = !res.ok
+        this.countyEmpty = res.ok && this.countyOptions.length === 0
+        return res
+      })
+    },
+    resetCascadeState() {
+      this.backfillSeq++
+      this.requestSeq.CITY++
+      this.requestSeq.COUNTY++
+      this.provinceCode = ''
+      this.cityCode = ''
+      this.countyCode = ''
+      this.cityOptions = []
+      this.countyOptions = []
+      this.cityFailed = false
+      this.cityEmpty = false
+      this.countyFailed = false
+      this.countyEmpty = false
+      this.cityLoading = false
+      this.countyLoading = false
+      this.backfillIncomplete = false
+    },
+    backfillFromAdcode(adcode) {
+      const token = ++this.backfillSeq
+      const raw = normalizeRegionCode(adcode)
+      const parsed = parseRegionAdcode(raw)
+      if (!parsed) {
+        this.provinceCode = ''
+        this.cityCode = ''
+        this.countyCode = ''
+        this.cityOptions = []
+        this.countyOptions = []
+        this.backfillIncomplete = Boolean(raw)
+        return
+      }
+      this.backfillIncomplete = false
+      const hasProvince = this.provinceOptions.length > 0 && !this.provinceFailed && !this.provinceEmpty
+      const provincePromise = hasProvince ? Promise.resolve({ ok: true, list: this.provinceOptions }) : this.loadProvinces()
+      provincePromise.then(provinceRes => {
+        if (token !== this.backfillSeq) {
+          return null
+        }
+        const province = provinceRes && provinceRes.ok
+          ? matchRegionOption(this.provinceOptions, parsed.provinceCode, 'PROVINCE')
+          : null
+        if (!province) {
+          this.provinceCode = ''
+          this.cityCode = ''
+          this.countyCode = ''
+          this.cityOptions = []
+          this.countyOptions = []
+          this.backfillIncomplete = true
+          return null
+        }
+        this.provinceCode = String(province.value)
+        return this.loadCities(this.provinceCode).then(cityRes => {
+          if (token !== this.backfillSeq) {
+            return null
+          }
+          const city = cityRes && cityRes.ok
+            ? matchRegionOption(this.cityOptions, parsed.cityCode, 'CITY')
+            : null
+          if (!city) {
+            this.cityCode = ''
+            this.countyCode = ''
+            this.countyOptions = []
+            this.backfillIncomplete = true
+            return null
+          }
+          this.cityCode = String(city.value)
+          return this.loadCounties(this.cityCode).then(countyRes => {
+            if (token !== this.backfillSeq) {
+              return null
+            }
+            const county = countyRes && countyRes.ok
+              ? matchRegionOption(this.countyOptions, parsed.adcode, 'COUNTY')
+              : null
+            if (!county) {
+              this.countyCode = ''
+              this.backfillIncomplete = true
+              return null
+            }
+            this.countyCode = String(county.value)
+            this.backfillIncomplete = false
+            return null
+          })
+        })
+      })
+    },
+    emitRegionClear() {
+      this.$emit('input', '')
+      this.$emit('region-change', null)
+    },
+    handleProvinceChange(value) {
+      const code = normalizeRegionCode(value)
+      this.backfillSeq++
+      this.requestSeq.CITY++
+      this.requestSeq.COUNTY++
+      this.backfillIncomplete = false
+      this.provinceCode = code
+      this.cityCode = ''
+      this.countyCode = ''
+      this.cityOptions = []
+      this.countyOptions = []
+      this.cityFailed = false
+      this.cityEmpty = false
+      this.countyFailed = false
+      this.countyEmpty = false
+      this.cityLoading = false
+      this.countyLoading = false
+      this.emitRegionClear()
       if (!code) {
+        return
+      }
+      this.loadCities(code)
+    },
+    handleCityChange(value) {
+      const code = normalizeRegionCode(value)
+      this.backfillSeq++
+      this.requestSeq.COUNTY++
+      this.backfillIncomplete = false
+      this.cityCode = code
+      this.countyCode = ''
+      this.countyOptions = []
+      this.countyFailed = false
+      this.countyEmpty = false
+      this.countyLoading = false
+      this.emitRegionClear()
+      if (!code) {
+        return
+      }
+      this.loadCounties(code)
+    },
+    handleCountyChange(value) {
+      const code = normalizeRegionCode(value)
+      this.backfillSeq++
+      this.countyCode = code
+      if (!code) {
+        this.backfillIncomplete = false
+        this.emitRegionClear()
+        return
+      }
+      this.backfillIncomplete = false
+      const hit = this.countyOptions.find(item => String(item.value) === code)
+      const selection = hit
+        ? buildRegionSelectionPayload(hit)
+        : buildRegionSelectionPayload({
+          code: code,
+          name: this.regionName,
+          fullName: this.regionName,
+          level: 'COUNTY'
+        })
+      if (!selection) {
+        this.emitRegionClear()
+        return
+      }
+      this.$emit('input', selection.adcode)
+      this.$emit('region-change', selection)
+    },
+    handleManualInput(value) {
+      const raw = value === null || value === undefined ? '' : String(value)
+      this.$emit('input', raw)
+      if (raw.trim() === '') {
+        this.countyCode = ''
+        this.backfillIncomplete = false
         this.$emit('region-change', null)
         return
       }
-      const hit = this.options.find(item => String(item.value) === code)
-      if (hit) {
-        this.$emit('region-change', applyRegionSelection(hit))
-      }
+      this.backfillIncomplete = false
     },
-    handleManualInput(value) {
-      const code = value === null || value === undefined ? '' : String(value)
-      this.$emit('input', code)
-      if (code.trim() === '') {
-        this.$emit('region-change', null)
+    toggleManualMode() {
+      if (this.manualActive) {
+        this.manualMode = false
+        this.retryCascade()
+        return
       }
+      this.manualMode = true
     },
-    handleFocus() {
-      if (this.options.length === 0 && !this.loading) {
-        this.loadRegions('')
-      }
-    },
-    handleVisibleChange(visible) {
-      if (visible && this.options.length === 0 && !this.loading) {
-        this.loadRegions('')
-      }
-    },
-    remoteSearch(keyword) {
-      if (this.remoteTimer) {
-        clearTimeout(this.remoteTimer)
-      }
-      this.remoteTimer = setTimeout(() => {
-        this.remoteTimer = null
-        this.loadRegions(keyword)
-      }, REGION_SEARCH_DEBOUNCE)
-    },
-    loadRegions(keyword) {
-      const params = buildRegionSearchParams(keyword)
-      const text = params.keyword
-      const seq = ++this.requestSeq
-      this.loading = true
-      listRegionOptions(normalizeQuery(params)).then(response => {
-        if (seq !== this.requestSeq) {
-          return
-        }
-        const data = response && response.data
-        this.options = normalizeRegionOptions(data)
-        this.loadFailed = false
-        if (text === '') {
-          this.catalogEmpty = this.options.length === 0
-          this.noMatch = false
-        } else {
-          this.noMatch = this.options.length === 0
-          if (this.options.length > 0) {
-            this.catalogEmpty = false
+    retryCascade() {
+      if (this.provinceOptions.length === 0 || this.provinceFailed || this.provinceEmpty) {
+        this.loadProvinces().then(() => {
+          if (this.selectedValue) {
+            this.backfillFromAdcode(this.selectedValue)
           }
-        }
-      }).catch(() => {
-        if (seq !== this.requestSeq) {
-          return
-        }
-        if (this.options.length === 0) {
-          this.loadFailed = true
-          this.catalogEmpty = true
-        }
-        this.noMatch = false
-      }).finally(() => {
-        if (seq === this.requestSeq) {
-          this.loading = false
-        }
-      })
+        })
+        return
+      }
+      if (this.selectedValue) {
+        this.backfillFromAdcode(this.selectedValue)
+        return
+      }
+      if (this.provinceCode && (this.cityFailed || this.cityEmpty || this.cityOptions.length === 0)) {
+        this.loadCities(this.provinceCode)
+        return
+      }
+      if (this.cityCode && (this.countyFailed || this.countyEmpty || this.countyOptions.length === 0)) {
+        this.loadCounties(this.cityCode)
+      }
     }
   }
 }
@@ -228,9 +537,18 @@ export default {
   width: 100%;
 }
 
-.es-region-option {
-  display: inline-flex;
+.es-region-cascade {
+  display: flex;
   align-items: center;
+}
+
+.es-region-cascade-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.es-region-cascade-item + .es-region-cascade-item {
+  margin-left: 8px;
 }
 
 .es-region-hint {

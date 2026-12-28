@@ -844,3 +844,227 @@ export function buildRegionSelectOptions(options, adcode, regionName) {
   })
   return list
 }
+
+/**
+ * 行政区划三级联动（IOV-ES-DSN-CR-002 v0.3）：
+ * 省→市→区级联加载、编辑回填路径解析、选项兜底与降级判断纯函数。
+ * 契约：level=PROVINCE 忽略 parentCode；CITY parentCode=2位省码；COUNTY parentCode=4位市码；limit 上限 50。
+ */
+export const REGION_CASCADE_LIMIT = 50
+export const REGION_CASCADE_LEVELS = ['PROVINCE', 'CITY', 'COUNTY']
+export const REGION_CITY_UNAVAILABLE_MESSAGE = '该省下属市级行政区划加载失败或为空，可手动输入 6 位行政区划代码'
+export const REGION_COUNTY_UNAVAILABLE_MESSAGE = '该市下属区县行政区划加载失败或为空，可手动输入 6 位行政区划代码'
+export const REGION_FALLBACK_HINT_PREFIX = '未匹配到完整行政区划，已保留当前值：'
+
+export function normalizeRegionCode(value) {
+  if (value === null || value === undefined) {
+    return ''
+  }
+  return String(value).trim()
+}
+
+/**
+ * 区划加载参数：按 level 生成 level/parentCode/limit；非法 level 或不匹配 parentCode 返回 null（不发起请求）。
+ */
+export function buildRegionOptionsParams(level, parentCode, limit) {
+  const lvl = normalizeRegionCode(level).toUpperCase()
+  if (REGION_CASCADE_LEVELS.indexOf(lvl) === -1) {
+    return null
+  }
+  let size = Number(limit)
+  if (!isFinite(size) || size <= 0) {
+    size = REGION_CASCADE_LIMIT
+  }
+  size = Math.floor(size)
+  if (size > REGION_CASCADE_LIMIT) {
+    size = REGION_CASCADE_LIMIT
+  }
+  const params = {
+    level: lvl,
+    limit: size
+  }
+  if (lvl === 'PROVINCE') {
+    return params
+  }
+  const raw = normalizeRegionCode(parentCode)
+  const need = lvl === 'CITY' ? 2 : 4
+  if (!new RegExp('^\\d{' + need + ',}$').test(raw)) {
+    return null
+  }
+  params.parentCode = raw.slice(0, need)
+  return params
+}
+
+/**
+ * 拆分 6 位 adcode：省码=前 2 位、市码=前 4 位、区县码=全 6 位；非 6 位数字返回 null。
+ */
+export function parseRegionAdcode(adcode) {
+  const raw = normalizeRegionCode(adcode)
+  if (!/^\d{6}$/.test(raw)) {
+    return null
+  }
+  return {
+    adcode: raw,
+    provinceCode: raw.slice(0, 2),
+    cityCode: raw.slice(0, 4),
+    countyCode: raw
+  }
+}
+
+/**
+ * 在层级选项列表中匹配：省按前 2 位、市按前 4 位、区县按 6 位全码精确匹配。
+ */
+export function matchRegionOption(options, code, level) {
+  const list = Array.isArray(options) ? options : []
+  const raw = normalizeRegionCode(code)
+  if (!raw) {
+    return null
+  }
+  const lvl = normalizeRegionCode(level).toUpperCase()
+  if (lvl === 'PROVINCE') {
+    const prefix = raw.slice(0, 2)
+    return list.find(item => item && regionCodeOf(item).slice(0, 2) === prefix) || null
+  }
+  if (lvl === 'CITY') {
+    const prefix = raw.slice(0, 4)
+    return list.find(item => item && regionCodeOf(item).slice(0, 4) === prefix) || null
+  }
+  if (lvl === 'COUNTY') {
+    return list.find(item => item && regionCodeOf(item) === raw) || null
+  }
+  return null
+}
+
+/**
+ * 编辑回填路径解析：根据 adcode 在省/市/区列表中定位完整路径；未命中时标记缺失层级与兜底 label。
+ */
+export function resolveRegionBackfillPath(adcode, regionName, provinces, cities, counties) {
+  const raw = normalizeRegionCode(adcode)
+  const fallbackLabel = formatRegionFallbackLabel(raw, regionName)
+  const parsed = parseRegionAdcode(raw)
+  if (!parsed) {
+    return {
+      valid: false,
+      adcode: raw,
+      parsed: null,
+      province: null,
+      city: null,
+      county: null,
+      complete: false,
+      missingLevel: 'COUNTY',
+      fallbackLabel: fallbackLabel
+    }
+  }
+  const province = matchRegionOption(provinces, parsed.provinceCode, 'PROVINCE')
+  const city = province ? matchRegionOption(cities, parsed.cityCode, 'CITY') : null
+  const county = city ? matchRegionOption(counties, parsed.adcode, 'COUNTY') : null
+  let missingLevel = ''
+  if (!province) {
+    missingLevel = 'PROVINCE'
+  } else if (!city) {
+    missingLevel = 'CITY'
+  } else if (!county) {
+    missingLevel = 'COUNTY'
+  }
+  return {
+    valid: true,
+    adcode: raw,
+    parsed: parsed,
+    province: province,
+    city: city,
+    county: county,
+    complete: missingLevel === '',
+    missingLevel: missingLevel,
+    fallbackLabel: fallbackLabel
+  }
+}
+
+/**
+ * 选中区县（含无区县地市合成虚拟县节点）回填事件 payload：adcode/regionName + 区划元数据。
+ */
+export function buildRegionSelectionPayload(region) {
+  const code = regionCodeOf(region)
+  if (!code) {
+    return null
+  }
+  const selection = applyRegionSelection(region)
+  return {
+    adcode: selection.adcode,
+    regionName: selection.regionName,
+    code: code,
+    name: trimOrNull(region.name) || '',
+    fullName: trimOrNull(region.fullName) || selection.regionName,
+    level: trimOrNull(region.level) || '',
+    provinceCode: trimOrNull(region.provinceCode) || '',
+    cityCode: trimOrNull(region.cityCode) || '',
+    provinceName: trimOrNull(region.provinceName) || '',
+    cityName: trimOrNull(region.cityName) || ''
+  }
+}
+
+export function isRegionLevelUnavailable(state) {
+  const st = state || {}
+  if (st.loading) {
+    return false
+  }
+  return Boolean(st.failed || st.empty)
+}
+
+/**
+ * 三级联动任一层加载失败/为空即视为降级（加载中不算不可用，避免闪烁切换手工输入）。
+ */
+export function isRegionCascadeUnavailable(states) {
+  const s = states || {}
+  if (isRegionLevelUnavailable(s.province)) {
+    return true
+  }
+  if (normalizeRegionCode(s.provinceCode) && isRegionLevelUnavailable(s.city)) {
+    return true
+  }
+  if (normalizeRegionCode(s.cityCode) && isRegionLevelUnavailable(s.county)) {
+    return true
+  }
+  return false
+}
+
+export function resolveRegionUnavailableMessage(states) {
+  const s = states || {}
+  if (isRegionLevelUnavailable(s.province)) {
+    return REGION_UNAVAILABLE_MESSAGE
+  }
+  if (normalizeRegionCode(s.provinceCode) && isRegionLevelUnavailable(s.city)) {
+    return REGION_CITY_UNAVAILABLE_MESSAGE
+  }
+  if (normalizeRegionCode(s.cityCode) && isRegionLevelUnavailable(s.county)) {
+    return REGION_COUNTY_UNAVAILABLE_MESSAGE
+  }
+  return ''
+}
+
+/**
+ * 级联下拉选项兜底：当前已选值不在选项列表中时置顶一个兜底选项，避免编辑回填/未命中时显示为空。
+ */
+export function buildRegionCascadeSelectOptions(options, selectedValue, fallbackLabel) {
+  const list = Array.isArray(options) ? options.slice() : []
+  const current = normalizeRegionCode(selectedValue)
+  if (!current) {
+    return list
+  }
+  if (list.some(item => item && String(item.value) === current)) {
+    return list
+  }
+  const label = trimOrNull(fallbackLabel) || current
+  list.unshift({
+    value: current,
+    code: current,
+    name: '',
+    fullName: '',
+    level: '',
+    provinceCode: '',
+    cityCode: '',
+    provinceName: '',
+    cityName: '',
+    label: label
+  })
+  return list
+}
