@@ -180,7 +180,25 @@
               <template v-if="isKnownType(component.type)">
                 <div class="component-config">
                   <el-form :inline="true" size="mini" class="config-form">
-                    <el-form-item label="标题文案 key">
+                    <el-form-item v-if="component.type === 'SERVICE_ENERGY'" label="标题文案 key">
+                      <el-select
+                        v-model="component.titleKey"
+                        clearable
+                        :disabled="!canEdit"
+                        placeholder="不显示标题行（可清空）"
+                        style="width: 220px"
+                      >
+                        <el-option
+                          v-for="key in metadata.energyTitleKeys"
+                          :key="key"
+                          :label="key"
+                          :value="key"
+                        />
+                      </el-select>
+                      <span class="config-hint">选项来自 metadata energyTitleKeys（仅 service_energy_title），可清空=不显示标题行</span>
+                      <span v-if="energyTitleError(component)" class="config-error">{{ energyTitleError(component) }}</span>
+                    </el-form-item>
+                    <el-form-item v-else label="标题文案 key">
                       <el-input
                         v-model="component.titleKey"
                         :disabled="!canEdit"
@@ -253,6 +271,44 @@
                         />
                       </el-form-item>
                     </template>
+                    <template v-else-if="component.type === 'SERVICE_ENERGY'">
+                      <el-form-item label="是否展示">
+                        <el-switch v-model="component.visible" :disabled="!canEdit" />
+                        <span class="config-hint">默认展示（visible=true）</span>
+                      </el-form-item>
+                      <el-form-item label="搜索半径（米）">
+                        <el-input
+                          v-model="component.radiusMeters"
+                          :disabled="!canEdit"
+                          placeholder="100–50000，默认 5000"
+                          style="width: 140px"
+                        />
+                        <span class="config-hint">
+                          整数 {{ metadata.energyRadiusMeters.min }}–{{ metadata.energyRadiusMeters.max }} 米，默认仅缺省补齐 {{ metadata.energyRadiusMeters.default }}
+                        </span>
+                        <span v-if="energyRadiusError(component)" class="config-error">{{ energyRadiusError(component) }}</span>
+                      </el-form-item>
+                      <el-form-item label="仅展示可用站点">
+                        <el-switch v-model="component.onlyAvailable" :disabled="!canEdit" />
+                        <span class="config-hint">默认关闭（false）</span>
+                      </el-form-item>
+                      <el-form-item label="来源范围">
+                        <el-select
+                          v-model="component.sourceScope"
+                          :disabled="!canEdit"
+                          style="width: 180px"
+                        >
+                          <el-option
+                            v-for="scope in metadata.energySourceScopes"
+                            :key="scope"
+                            :label="energySourceScopeOptionLabel(scope)"
+                            :value="scope"
+                          />
+                        </el-select>
+                        <span class="config-hint">ALL / REAL / SIMULATED，默认 ALL</span>
+                        <span v-if="energySourceScopeError(component)" class="config-error">{{ energySourceScopeError(component) }}</span>
+                      </el-form-item>
+                    </template>
                   </el-form>
                   <div v-if="component.type === 'SERVICE_GRID'" class="props-editor">
                     <template v-if="metadata.gridPropsConfigured && metadata.gridPropsWhitelist.length > 0">
@@ -303,7 +359,7 @@
                   </div>
                 </div>
 
-                <template v-if="component.type !== 'SERVICE_NOTICE'">
+                <template v-if="component.type !== 'SERVICE_NOTICE' && component.type !== 'SERVICE_ENERGY'">
                   <div v-if="!component.items || component.items.length === 0" class="empty-items">
                     {{ component.type === 'SERVICE_BANNER' ? '暂无轮播条目，点击「添加条目」配置 imageUrl/titleKey/target' : '暂无入口条目，点击「添加条目」配置' }}
                   </div>
@@ -374,8 +430,12 @@
                     </span>
                   </div>
                 </template>
-                <div v-else class="notice-hint">
+                <div v-else-if="component.type === 'SERVICE_NOTICE'" class="notice-hint">
                   公告组件为纯静态（titleKey + bodyKey），无 items，不允许实时数据源。
+                </div>
+                <div v-else class="notice-hint">
+                  能源服务组件为动态零条目组件（items 恒为空）：不提供条目编辑；仅配置标题/是否展示/搜索半径/是否仅可用/来源范围。
+                  预览仅展示占位与配置摘要，不请求定位与站点数据。
                 </div>
               </template>
               <div v-else class="unknown-hint">
@@ -656,6 +716,14 @@
               <span>bodyKey={{ component.bodyKey || '-' }}</span>
               <span>纯静态公告，无条目</span>
             </div>
+            <div v-if="component.type === 'SERVICE_ENERGY'" class="snapshot-item">
+              <span>titleKey={{ component.titleKey || '-' }}</span>
+              <span>visible={{ component.visible !== false }}</span>
+              <span>radiusMeters={{ component.radiusMeters }}</span>
+              <span>onlyAvailable={{ component.onlyAvailable === true }}</span>
+              <span>sourceScope={{ component.sourceScope || 'ALL' }}</span>
+              <span>动态零条目组件，无 items</span>
+            </div>
             <div
               v-for="(item, ii) in component.items || []"
               :key="item.itemId || (item.entryKey + '-' + ii)"
@@ -727,6 +795,12 @@ import {
   resolveServiceError,
   resolveServiceErrorPlan
 } from '@/utils/cms/serviceError'
+import {
+  validateEnergyTitleKey,
+  validateEnergyRadiusMeters,
+  validateEnergySourceScope,
+  energySourceScopeLabel
+} from '@/utils/cms/serviceEnergy'
 import {
   createPublishForm,
   validatePublishForm,
@@ -1023,6 +1097,21 @@ export default {
     conditionSummary(conditions) {
       return conditionsSummary(conditions, this.metadata)
     },
+    energyTitleError(component) {
+      const result = validateEnergyTitleKey(component && component.titleKey, this.metadata)
+      return result.valid ? '' : result.message
+    },
+    energyRadiusError(component) {
+      const result = validateEnergyRadiusMeters(component && component.radiusMeters, this.metadata)
+      return result.valid ? '' : result.message
+    },
+    energySourceScopeError(component) {
+      const result = validateEnergySourceScope(component && component.sourceScope, this.metadata)
+      return result.valid ? '' : result.message
+    },
+    energySourceScopeOptionLabel(scope) {
+      return energySourceScopeLabel(scope, 'zh-CN')
+    },
     formatTime(value) {
       return formatDisplayTime(value)
     },
@@ -1100,6 +1189,10 @@ export default {
       }
       const component = this.page.components[componentIndex]
       if (!component) return
+      if (component.type === 'SERVICE_ENERGY') {
+        this.$modal.msgError('能源服务组件为动态零条目组件，不支持条目编辑')
+        return
+      }
       if (this.maxItemsReached(component)) {
         this.$modal.msgError('每个组件最多 ' + this.metadata.maxItemsPerComponent + ' 条')
         return
@@ -1524,6 +1617,12 @@ export default {
 .config-hint {
   font-size: 12px;
   color: #909399;
+}
+.config-error {
+  margin-left: 6px;
+  font-size: 12px;
+  color: #f56c6c;
+  line-height: 1.6;
 }
 .prop-item {
   display: inline-flex;

@@ -627,11 +627,14 @@ export function applyTargetingPreview(draft, context, metadata, options) {
       })
       return
     }
-    if (!componentVisible) {
+    if (!componentVisible || (component.type === 'SERVICE_ENERGY' &&
+      (component.visible === false || component.visible === 'false'))) {
       hiddenComponentCount += 1
       return
     }
-    const rawItems = component.type === 'SERVICE_NOTICE' ? [] : (component.items || [])
+    const rawItems = component.type === 'SERVICE_NOTICE' || component.type === 'SERVICE_ENERGY'
+      ? []
+      : (component.items || [])
     const visibleItems = []
     rawItems.forEach(item => {
       const visible = ignoreConditions || evaluateConditions(item.conditions, context, metadata)
@@ -658,7 +661,8 @@ export function applyTargetingPreview(draft, context, metadata, options) {
 }
 
 function isKnownServiceComponentType(type) {
-  return type === 'SERVICE_GRID' || type === 'SERVICE_BANNER' || type === 'SERVICE_NOTICE'
+  return type === 'SERVICE_GRID' || type === 'SERVICE_BANNER' ||
+    type === 'SERVICE_NOTICE' || type === 'SERVICE_ENERGY'
 }
 
 /**

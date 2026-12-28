@@ -26,7 +26,7 @@
             未知组件类型 {{ component.type || '（空）' }} 已忽略（降级提示，不影响其余区块）
           </div>
           <template v-else>
-            <div v-if="component.titleKey" class="phone-component-title">{{ component.titleKey }}</div>
+            <div v-if="componentTitle(component)" class="phone-component-title">{{ componentTitle(component) }}</div>
             <template v-if="component.type === 'SERVICE_GRID'">
               <div class="preview-grid" :style="gridStyle(component)">
                 <div
@@ -77,6 +77,33 @@
                 <div class="notice-hint">纯静态公告 · 无实时数据 · 无条目</div>
               </div>
             </template>
+            <template v-else-if="component.type === 'SERVICE_ENERGY'">
+              <div class="preview-energy">
+                <div class="energy-placeholder">
+                  <div class="energy-placeholder-icon">
+                    <i class="el-icon-lightning" />
+                  </div>
+                  <div class="energy-placeholder-body">
+                    <div class="energy-placeholder-title">{{ energySummary(component).placeholderText || '能源服务组件' }}</div>
+                    <div class="energy-placeholder-hint">{{ energySummary(component).placeholderHint }}</div>
+                  </div>
+                </div>
+                <div class="energy-summary">
+                  <div class="energy-summary-row">
+                    <span class="energy-summary-label">{{ energySummary(component).radiusLabel }}</span>
+                    <span class="energy-summary-value">{{ energySummary(component).radiusText }}</span>
+                  </div>
+                  <div class="energy-summary-row">
+                    <span class="energy-summary-label">{{ energySummary(component).availabilityLabel }}</span>
+                    <span class="energy-summary-value">{{ energySummary(component).onlyAvailableText }}</span>
+                  </div>
+                  <div class="energy-summary-row">
+                    <span class="energy-summary-label">{{ energySummary(component).sourceScopeLabel }}</span>
+                    <span class="energy-summary-value">{{ energySummary(component).sourceScopeText }}</span>
+                  </div>
+                </div>
+              </div>
+            </template>
           </template>
         </div>
       </div>
@@ -92,6 +119,8 @@
 </template>
 
 <script>
+import { resolveEnergyConfigSummary } from '@/utils/cms/serviceEnergy'
+
 export default {
   name: 'ServicePhonePreview',
   props: {
@@ -111,6 +140,21 @@ export default {
     }
   },
   methods: {
+    previewLocale() {
+      return (this.$i18n && this.$i18n.locale) || 'zh-CN'
+    },
+    componentTitle(component) {
+      if (!component) return ''
+      if (component.type === 'SERVICE_ENERGY') {
+        // 标题解析：zh 能源服务 / en Energy Service；titleKey 为空不显示标题行，缺失解析回退默认文案不展示原始 key
+        return resolveEnergyConfigSummary(component, this.previewLocale(), this.metadata).titleText
+      }
+      return component.titleKey || ''
+    },
+    energySummary(component) {
+      // 纯本地配置摘要（component.titleKey / radiusMeters / onlyAvailable / sourceScope），不请求任何定位或站点接口
+      return resolveEnergyConfigSummary(component || {}, this.previewLocale(), this.metadata)
+    },
     gridStyle(component) {
       const columns = Number(component.columns)
       const safeColumns = [2, 3, 4].includes(columns) ? columns : 4
@@ -277,6 +321,54 @@ export default {
   font-size: 10px;
   color: #7d7f85;
   margin-top: 6px;
+}
+.preview-energy {
+  background: #1f1f1f;
+  border-radius: 10px;
+  padding: 10px;
+}
+.energy-placeholder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed #3a3a3a;
+}
+.energy-placeholder-icon {
+  width: 38px;
+  height: 38px;
+  line-height: 38px;
+  text-align: center;
+  border-radius: 10px;
+  background: #2b2b2b;
+  color: #00a3bf;
+  font-size: 20px;
+}
+.energy-placeholder-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f0f0f0;
+}
+.energy-placeholder-hint {
+  font-size: 10px;
+  color: #909399;
+  margin-top: 2px;
+}
+.energy-summary {
+  padding-top: 8px;
+}
+.energy-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.energy-summary-label {
+  color: #909399;
+}
+.energy-summary-value {
+  color: #e6e6e6;
 }
 .preview-unsupported {
   border: 1px dashed #909399;

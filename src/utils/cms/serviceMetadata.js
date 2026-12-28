@@ -10,15 +10,20 @@ import {
   canonicalDimensionKey,
   normalizeOperatorList
 } from './serviceConditions.js'
+import { normalizeEnergyMetadata } from './serviceEnergy.js'
 
 export const SERVICE_PAGE_CODE = 'SERVICE'
 
-export const KNOWN_COMPONENT_TYPES = ['SERVICE_GRID', 'SERVICE_BANNER', 'SERVICE_NOTICE']
+// metadata 缺省时保持既有三类组件安全回退（新增 SERVICE_ENERGY 需由后端 metadata 下发）
+export const DEFAULT_COMPONENT_TYPES = ['SERVICE_GRID', 'SERVICE_BANNER', 'SERVICE_NOTICE']
+
+export const KNOWN_COMPONENT_TYPES = ['SERVICE_GRID', 'SERVICE_BANNER', 'SERVICE_NOTICE', 'SERVICE_ENERGY']
 
 export const COMPONENT_TYPE_LABELS = {
   SERVICE_GRID: '宫格入口',
   SERVICE_BANNER: '轮播横幅',
-  SERVICE_NOTICE: '公告说明'
+  SERVICE_NOTICE: '公告说明',
+  SERVICE_ENERGY: '能源服务组件'
 }
 
 export const TARGET_TYPE_CODES = ['NATIVE', 'H5', 'NONE']
@@ -238,7 +243,7 @@ export function normalizeOptions(list, valueKeys, labelKeys) {
 function normalizeComponentTypes(raw) {
   const source = raw.componentTypes || raw.components || raw.componentTypeList
   if (!source) {
-    return KNOWN_COMPONENT_TYPES.map(code => ({
+    return DEFAULT_COMPONENT_TYPES.map(code => ({
       value: code,
       label: COMPONENT_TYPE_LABELS[code] || code
     }))
@@ -696,6 +701,7 @@ export function normalizeServiceMetadata(raw) {
   if (!regionCodes.length && regionDim && Array.isArray(regionDim.options)) {
     regionCodes = regionDim.options.map(option => option.value)
   }
+  const energyMetadata = normalizeEnergyMetadata(source)
   return {
     raw: source,
     contractVersion: source.contractVersion || source.schemaVersion || source.version || '1',
@@ -791,6 +797,10 @@ export function normalizeServiceMetadata(raw) {
     bodyKeyWhitelist: bodyKeyWhitelist,
     bodyKeyWhitelistConfigured: bodyKeyWhitelist !== null && bodyKeyWhitelist.length > 0,
     regionCodes: regionCodes,
+    energyRadiusMeters: energyMetadata.energyRadiusMeters,
+    energySourceScopes: energyMetadata.energySourceScopes,
+    energyOnlyAvailableDefault: energyMetadata.energyOnlyAvailableDefault,
+    energyTitleKeys: energyMetadata.energyTitleKeys,
     entryKeyWhitelist: entryKeyWhitelist,
     entryKeyWhitelistConfigured: entryKeyWhitelistSource !== null && entryKeyWhitelist.length > 0,
     allowedEntryKeys: entryKeyWhitelist,

@@ -24,6 +24,18 @@ import {
   validateConditions,
   canonicalDimensionKey
 } from './serviceConditions.js'
+import {
+  SERVICE_ENERGY_TYPE,
+  collectEnergyConfigErrors,
+  resolveEnergyRadiusConstraints,
+  resolveEnergyOnlyAvailableDefault,
+  normalizeEnergyRadiusMeters,
+  normalizeEnergySourceScope,
+  normalizeEnergyBoolean,
+  serializeEnergyRadiusMeters,
+  formatEnergyRadius,
+  energySourceScopeLabel
+} from './serviceEnergy.js'
 
 export const SORT_STEP = 10
 export const SERVICE_PAGE_CODE = 'SERVICE'
@@ -303,6 +315,24 @@ export function normalizeComponent(component, metadata) {
       _localKey: source._localKey || createLocalKey('component')
     }
   }
+  if (type === SERVICE_ENERGY_TYPE) {
+    return {
+      componentId: source.componentId !== undefined ? source.componentId : null,
+      type: type,
+      sortNo: sortNo,
+      titleKey: pick(['titleKey'], '') || '',
+      visible: normalizeEnergyBoolean(pick(['visible'], undefined), true),
+      radiusMeters: normalizeEnergyRadiusMeters(pick(['radiusMeters'], undefined), meta),
+      onlyAvailable: normalizeEnergyBoolean(
+        pick(['onlyAvailable'], undefined),
+        resolveEnergyOnlyAvailableDefault(meta)
+      ),
+      sourceScope: normalizeEnergySourceScope(pick(['sourceScope'], undefined), meta),
+      conditions: conditions,
+      items: [],
+      _localKey: source._localKey || createLocalKey('component')
+    }
+  }
   if (type === 'SERVICE_BANNER') {
     const intervalRaw = pick(['intervalSeconds'], undefined)
     return {
@@ -389,6 +419,15 @@ export function createEmptyComponent(type, metadata) {
     return {
       ...component,
       bodyKey: ''
+    }
+  }
+  if (type === SERVICE_ENERGY_TYPE) {
+    return {
+      ...component,
+      visible: true,
+      radiusMeters: resolveEnergyRadiusConstraints(meta).default,
+      onlyAvailable: resolveEnergyOnlyAvailableDefault(meta),
+      sourceScope: 'ALL'
     }
   }
   return { ...component, _unknownType: true }
@@ -894,16 +933,27 @@ export function validateServiceDraft(draft, metadata) {
       return
     }
     const componentLabel = componentTypeLabel(component.type, meta) + '（第 ' + (componentIndex + 1) + ' 个）'
-    const titleError = validateKeyValue(component.titleKey, {
-      label: componentLabel + ' 标题文案 key titleKey',
-      maxLength: meta.maxTitleKeyLength,
-      pattern: COPY_KEY_PATTERN,
-      whitelist: meta.titleKeyWhitelist,
-      whitelistConfigured: meta.titleKeyWhitelistConfigured,
-      required: false
-    })
-    if (titleError) {
-      errors.push({ path: prefix + '.titleKey', field: 'titleKey', componentIndex: componentIndex, message: titleError })
+    if (component.type === SERVICE_ENERGY_TYPE) {
+      collectEnergyConfigErrors(component, meta).forEach(issue => {
+        errors.push({
+          path: prefix + '.' + issue.field,
+          field: issue.field,
+          componentIndex: componentIndex,
+          message: componentLabel + ' ' + issue.message
+        })
+      })
+    } else {
+      const titleError = validateKeyValue(component.titleKey, {
+        label: componentLabel + ' 标题文案 key titleKey',
+        maxLength: meta.maxTitleKeyLength,
+        pattern: COPY_KEY_PATTERN,
+        whitelist: meta.titleKeyWhitelist,
+        whitelistConfigured: meta.titleKeyWhitelistConfigured,
+        required: false
+      })
+      if (titleError) {
+        errors.push({ path: prefix + '.titleKey', field: 'titleKey', componentIndex: componentIndex, message: titleError })
+      }
     }
     validateGlobalConditions(component.conditions, meta, prefix + '.conditions', errors)
     if (component.type === 'SERVICE_GRID') {
@@ -980,7 +1030,7 @@ export function validateServiceDraft(draft, metadata) {
         })
       }
     }
-    if (component.type !== 'SERVICE_NOTICE') {
+    if (component.type !== 'SERVICE_NOTICE' && component.type !== SERVICE_ENERGY_TYPE) {
       const items = component.items || []
       if (items.length > meta.maxItemsPerComponent) {
         errors.push({
@@ -1101,6 +1151,18 @@ export function buildServiceDraftPayload(draft, metadata) {
           bodyKey: trimToNull(normalized.bodyKey)
         }
         componentPayload.items = []
+      } else if (normalized.type === SERVICE_ENERGY_TYPE) {
+        componentPayload.config = {
+          titleKey: trimToNull(normalized.titleKey),
+          visible: normalized.visible !== false && normalized.visible !== 'false',
+          radiusMeters: serializeEnergyRadiusMeters(normalized.radiusMeters, meta),
+          onlyAvailable: normalized.onlyAvailable === true || normalized.onlyAvailable === 'true',
+          sourceScope: normalized.sourceScope === undefined || normalized.sourceScope === null ||
+            (typeof normalized.sourceScope === 'string' && normalized.sourceScope.trim() === '')
+            ? 'ALL'
+            : normalized.sourceScope
+        }
+        componentPayload.items = []
       } else {
         // 未知类型保留原结构，config 透传，不编造新字段
         if (normalized.config !== undefined) {
@@ -1139,6 +1201,13 @@ export function componentSummary(component, metadata) {
   }
   if (component.type === 'SERVICE_NOTICE') {
     return label + ' · 纯静态公告'
+  }
+  if (component.type === SERVICE_ENERGY_TYPE) {
+    const radiusText = formatEnergyRadius(component.radiusMeters, 'zh-CN')
+    const onlyAvailable = component.onlyAvailable === true || component.onlyAvailable === 'true'
+    const scope = component.sourceScope || 'ALL'
+    return label + ' · 半径 ' + radiusText + ' · ' +
+      (onlyAvailable ? '仅展示可用站点' : '展示全部站点') + ' · 来源 ' + energySourceScopeLabel(scope, 'zh-CN')
   }
   return label
 }
@@ -1235,3 +1304,25 @@ export function buildPreviewRequestParams(context) {
   })
   return params
 }
+
+// 能源服务组件纯逻辑统一从 serviceEnergy.js 实现，此处透出便于页面与测试复用
+export {
+  SERVICE_ENERGY_TYPE,
+  ENERGY_RADIUS_FALLBACK,
+  ENERGY_SOURCE_SCOPES,
+  ENERGY_ONLY_AVAILABLE_DEFAULT,
+  ENERGY_TITLE_KEY,
+  ENERGY_TITLE_KEYS,
+  ENERGY_FIXED_COPY_KEYS,
+  ENERGY_COPY_KEYS,
+  resolveEnergyCopyText,
+  resolveEnergyTitle,
+  energySourceScopeLabel,
+  validateEnergyRadiusMeters,
+  validateEnergySourceScope,
+  validateEnergyTitleKey,
+  collectEnergyConfigErrors,
+  resolveEnergyConfigSummary,
+  formatEnergyRadius,
+  normalizeEnergyMetadata
+} from './serviceEnergy.js'
