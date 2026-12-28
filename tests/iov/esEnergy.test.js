@@ -1,0 +1,443 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const babel = require('@babel/core')
+
+const root = path.resolve(__dirname, '../..')
+const read = (...segments) => fs.readFileSync(path.join(root, ...segments), 'utf8')
+
+const helperPath = path.join(root, 'src/views/iov/es/esMeta.js')
+const transpiled = babel.transformFileSync(helperPath, {
+  babelrc: false,
+  configFile: false,
+  plugins: ['@babel/plugin-transform-modules-commonjs']
+})
+const helperModule = { exports: {} }
+// eslint-disable-next-line no-new-func
+new Function('module', 'exports', 'require', transpiled.code)(helperModule, helperModule.exports, require)
+
+const {
+  STATION_STATUS_OPTIONS,
+  BUSINESS_STATUS_OPTIONS,
+  ENTITY_STATUS_OPTIONS,
+  GUN_STATUS_OPTIONS,
+  SOURCE_TYPE_OPTIONS,
+  DEVICE_TYPE_OPTIONS,
+  OBJECT_TYPE_OPTIONS,
+  optionLabel,
+  optionTag,
+  actionLabel,
+  formatMoney,
+  isValidFee,
+  feeToNumberOrNull,
+  normalizeQuery,
+  normalizeOptions,
+  normalizeDateTime,
+  trimOrNull,
+  toNumberOrNull,
+  buildStationPayload,
+  buildPilePayload,
+  buildGunPayload,
+  buildPricePayload,
+  buildSourcePayload,
+  hasPermission,
+  canManualSetGunStatus,
+  isPriceKnown
+} = helperModule.exports
+
+const stationApi = read('src/api/iov/es/station.js')
+const pileApi = read('src/api/iov/es/pile.js')
+const gunApi = read('src/api/iov/es/gun.js')
+const gunStatusApi = read('src/api/iov/es/gunStatus.js')
+const priceApi = read('src/api/iov/es/price.js')
+const sourceApi = read('src/api/iov/es/source.js')
+const logApi = read('src/api/iov/es/log.js')
+const dictApi = read('src/api/iov/es/dict.js')
+
+const stationPage = read('src/views/iov/es/station/index.vue')
+const gunStatusPage = read('src/views/iov/es/gunStatus/index.vue')
+const sourcePage = read('src/views/iov/es/source/index.vue')
+const logPage = read('src/views/iov/es/log/index.vue')
+
+const ALL_PERMS = [
+  'iov:es:station:list',
+  'iov:es:station:query',
+  'iov:es:station:add',
+  'iov:es:station:edit',
+  'iov:es:station:publish',
+  'iov:es:station:offline',
+  'iov:es:station:delete',
+  'iov:es:pile:list',
+  'iov:es:pile:query',
+  'iov:es:pile:add',
+  'iov:es:pile:edit',
+  'iov:es:pile:enable',
+  'iov:es:pile:disable',
+  'iov:es:pile:delete',
+  'iov:es:gun:list',
+  'iov:es:gun:query',
+  'iov:es:gun:add',
+  'iov:es:gun:edit',
+  'iov:es:gun:enable',
+  'iov:es:gun:disable',
+  'iov:es:gun:delete',
+  'iov:es:gunStatus:list',
+  'iov:es:gunStatus:edit',
+  'iov:es:price:query',
+  'iov:es:price:edit',
+  'iov:es:source:list',
+  'iov:es:source:add',
+  'iov:es:source:edit',
+  'iov:es:log:query'
+]
+
+function extractPermissions(source) {
+  const result = []
+  const pattern = /v-hasPermi="\[([^\]]+)\]"/g
+  let matched = pattern.exec(source)
+  while (matched) {
+    const inner = matched[1]
+    const itemPattern = /'([^']+)'/g
+    let item = itemPattern.exec(inner)
+    while (item) {
+      result.push(item[1])
+      item = itemPattern.exec(inner)
+    }
+    matched = pattern.exec(source)
+  }
+  return result
+}
+
+test('API 契约：统一 /iov-es/api/mpt/energy 前缀、端点/方法/参数严格对齐 §3.2', () => {
+  for (const source of [stationApi, pileApi, gunApi, gunStatusApi, priceApi, sourceApi, logApi, dictApi]) {
+    assert.ok(source.includes("'/iov-es/api/mpt/energy'"), '管理端前缀必须为 /iov-es/api/mpt/energy')
+    assert.ok(source.includes("from '@/utils/request'"), '统一走 request 封装')
+  }
+
+  assert.ok(stationApi.includes("'/station/v1/list'") && stationApi.includes('method: \'get\''))
+  assert.ok(stationApi.includes("'/station/v1/' + stationId"))
+  assert.ok(stationApi.includes("method: 'post'") && stationApi.includes("method: 'put'") && stationApi.includes("method: 'delete'"))
+  assert.ok(stationApi.includes("'/publish'") && stationApi.includes("'/offline'"))
+  assert.ok(stationApi.includes('params: query'))
+
+  assert.ok(pileApi.includes("'/pile/v1/list'") && pileApi.includes("'/pile/v1/' + pileId"))
+  for (const suffix of ['/enable', '/disable']) {
+    assert.ok(pileApi.includes("'" + suffix + "'"), '桩端点缺少 ' + suffix)
+  }
+  assert.ok(gunApi.includes("'/gun/v1/list'") && gunApi.includes("'/gun/v1/' + gunId"))
+  for (const suffix of ['/enable', '/disable']) {
+    assert.ok(gunApi.includes("'" + suffix + "'"), '枪端点缺少 ' + suffix)
+  }
+  assert.ok(gunStatusApi.includes("'/gunStatus/v1/list'"))
+  assert.ok(gunStatusApi.includes("'/gunStatus/v1/' + gunId"))
+  assert.ok(gunStatusApi.includes('data: { status: status }'), '设置枪状态请求体仅 status')
+  assert.ok(priceApi.includes("'/price/v1/' + stationId"))
+  assert.ok(sourceApi.includes("'/source/v1/list'") && sourceApi.includes("'/source/v1'"))
+  assert.ok(logApi.includes("'/log/v1/list'"))
+  assert.ok(dictApi.includes("'/dict/interface-standard/options'"))
+})
+
+test('枚举文案与标签色覆盖 §7 全部受控值，未知值有兜底', () => {
+  assert.equal(optionLabel(STATION_STATUS_OPTIONS, 'DRAFT'), '草稿')
+  assert.equal(optionLabel(STATION_STATUS_OPTIONS, 'PUBLISHED'), '已上架')
+  assert.equal(optionLabel(STATION_STATUS_OPTIONS, 'OFFLINE'), '已下架')
+  assert.equal(optionTag(STATION_STATUS_OPTIONS, 'PUBLISHED'), 'success')
+  assert.equal(optionLabel(STATION_STATUS_OPTIONS, 'FUTURE'), 'FUTURE')
+  assert.equal(optionTag(STATION_STATUS_OPTIONS, 'FUTURE'), 'info')
+  assert.equal(optionLabel(STATION_STATUS_OPTIONS, null), '--')
+
+  assert.equal(optionLabel(BUSINESS_STATUS_OPTIONS, 'OPERATING'), '营业中')
+  assert.equal(optionLabel(BUSINESS_STATUS_OPTIONS, 'SUSPENDED'), '暂停营业')
+  assert.equal(optionLabel(BUSINESS_STATUS_OPTIONS, 'CLOSED'), '停业')
+  assert.equal(optionLabel(BUSINESS_STATUS_OPTIONS, 'UNKNOWN'), '未知')
+
+  assert.equal(optionLabel(ENTITY_STATUS_OPTIONS, 'ENABLED'), '启用')
+  assert.equal(optionLabel(ENTITY_STATUS_OPTIONS, 'DISABLED'), '停用')
+
+  assert.equal(optionLabel(GUN_STATUS_OPTIONS, 'IDLE'), '空闲')
+  assert.equal(optionLabel(GUN_STATUS_OPTIONS, 'IN_USE'), '使用中')
+  assert.equal(optionLabel(GUN_STATUS_OPTIONS, 'FAULT'), '故障')
+  assert.equal(optionLabel(GUN_STATUS_OPTIONS, 'OFFLINE'), '离线')
+  assert.equal(optionLabel(GUN_STATUS_OPTIONS, 'UNKNOWN'), '未知')
+
+  assert.equal(optionLabel(SOURCE_TYPE_OPTIONS, 'SELF_SIMULATED'), '自建模拟')
+  assert.equal(optionLabel(SOURCE_TYPE_OPTIONS, 'SELF_REAL'), '自建真实')
+  assert.equal(optionLabel(SOURCE_TYPE_OPTIONS, 'THIRD_PARTY'), '第三方')
+
+  assert.equal(optionLabel(DEVICE_TYPE_OPTIONS, 'AC'), '交流')
+  assert.equal(optionLabel(DEVICE_TYPE_OPTIONS, 'DC'), '直流')
+  assert.equal(optionLabel(DEVICE_TYPE_OPTIONS, 'AC_DC'), '交直流一体')
+  assert.equal(optionLabel(DEVICE_TYPE_OPTIONS, 'OTHER'), '其他')
+
+  assert.deepEqual(OBJECT_TYPE_OPTIONS.map(item => item.value),
+    ['STATION', 'PILE', 'GUN', 'PRICE', 'SOURCE', 'GUN_STATUS'])
+
+  assert.equal(actionLabel('CREATE'), '新增')
+  assert.equal(actionLabel('GUN_STATUS_SET'), '设置枪状态')
+  assert.equal(actionLabel('PRICE_UPDATE'), '更新价格')
+  assert.equal(actionLabel('SOURCE_CREATE'), '新增来源')
+  assert.equal(actionLabel('FUTURE_ACTION'), 'FUTURE_ACTION')
+  assert.equal(actionLabel(null), '--')
+})
+
+test('金额展示与精度校验：null=未知，非空固定两位小数，最多两位且非负', () => {
+  assert.equal(formatMoney(null), '未知')
+  assert.equal(formatMoney(undefined), '未知')
+  assert.equal(formatMoney(''), '未知')
+  assert.equal(formatMoney(1.2), '1.20')
+  assert.equal(formatMoney('0'), '0.00')
+  assert.equal(formatMoney(12.345), '12.35')
+
+  assert.equal(isValidFee(''), true)
+  assert.equal(isValidFee(null), true)
+  assert.equal(isValidFee('0'), true)
+  assert.equal(isValidFee('1.23'), true)
+  assert.equal(isValidFee('12.3'), true)
+  assert.equal(isValidFee('1.234'), false, '超过两位小数非法')
+  assert.equal(isValidFee('-1'), false, '负数非法')
+  assert.equal(isValidFee('abc'), false)
+  assert.equal(isValidFee('1000000'), false, '超过 DECIMAL(8,2) 上限')
+
+  assert.equal(feeToNumberOrNull(''), null)
+  assert.equal(feeToNumberOrNull(' 1.20 '), 1.2)
+  assert.equal(feeToNumberOrNull(0), 0)
+})
+
+test('查询参数与选项归一化：空值不传、字符串去空白、兼容多种选项结构', () => {
+  assert.deepEqual(normalizeQuery({
+    pageNum: 1,
+    nameKeyword: '  站点  ',
+    stationCode: '',
+    sourceId: null,
+    status: undefined,
+    adcode: '440300'
+  }), {
+    pageNum: 1,
+    nameKeyword: '站点',
+    adcode: '440300'
+  })
+
+  assert.deepEqual(normalizeOptions([{ value: 'GB/T 20234.3', label: 'GB/T 20234.3' }]),
+    [{ value: 'GB/T 20234.3', label: 'GB/T 20234.3' }])
+  assert.deepEqual(normalizeOptions([{ code: 'OTHER', name: '其他' }]),
+    [{ value: 'OTHER', label: '其他' }])
+  assert.deepEqual(normalizeOptions(['A', 'B']), [{ value: 'A', label: 'A' }, { value: 'B', label: 'B' }])
+  assert.deepEqual(normalizeOptions({ items: [{ value: 'A' }] }), [{ value: 'A', label: 'A' }])
+  assert.deepEqual(normalizeOptions(null), [])
+
+  assert.equal(normalizeDateTime('2026-12-28 10:00:00'), '2026-12-28T10:00:00')
+  assert.equal(normalizeDateTime(' 2026-12-28T10:00:00 '), '2026-12-28T10:00:00')
+  assert.equal(normalizeDateTime('   '), null)
+  assert.equal(trimOrNull('  x '), 'x')
+  assert.equal(trimOrNull('   '), null)
+  assert.equal(toNumberOrNull(''), null)
+  assert.equal(toNumberOrNull('113.944'), 113.944)
+  assert.equal(toNumberOrNull('abc'), null)
+})
+
+test('站点请求体：原始坐标+声明坐标系提交、空值转 null、编辑携带 id', () => {
+  const payload = buildStationPayload({
+    id: 12,
+    stationCode: ' ST-SZ-001 ',
+    sourceId: ' SELF-1 ',
+    stationName: ' 深圳湾充电站 ',
+    adcode: '440305',
+    regionName: '南山区',
+    address: ' 科技园 ',
+    longitude: '113.944123',
+    latitude: '22.533456',
+    coordinateSystem: 'GCJ02',
+    entranceLongitude: '113.9442',
+    entranceLatitude: '22.5335',
+    businessHours: '00:00-24:00',
+    servicePhone: '400-000-0000',
+    parkingInfo: '首小时免停',
+    businessStatus: 'OPERATING',
+    externalId: 'EXT-1',
+    sourceUpdateTime: '2026-12-28 10:00:00'
+  })
+  assert.equal(payload.id, 12)
+  assert.equal(payload.stationCode, 'ST-SZ-001')
+  assert.equal(payload.longitude, 113.944123)
+  assert.equal(payload.latitude, 22.533456)
+  assert.equal(payload.coordinateSystem, 'GCJ02')
+  assert.equal(payload.entranceLongitude, 113.9442)
+  assert.equal(payload.businessStatus, 'OPERATING')
+  assert.equal(payload.parkingInfo, '首小时免停')
+  assert.equal(payload.externalId, 'EXT-1')
+  assert.equal(payload.sourceUpdateTime, '2026-12-28T10:00:00', '时间入参统一转 ISO 本地时间（后端拒绝空格墙钟）')
+
+  const draft = buildStationPayload({ stationCode: 'ST-1' })
+  assert.equal(Object.prototype.hasOwnProperty.call(draft, 'id'), false, '新增不携带 id')
+  assert.equal(draft.stationName, null)
+  assert.equal(draft.longitude, null)
+  assert.equal(draft.businessStatus, null)
+  assert.equal(draft.sourceUpdateTime, null)
+})
+
+test('桩/枪/价格/来源请求体：字段对齐 §2，停车费不在价格接口', () => {
+  const pile = buildPilePayload({
+    id: 3,
+    stationId: 1,
+    pileCode: ' P-1 ',
+    pileName: ' 1号桩 ',
+    deviceType: 'DC',
+    ratedPower: '120.50',
+    manufacturer: '厂商',
+    sourceId: 'S1',
+    externalId: 'E1'
+  })
+  assert.equal(pile.id, 3)
+  assert.equal(pile.stationId, 1)
+  assert.equal(pile.pileCode, 'P-1')
+  assert.equal(pile.ratedPower, 120.5)
+  assert.equal(pile.deviceType, 'DC')
+
+  const gun = buildGunPayload({
+    id: 4,
+    pileId: 3,
+    gunCode: ' G-1 ',
+    interfaceStandard: 'GB/T 20234.3',
+    ratedPower: '60',
+    voltageRange: '500-750V',
+    currentRange: '0-250A',
+    sourceId: '',
+    externalId: null
+  })
+  assert.equal(gun.id, 4)
+  assert.equal(gun.pileId, 3)
+  assert.equal(gun.gunCode, 'G-1')
+  assert.equal(gun.ratedPower, 60)
+  assert.equal(gun.interfaceStandard, 'GB/T 20234.3')
+  assert.equal(gun.sourceId, null)
+  assert.equal(gun.externalId, null)
+
+  const price = buildPricePayload({
+    electricityFee: '1.20',
+    serviceFee: '',
+    effectiveTime: '2026-12-28T12:00:00',
+    priceDesc: ' 峰谷电价 ',
+    parkingInfo: '不应提交'
+  })
+  assert.deepEqual(price, {
+    electricityFee: 1.2,
+    serviceFee: null,
+    effectiveTime: '2026-12-28T12:00:00',
+    priceDesc: '峰谷电价'
+  })
+  assert.equal(Object.prototype.hasOwnProperty.call(price, 'parkingInfo'), false, '停车费在站点接口维护')
+
+  const source = buildSourcePayload({
+    id: 8,
+    sourceType: 'THIRD_PARTY',
+    sourceId: ' SRC-3 ',
+    sourceName: ' 第三方运营商 ',
+    sourceDesc: ' 说明 ',
+    externalOperatorId: 'OP-1',
+    contact: '13800000000'
+  })
+  assert.equal(source.id, 8)
+  assert.equal(source.sourceType, 'THIRD_PARTY')
+  assert.equal(source.sourceId, 'SRC-3')
+  assert.equal(source.sourceName, '第三方运营商')
+  assert.equal(source.externalOperatorId, 'OP-1')
+})
+
+test('权限与枪状态规则：29 条权限点全覆盖、真实来源不可手工设置、价格已知判定', () => {
+  const stationPerms = extractPermissions(stationPage)
+  const gunStatusPerms = extractPermissions(gunStatusPage)
+  const sourcePerms = extractPermissions(sourcePage)
+  const logPerms = extractPermissions(logPage)
+
+  for (const code of ALL_PERMS) {
+    const hit = stationPerms.includes(code) || gunStatusPerms.includes(code)
+      || sourcePerms.includes(code) || logPerms.includes(code)
+    assert.ok(hit, '页面未绑定权限码: ' + code)
+  }
+  assert.deepEqual(Array.from(new Set(stationPerms)).sort(),
+    ALL_PERMS.filter(code => !/^iov:es:(gunStatus|source|log):/.test(code)).sort(),
+    '站点页权限码应覆盖 station/pile/gun/price 共 23 条')
+  assert.deepEqual(Array.from(new Set(gunStatusPerms)).sort(),
+    ['iov:es:gunStatus:edit', 'iov:es:gunStatus:list'])
+  assert.deepEqual(Array.from(new Set(sourcePerms)).sort(),
+    ['iov:es:source:add', 'iov:es:source:edit', 'iov:es:source:list'])
+  assert.deepEqual(Array.from(new Set(logPerms)), ['iov:es:log:query'])
+
+  assert.equal(hasPermission(['*:*:*'], 'iov:es:station:query'), true)
+  assert.equal(hasPermission(['iov:es:station:query'], 'iov:es:station:edit'), false)
+  assert.equal(hasPermission(null, 'iov:es:station:query'), false)
+
+  assert.equal(canManualSetGunStatus({ simulated: true }), true)
+  assert.equal(canManualSetGunStatus({ simulated: false }), false)
+  assert.equal(canManualSetGunStatus({ sourceType: 'SELF_SIMULATED' }), true)
+  assert.equal(canManualSetGunStatus({ sourceType: 'SELF_REAL' }), false)
+  assert.equal(canManualSetGunStatus({ sourceType: 'THIRD_PARTY' }), false)
+  assert.equal(canManualSetGunStatus(null), false)
+
+  assert.equal(isPriceKnown({ known: true, electricityFee: null, serviceFee: null }), true)
+  assert.equal(isPriceKnown({ known: false, electricityFee: 1, serviceFee: 1 }), false)
+  assert.equal(isPriceKnown({ electricityFee: 1.2, serviceFee: 0.8 }), true)
+  assert.equal(isPriceKnown({ electricityFee: 1.2, serviceFee: null }), false)
+  assert.equal(isPriceKnown(null), false)
+})
+
+test('站点页接线：列表筛选/表单字段/桩枪层级维护/价格/确认与失败提示', () => {
+  for (const keyword of ['nameKeyword', 'stationCode', 'adcode', 'sourceId', 'status', 'businessStatus']) {
+    assert.ok(stationPage.includes(keyword), '站点筛选缺少 ' + keyword)
+  }
+  assert.ok(stationPage.includes('v-hasPermi="[\'iov:es:station:list\']"'), '页面自身权限绑定 station:list')
+  assert.ok(stationPage.includes('listStation(normalizeQuery(this.queryParams))'))
+  assert.ok(stationPage.includes('getStation(row.id)'))
+  assert.ok(stationPage.includes('addStation(payload)') && stationPage.includes('updateStation(payload)'))
+  assert.ok(stationPage.includes('publishStation(row.id)'))
+  assert.ok(stationPage.includes('offlineStation(row.id)'))
+  assert.ok(stationPage.includes('deleteStation(row.id)'))
+  assert.ok(stationPage.includes("this.$modal.confirm("), '上下架/删除必须确认')
+  assert.ok(stationPage.includes('.catch(() => {})'), '操作失败需捕获（错误提示由拦截器统一展示）')
+
+  assert.ok(stationPage.includes('parkingInfo') && stationPage.includes('businessStatus'), '站点字段对齐契约')
+  assert.ok(stationPage.includes('coordinateSystem'), '必须支持坐标系选择')
+  assert.ok(stationPage.includes('归一化为 WGS-84'), '必须提示坐标由后端归一化')
+  assert.ok(stationPage.includes('origLongitude') && stationPage.includes('origLatitude'), '编辑时回填原始坐标')
+  assert.ok(stationPage.includes('getInterfaceStandardOptions'), '接口标准选项取字典接口')
+
+  assert.ok(stationPage.includes('listPile({ stationId: this.detailStation.id'))
+  assert.ok(stationPage.includes('listGun({ pileId: pile.id'))
+  assert.ok(stationPage.includes('addPile(payload)') && stationPage.includes('updatePile(payload)'))
+  assert.ok(stationPage.includes('enablePile(row.id)') && stationPage.includes('disablePile(row.id)') && stationPage.includes('deletePile(row.id)'))
+  assert.ok(stationPage.includes('getPile(row.id)'))
+  assert.ok(stationPage.includes('addGun(payload)') && stationPage.includes('updateGun(payload)'))
+  assert.ok(stationPage.includes('enableGun(gun.id)') && stationPage.includes('disableGun(gun.id)') && stationPage.includes('deleteGun(gun.id)'))
+  assert.ok(stationPage.includes('getGun(gun.id)'))
+  assert.ok(stationPage.includes('getStationPrice(this.detailStation.id)'))
+  assert.ok(stationPage.includes('updateStationPrice(this.detailStation.id, payload)'))
+  assert.ok(stationPage.includes('buildPricePayload(this.priceForm)'))
+  assert.ok(stationPage.includes('formatMoney') && stationPage.includes('留空表示未知'))
+  assert.ok(stationPage.includes('el-drawer'), '详情使用右侧抽屉展示层级')
+})
+
+test('枪状态/来源/操作记录页接线：筛选、设置状态、来源维护与日志查询', () => {
+  assert.ok(gunStatusPage.includes('v-hasPermi="[\'iov:es:gunStatus:list\']"'))
+  assert.ok(gunStatusPage.includes('listGunStatus(normalizeQuery(this.queryParams))'))
+  assert.ok(gunStatusPage.includes('setGunStatus(this.statusForm.gunId, this.statusForm.status)'))
+  assert.ok(gunStatusPage.includes('canManualSetGunStatus'))
+  assert.ok(gunStatusPage.includes('已过期') && gunStatusPage.includes('模拟') && gunStatusPage.includes('真实'))
+  for (const status of ['IDLE', 'IN_USE', 'FAULT', 'OFFLINE', 'UNKNOWN']) {
+    assert.ok(JSON.stringify(GUN_STATUS_OPTIONS).includes(status), '枪状态枚举缺少 ' + status)
+  }
+  assert.ok(gunStatusPage.includes('this.$modal.msgWarning(\'真实来源枪状态不可手工设置\')'))
+
+  assert.ok(sourcePage.includes('v-hasPermi="[\'iov:es:source:list\']"'))
+  assert.ok(sourcePage.includes('listSource(normalizeQuery(this.queryParams))'))
+  assert.ok(sourcePage.includes('addSource(payload)') && sourcePage.includes('updateSource(payload)'))
+  assert.ok(sourcePage.includes('SELF_SIMULATED') || sourcePage.includes('sourceTypeOptions'))
+  assert.ok(sourcePage.includes('sourceDesc') && sourcePage.includes('externalOperatorId') && sourcePage.includes('contact'))
+
+  assert.ok(logPage.includes('v-hasPermi="[\'iov:es:log:query\']"'))
+  assert.ok(logPage.includes('listLog(this.buildQuery())'))
+  assert.ok(logPage.includes('startTime') && logPage.includes('endTime'))
+  for (const field of ['objectType', 'objectId', 'operatorId', 'operateTime', 'action', 'detail']) {
+    assert.ok(logPage.includes(field), '日志页缺少字段 ' + field)
+  }
+})
