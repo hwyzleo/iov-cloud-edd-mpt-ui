@@ -217,23 +217,47 @@ test('保存载荷：lockVersion/targeting/组件与条目连续 sortNo、按类
   assert.deepEqual(payload.targeting, [{ dimension: 'LOGIN', operator: 'IN', values: ['LOGGED_IN'] }])
   assert.deepEqual(payload.components.map(item => item.type), ['SERVICE_BANNER', 'SERVICE_GRID', 'SERVICE_NOTICE'])
   assert.deepEqual(payload.components.map(item => item.sortNo), [10, 20, 30])
+  payload.components.forEach(component => {
+    assert.deepEqual(Object.keys(component).sort(), ['conditions', 'config', 'items', 'sortNo', 'type'])
+    assert.equal(Object.prototype.hasOwnProperty.call(component, 'componentId'), false)
+    assert.equal(Object.prototype.hasOwnProperty.call(component, 'titleKey'), false)
+    assert.equal(Object.prototype.hasOwnProperty.call(component, 'columns'), false)
+    assert.equal(Object.prototype.hasOwnProperty.call(component, 'style'), false)
+    assert.equal(Object.prototype.hasOwnProperty.call(component, 'props'), false)
+    assert.equal(Object.prototype.hasOwnProperty.call(component, 'intervalSeconds'), false)
+    assert.equal(Object.prototype.hasOwnProperty.call(component, 'bodyKey'), false)
+  })
   const banner = payload.components[0]
-  assert.equal(banner.intervalSeconds, 5)
-  assert.equal(Object.prototype.hasOwnProperty.call(banner, 'columns'), false)
+  assert.deepEqual(Object.keys(banner.config).sort(), ['intervalSeconds', 'titleKey'])
+  assert.deepEqual(banner.config, { titleKey: 'service_banner_title', intervalSeconds: 5 })
+  assert.deepEqual(Object.keys(banner.items[0]).sort(), [
+    'badge', 'conditions', 'entryKey', 'imageUrl', 'loginRequired', 'sortNo', 'target', 'titleKey'
+  ])
   assert.equal(banner.items[0].imageUrl, 'https://cdn.example.com/banner.png')
   assert.deepEqual(banner.items[0].target, { type: 'H5', url: 'https://h5.example.com/promo' })
+  assert.equal(Object.prototype.hasOwnProperty.call(banner.items[0], 'itemId'), false)
+  assert.equal(Object.prototype.hasOwnProperty.call(banner.items[0], 'icon'), false)
+  assert.equal(Object.prototype.hasOwnProperty.call(banner.items[0], 'subtitleKey'), false)
   const grid = payload.components[1]
-  assert.equal(grid.columns, 4)
-  assert.equal(grid.style, 'GRID')
-  assert.deepEqual(grid.props, { showDivider: true })
+  assert.deepEqual(Object.keys(grid.config).sort(), ['columns', 'props', 'style', 'titleKey'])
+  assert.deepEqual(grid.config, {
+    titleKey: 'service_convenient_title',
+    columns: 4,
+    style: 'GRID',
+    props: { showDivider: true }
+  })
+  assert.deepEqual(Object.keys(grid.items[0]).sort(), [
+    'badge', 'conditions', 'entryKey', 'icon', 'loginRequired', 'sortNo', 'subtitleKey', 'target', 'titleKey'
+  ])
+  assert.equal(Object.prototype.hasOwnProperty.call(grid.items[0], 'itemId'), false)
   assert.deepEqual(grid.items.map(item => item.sortNo), [10, 20])
   assert.deepEqual(grid.items[0].target, { type: 'NATIVE', routeCode: 'servicePickup', params: { from: 'home' }})
   assert.deepEqual(grid.items[1].target, { type: 'NONE' })
   assert.equal(grid.items[1].loginRequired, true)
   const notice = payload.components[2]
-  assert.equal(notice.bodyKey, 'service_notice_body')
+  assert.deepEqual(Object.keys(notice.config).sort(), ['bodyKey', 'titleKey'])
+  assert.deepEqual(notice.config, { titleKey: 'service_notice_title', bodyKey: 'service_notice_body' })
   assert.deepEqual(notice.items, [])
-  assert.equal(notice.titleKey, 'service_notice_title')
 })
 
 test('保存载荷：换行/空白 key 归一与空 titleKey 为 null', () => {
@@ -261,7 +285,8 @@ test('保存载荷：换行/空白 key 归一与空 titleKey 为 null', () => {
   assert.equal(item.subtitleKey, null)
   assert.equal(item.badge, '新')
   assert.equal(item.icon.value, 'icon_a')
-  assert.equal(payload.components[0].titleKey, null)
+  assert.equal(payload.components[0].config.titleKey, null)
+  assert.equal(Object.prototype.hasOwnProperty.call(payload.components[0], 'titleKey'), false)
 })
 
 test('配置校验：columns 2/3/4 与 intervalSeconds 3~10，不静默纠正', () => {
@@ -358,7 +383,7 @@ test('未知组件类型不崩溃：回显保留、预览降级、校验给出�
   const draft = normalizeDraftPage({
     components: [
       { type: 'SERVICE_GRID', items: [{ entryKey: 'roadside_assistance', titleKey: 'service_roadside', icon: { kind: 'RESOURCE_KEY', value: 'icon_a' }, target: { type: 'NONE' }}] },
-      { type: 'FUTURE_DYNAMIC_BLOCK', sortNo: 20, extra: 'keep' }
+      { type: 'FUTURE_DYNAMIC_BLOCK', sortNo: 20, extra: 'keep', config: { layout: 'auto', slots: [1, 2] }}
     ]
   }, meta)
   assert.equal(draft.components[1].type, 'FUTURE_DYNAMIC_BLOCK')
@@ -369,6 +394,124 @@ test('未知组件类型不崩溃：回显保留、预览降级、校验给出�
   const payload = buildServiceDraftPayload(draft, meta)
   assert.equal(payload.components[1].type, 'FUTURE_DYNAMIC_BLOCK')
   assert.equal(payload.components[1].extra, 'keep')
+  assert.deepEqual(payload.components[1].config, { layout: 'auto', slots: [1, 2] })
+  assert.equal(Object.prototype.hasOwnProperty.call(payload.components[1], '_unknownType'), false)
+  assert.equal(Object.prototype.hasOwnProperty.call(payload.components[1], '_localKey'), false)
+})
+
+function simulateCmsDraftResponse(payload) {
+  // 对齐 ServicePageValidator.normalizeConfig：仅保留后端白名单字段并丢弃空值项
+  function normalizeConfig(component) {
+    const config = component.config || {}
+    if (component.type === 'SERVICE_GRID') {
+      const result = { columns: Number(config.columns) }
+      if (config.titleKey != null && config.titleKey !== '') result.titleKey = config.titleKey
+      if (config.style != null && config.style !== '') result.style = String(config.style).toUpperCase()
+      if (config.props && Object.keys(config.props).length > 0) result.props = { ...config.props }
+      return result
+    }
+    if (component.type === 'SERVICE_BANNER') {
+      const result = { intervalSeconds: Number(config.intervalSeconds) }
+      if (config.titleKey != null && config.titleKey !== '') result.titleKey = config.titleKey
+      return result
+    }
+    if (component.type === 'SERVICE_NOTICE') {
+      return { titleKey: config.titleKey, bodyKey: config.bodyKey }
+    }
+    return config
+  }
+  return {
+    pageCode: 'SERVICE',
+    pageId: 'sp_rt',
+    pageVersion: 2,
+    status: 'DRAFT',
+    lockVersion: (payload.lockVersion || 0) + 1,
+    exists: true,
+    targeting: payload.targeting || [],
+    contentHash: 'hash',
+    components: (payload.components || []).map((component, componentIndex) => ({
+      componentId: 'cms_c_' + componentIndex,
+      type: component.type,
+      sortNo: component.sortNo,
+      config: normalizeConfig(component),
+      conditions: component.conditions || [],
+      contentHash: 'ch_' + componentIndex,
+      items: (component.items || []).map((item, itemIndex) => ({
+        itemId: 'cms_i_' + componentIndex + '_' + itemIndex,
+        entryKey: item.entryKey,
+        titleKey: item.titleKey,
+        subtitleKey: item.subtitleKey === undefined ? null : item.subtitleKey,
+        icon: item.icon === undefined ? null : item.icon,
+        target: item.target || {},
+        badge: item.badge === undefined ? null : item.badge,
+        loginRequired: item.loginRequired === true,
+        conditions: item.conditions || [],
+        sortNo: item.sortNo,
+        displaySnapshot: {},
+        contentHash: 'ih_' + componentIndex + '_' + itemIndex,
+        ...(item.imageUrl != null ? { imageUrl: item.imageUrl } : {})
+      }))
+    })),
+    current: null,
+    scheduled: null
+  }
+}
+
+test('保存回环：buildServiceDraftPayload → CMS config 嵌套草稿响应 → normalizeDraftPage 保留全部配置', () => {
+  const meta = normalizeServiceMetadata(null)
+  const draft = baseDraft()
+  const grid = draft.components.find(item => item.type === 'SERVICE_GRID')
+  grid.props = { showDivider: true, theme: 'dark' }
+  grid.style = 'CARD'
+  const payload = buildServiceDraftPayload(draft, meta)
+  const response = simulateCmsDraftResponse(payload)
+  const restored = normalizeDraftPage(response, meta)
+  const restoredBanner = restored.components.find(item => item.type === 'SERVICE_BANNER')
+  const restoredGrid = restored.components.find(item => item.type === 'SERVICE_GRID')
+  const restoredNotice = restored.components.find(item => item.type === 'SERVICE_NOTICE')
+  assert.equal(restoredBanner.titleKey, 'service_banner_title')
+  assert.equal(restoredBanner.intervalSeconds, 5)
+  assert.equal(restoredGrid.titleKey, 'service_convenient_title')
+  assert.equal(restoredGrid.columns, 4)
+  assert.equal(restoredGrid.style, 'CARD')
+  assert.deepEqual(restoredGrid.props, { showDivider: true, theme: 'dark' })
+  assert.equal(restoredNotice.titleKey, 'service_notice_title')
+  assert.equal(restoredNotice.bodyKey, 'service_notice_body')
+  assert.deepEqual(restoredNotice.items, [])
+  assert.deepEqual(restoredGrid.items.map(item => item.entryKey), ['pickup_delivery', 'roadside_assistance'])
+  assert.equal(restoredBanner.items[0].imageUrl, 'https://cdn.example.com/banner.png')
+  assert.equal(restoredBanner.items[0].titleKey, 'service_banner_1')
+})
+
+test('保存回环：空 props 经后端省略后回显仍为默认 {}，空白 titleKey 不丢默认值', () => {
+  const meta = normalizeServiceMetadata(null)
+  const draft = normalizeDraftPage({
+    components: [
+      {
+        type: 'SERVICE_GRID',
+        titleKey: '  ',
+        columns: 3,
+        style: 'GRID',
+        props: {},
+        items: [
+          { entryKey: 'roadside_assistance', titleKey: 'service_roadside', icon: { kind: 'RESOURCE_KEY', value: 'icon_a' }, target: { type: 'NONE' }}
+        ]
+      }
+    ]
+  }, meta)
+  const payload = buildServiceDraftPayload(draft, meta)
+  assert.deepEqual(payload.components[0].config, {
+    titleKey: null,
+    columns: 3,
+    style: 'GRID',
+    props: {}
+  })
+  const restored = normalizeDraftPage(simulateCmsDraftResponse(payload), meta)
+  const restoredGrid = restored.components[0]
+  assert.equal(restoredGrid.titleKey, '')
+  assert.equal(restoredGrid.columns, 3)
+  assert.equal(restoredGrid.style, 'GRID')
+  assert.deepEqual(restoredGrid.props, {})
 })
 
 test('预览请求参数：canonical 维度映射为后端查询参数名，只传有值项并保持 preview=true', () => {

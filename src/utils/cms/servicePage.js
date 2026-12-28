@@ -504,10 +504,10 @@ function itemToPayload(item, componentType) {
     loginRequired: item.loginRequired === true,
     conditions: conditionsToPayload(item.conditions)
   }
-  if (item.itemId) {
-    base.itemId = item.itemId
-  }
   if (componentType === 'SERVICE_BANNER') {
+    // SERVICE_BANNER 条目不支持 subtitleKey/icon，按契约省略
+    delete base.subtitleKey
+    delete base.icon
     base.imageUrl = trimToNull(item.imageUrl)
   }
   return base
@@ -1075,35 +1075,49 @@ export function buildServiceDraftPayload(draft, metadata) {
     targeting: conditionsToPayload(source.targeting || []),
     components: components.map(component => {
       const normalized = normalizeComponent(component, meta)
+      // 严格对齐 MKT-CMS ServicePageSaveRequest.Component：{ type, sortNo, config, conditions, items }
       const componentPayload = {
         type: normalized.type,
         sortNo: normalized.sortNo,
-        titleKey: trimToNull(normalized.titleKey),
-        conditions: conditionsToPayload(normalized.conditions)
-      }
-      if (normalized.componentId) {
-        componentPayload.componentId = normalized.componentId
+        config: {},
+        conditions: conditionsToPayload(normalized.conditions),
+        items: (normalized.items || []).map(item => itemToPayload(item, normalized.type))
       }
       if (normalized.type === 'SERVICE_GRID') {
-        componentPayload.columns = Number(normalized.columns)
-        componentPayload.style = normalized.style
-        componentPayload.props = propsToPayload(normalized.props)
-        componentPayload.items = (normalized.items || []).map(item => itemToPayload(item, normalized.type))
+        componentPayload.config = {
+          titleKey: trimToNull(normalized.titleKey),
+          columns: Number(normalized.columns),
+          style: normalized.style,
+          props: propsToPayload(normalized.props)
+        }
       } else if (normalized.type === 'SERVICE_BANNER') {
-        componentPayload.intervalSeconds = Number(normalized.intervalSeconds)
-        componentPayload.items = (normalized.items || []).map(item => itemToPayload(item, normalized.type))
+        componentPayload.config = {
+          titleKey: trimToNull(normalized.titleKey),
+          intervalSeconds: Number(normalized.intervalSeconds)
+        }
       } else if (normalized.type === 'SERVICE_NOTICE') {
-        componentPayload.bodyKey = trimToNull(normalized.bodyKey)
+        componentPayload.config = {
+          titleKey: trimToNull(normalized.titleKey),
+          bodyKey: trimToNull(normalized.bodyKey)
+        }
         componentPayload.items = []
       } else {
-        // 未知类型保留原字段以便后端判定（前端不编造新字段）
+        // 未知类型保留原结构，config 透传，不编造新字段
+        if (normalized.config !== undefined) {
+          componentPayload.config = normalized.config
+        } else {
+          delete componentPayload.config
+        }
+        if (normalized.titleKey) {
+          componentPayload.titleKey = normalized.titleKey
+        }
         Object.keys(normalized).forEach(key => {
-          if (key.indexOf('_') === 0 || ['items', 'type', 'sortNo', 'titleKey', 'conditions', 'componentId'].includes(key)) {
+          if (key.indexOf('_') === 0 ||
+            ['items', 'type', 'sortNo', 'titleKey', 'conditions', 'componentId', 'config'].includes(key)) {
             return
           }
           componentPayload[key] = normalized[key]
         })
-        componentPayload.items = (normalized.items || []).map(item => itemToPayload(item, normalized.type))
       }
       return componentPayload
     })
