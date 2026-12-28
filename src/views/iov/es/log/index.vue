@@ -79,7 +79,8 @@ import {
   optionLabel,
   optionTag,
   actionLabel,
-  normalizeQuery
+  normalizeQuery,
+  normalizeDateTime
 } from '../esMeta'
 import { listLog } from '@/api/iov/es/log'
 
@@ -132,11 +133,13 @@ export default {
     buildQuery() {
       const query = normalizeQuery(this.queryParams)
       if (this.timeRange && this.timeRange.length === 2) {
-        if (this.timeRange[0]) {
-          query.startTime = this.timeRange[0].replace(' ', 'T')
+        const startTime = normalizeDateTime(this.timeRange[0])
+        const endTime = normalizeDateTime(this.timeRange[1])
+        if (startTime) {
+          query.startTime = startTime
         }
-        if (this.timeRange[1]) {
-          query.endTime = this.timeRange[1].replace(' ', 'T')
+        if (endTime) {
+          query.endTime = endTime
         }
       }
       return query

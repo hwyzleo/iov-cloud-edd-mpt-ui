@@ -226,9 +226,27 @@ test('查询参数与选项归一化：空值不传、字符串去空白、兼�
   assert.deepEqual(normalizeOptions({ items: [{ value: 'A' }] }), [{ value: 'A', label: 'A' }])
   assert.deepEqual(normalizeOptions(null), [])
 
-  assert.equal(normalizeDateTime('2026-12-28 10:00:00'), '2026-12-28T10:00:00')
-  assert.equal(normalizeDateTime(' 2026-12-28T10:00:00 '), '2026-12-28T10:00:00')
+  const localWall = new Date(2026, 11, 28, 10, 0, 0, 0).toISOString()
+  assert.match(localWall, /Z$/)
+  assert.equal(normalizeDateTime('2026-12-28 10:00:00'), localWall, '本地墙钟按浏览器本地时区转 UTC ISO')
+  assert.equal(normalizeDateTime(' 2026-12-28T10:00:00 '), localWall, '无偏移 ISO 墙钟同样按本地时区转 UTC')
+  assert.equal(normalizeDateTime('2026-12-28 10:00'), localWall)
+  assert.equal(normalizeDateTime('2026-12-28 10:00:00.5'),
+    new Date(2026, 11, 28, 10, 0, 0, 500).toISOString())
+  assert.equal(normalizeDateTime('2026-12-28T08:00:00Z'), '2026-12-28T08:00:00.000Z', '已带 Z 按绝对时刻输出')
+  assert.equal(normalizeDateTime('2026-12-28T16:00:00+08:00'), '2026-12-28T08:00:00.000Z', '带偏移按绝对时刻输出')
+  const instant = Date.UTC(2026, 11, 28, 8, 0, 0)
+  assert.equal(normalizeDateTime(new Date(instant)), '2026-12-28T08:00:00.000Z')
+  assert.equal(normalizeDateTime(instant), '2026-12-28T08:00:00.000Z')
+  assert.equal(normalizeDateTime(String(instant)), '2026-12-28T08:00:00.000Z')
+  assert.equal(normalizeDateTime(''), null)
   assert.equal(normalizeDateTime('   '), null)
+  assert.equal(normalizeDateTime(null), null)
+  assert.equal(normalizeDateTime(undefined), null)
+  assert.equal(normalizeDateTime('not-a-time'), null)
+  assert.equal(normalizeDateTime(new Date('invalid')), null)
+  assert.equal(normalizeDateTime('2026-02-30 10:00:00'), null, '不存在的日期不得滚转')
+  assert.equal(normalizeDateTime('2026-12-28 25:00:00'), null)
   assert.equal(trimOrNull('  x '), 'x')
   assert.equal(trimOrNull('   '), null)
   assert.equal(toNumberOrNull(''), null)
@@ -266,7 +284,7 @@ test('站点请求体：原始坐标+声明坐标系提交、空值转 null、�
   assert.equal(payload.businessStatus, 'OPERATING')
   assert.equal(payload.parkingInfo, '首小时免停')
   assert.equal(payload.externalId, 'EXT-1')
-  assert.equal(payload.sourceUpdateTime, '2026-12-28T10:00:00', '时间入参统一转 ISO 本地时间（后端拒绝空格墙钟）')
+  assert.equal(payload.sourceUpdateTime, new Date(2026, 11, 28, 10, 0, 0, 0).toISOString(), '时间入参转带 Z 的 UTC ISO')
 
   const draft = buildStationPayload({ stationCode: 'ST-1' })
   assert.equal(Object.prototype.hasOwnProperty.call(draft, 'id'), false, '新增不携带 id')
@@ -286,13 +304,15 @@ test('桩/枪/价格/来源请求体：字段对齐 §2，停车费不在价格�
     ratedPower: '120.50',
     manufacturer: '厂商',
     sourceId: 'S1',
-    externalId: 'E1'
+    externalId: 'E1',
+    sourceUpdateTime: '2026-12-28 11:30:00'
   })
   assert.equal(pile.id, 3)
   assert.equal(pile.stationId, 1)
   assert.equal(pile.pileCode, 'P-1')
   assert.equal(pile.ratedPower, 120.5)
   assert.equal(pile.deviceType, 'DC')
+  assert.equal(pile.sourceUpdateTime, new Date(2026, 11, 28, 11, 30, 0, 0).toISOString())
 
   const gun = buildGunPayload({
     id: 4,
@@ -303,7 +323,8 @@ test('桩/枪/价格/来源请求体：字段对齐 §2，停车费不在价格�
     voltageRange: '500-750V',
     currentRange: '0-250A',
     sourceId: '',
-    externalId: null
+    externalId: null,
+    sourceUpdateTime: '2026-12-28 12:15:00'
   })
   assert.equal(gun.id, 4)
   assert.equal(gun.pileId, 3)
@@ -312,6 +333,7 @@ test('桩/枪/价格/来源请求体：字段对齐 §2，停车费不在价格�
   assert.equal(gun.interfaceStandard, 'GB/T 20234.3')
   assert.equal(gun.sourceId, null)
   assert.equal(gun.externalId, null)
+  assert.equal(gun.sourceUpdateTime, new Date(2026, 11, 28, 12, 15, 0, 0).toISOString())
 
   const price = buildPricePayload({
     electricityFee: '1.20',
@@ -323,7 +345,7 @@ test('桩/枪/价格/来源请求体：字段对齐 §2，停车费不在价格�
   assert.deepEqual(price, {
     electricityFee: 1.2,
     serviceFee: null,
-    effectiveTime: '2026-12-28T12:00:00',
+    effectiveTime: new Date(2026, 11, 28, 12, 0, 0, 0).toISOString(),
     priceDesc: '峰谷电价'
   })
   assert.equal(Object.prototype.hasOwnProperty.call(price, 'parkingInfo'), false, '停车费在站点接口维护')
@@ -433,10 +455,18 @@ test('枪状态/来源/操作记录页接线：筛选、设置状态、来源维
   assert.ok(sourcePage.includes('addSource(payload)') && sourcePage.includes('updateSource(payload)'))
   assert.ok(sourcePage.includes('SELF_SIMULATED') || sourcePage.includes('sourceTypeOptions'))
   assert.ok(sourcePage.includes('sourceDesc') && sourcePage.includes('externalOperatorId') && sourcePage.includes('contact'))
+  assert.ok(sourcePage.includes('label="来源名称"'), '界面标签保留来源名称')
+  assert.ok(sourcePage.includes('v-model="queryParams.keyword"'), '来源名称筛选须提交 keyword')
+  assert.ok(sourcePage.includes('placeholder="请输入来源名称/标识/说明"'))
+  assert.ok(!sourcePage.includes('queryParams.sourceName'), '不得提交后端忽略的 sourceName')
+  assert.ok(sourcePage.includes('keyword: undefined'), 'queryParams/resetQuery 使用 keyword')
 
   assert.ok(logPage.includes('v-hasPermi="[\'iov:es:log:query\']"'))
   assert.ok(logPage.includes('listLog(this.buildQuery())'))
   assert.ok(logPage.includes('startTime') && logPage.includes('endTime'))
+  assert.ok(logPage.includes('normalizeDateTime(this.timeRange[0])'), '开始时间须按本地时区转绝对时刻')
+  assert.ok(logPage.includes('normalizeDateTime(this.timeRange[1])'), '结束时间须按本地时区转绝对时刻')
+  assert.ok(!logPage.includes(".replace(' ', 'T')"), '不得再直接拼无偏移 ISO 墙钟')
   for (const field of ['objectType', 'objectId', 'operatorId', 'operateTime', 'action', 'detail']) {
     assert.ok(logPage.includes(field), '日志页缺少字段 ' + field)
   }

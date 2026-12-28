@@ -149,12 +149,56 @@ export function feeToNumberOrNull(value) {
   return isFinite(number) ? number : null
 }
 
+/**
+ * 时间入参统一转为 ISO-8601 UTC（带 Z 与 3 位毫秒，IOV-ES 后端 EsTimeUtils.parseToUtc 契约）。
+ * - 无偏移墙钟（yyyy-MM-dd HH:mm:ss / yyyy-MM-ddTHH:mm:ss）：按浏览器本地时区语义构造 Date 后转 UTC，
+ *   禁止依赖 new Date('无时区字符串') 的隐式解析；
+ * - 已带 Z/偏移的 ISO 字符串、Date、时间戳（含数字字符串）：按绝对时刻转 toISOString；
+ * - 空值返回 null，非法输入返回 null。
+ */
 export function normalizeDateTime(value) {
-  const text = trimOrNull(value)
-  if (text === null) {
+  if (value === null || value === undefined) {
     return null
   }
-  return text.replace(' ', 'T')
+  if (value instanceof Date) {
+    return isNaN(value.getTime()) ? null : value.toISOString()
+  }
+  if (typeof value === 'number') {
+    return isFinite(value) ? new Date(value).toISOString() : null
+  }
+  const text = String(value).trim()
+  if (text === '') {
+    return null
+  }
+  if (/^\d{10,}$/.test(text)) {
+    const number = Number(text)
+    const millis = text.length === 10 ? number * 1000 : number
+    return isFinite(millis) ? new Date(millis).toISOString() : null
+  }
+  if (/[zZ]$/.test(text) || /[+-]\d{2}:?\d{2}$/.test(text)) {
+    const parsed = new Date(text)
+    return isNaN(parsed.getTime()) ? null : parsed.toISOString()
+  }
+  const matched = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/.exec(text)
+  if (!matched) {
+    return null
+  }
+  const year = Number(matched[1])
+  const month = Number(matched[2])
+  const day = Number(matched[3])
+  const hour = Number(matched[4])
+  const minute = Number(matched[5])
+  const second = matched[6] ? Number(matched[6]) : 0
+  const milli = matched[7] ? Number((matched[7] + '00').slice(0, 3)) : 0
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) {
+    return null
+  }
+  const local = new Date(year, month - 1, day, hour, minute, second, milli)
+  if (local.getFullYear() !== year || local.getMonth() !== month - 1 || local.getDate() !== day ||
+    local.getHours() !== hour || local.getMinutes() !== minute || local.getSeconds() !== second) {
+    return null
+  }
+  return local.toISOString()
 }
 
 export function trimOrNull(value) {

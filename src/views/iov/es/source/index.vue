@@ -10,8 +10,8 @@
         <el-form-item label="来源标识" prop="sourceId">
           <el-input v-model="queryParams.sourceId" placeholder="请输入来源标识" clearable style="width: 190px" @keyup.enter.native="handleQuery" />
         </el-form-item>
-        <el-form-item label="来源名称" prop="sourceName">
-          <el-input v-model="queryParams.sourceName" placeholder="请输入来源名称" clearable style="width: 190px" @keyup.enter.native="handleQuery" />
+        <el-form-item label="来源名称" prop="keyword">
+          <el-input v-model="queryParams.keyword" placeholder="请输入来源名称/标识/说明" clearable style="width: 210px" @keyup.enter.native="handleQuery" />
         </el-form-item>
         <el-form-item>
           <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
@@ -129,7 +129,7 @@ export default {
         pageSize: 20,
         sourceType: undefined,
         sourceId: undefined,
-        sourceName: undefined
+        keyword: undefined
       },
       formOpen: false,
       formTitle: '',
@@ -184,7 +184,7 @@ export default {
         pageSize: 20,
         sourceType: undefined,
         sourceId: undefined,
-        sourceName: undefined
+        keyword: undefined
       }
       this.handleQuery()
     },
