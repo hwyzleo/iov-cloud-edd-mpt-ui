@@ -1,6 +1,7 @@
 <template>
   <div class="app-container">
     <div v-hasPermi="['iov:es:source:list']">
+      <el-alert title="来源登记用于站点/桩/枪的『来源标识』下拉选择，请先在此维护来源" type="info" :closable="false" show-icon style="margin-bottom: 12px" />
       <el-form v-show="showSearch" ref="queryForm" :model="queryParams" size="small" :inline="true" label-width="76px">
         <el-form-item label="来源类型" prop="sourceType">
           <el-select v-model="queryParams.sourceType" placeholder="全部" clearable style="width: 160px">

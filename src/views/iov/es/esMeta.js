@@ -392,6 +392,268 @@ export function buildSourcePayload(form) {
   return payload
 }
 
+export function formatSourceOptionLabel(source) {
+  if (!source) {
+    return ''
+  }
+  const sourceId = trimOrNull(source.sourceId)
+  const sourceName = trimOrNull(source.sourceName)
+  const typeLabel = source.sourceType ? optionLabel(SOURCE_TYPE_OPTIONS, source.sourceType) : ''
+  let text = ''
+  if (sourceName && sourceId && sourceName !== sourceId) {
+    text = sourceName + '（' + sourceId + '）'
+  } else {
+    text = sourceId || sourceName || ''
+  }
+  if (!text) {
+    return ''
+  }
+  return typeLabel ? typeLabel + ' · ' + text : text
+}
+
+export function normalizeSourceOptions(data) {
+  let list = []
+  if (Array.isArray(data)) {
+    list = data
+  } else if (data && typeof data === 'object') {
+    const candidates = [data.items, data.list, data.rows, data.options]
+    for (let i = 0; i < candidates.length; i++) {
+      if (Array.isArray(candidates[i])) {
+        list = candidates[i]
+        break
+      }
+    }
+  }
+  const seen = {}
+  const result = []
+  list.forEach(item => {
+    if (item === null || item === undefined) {
+      return
+    }
+    let sourceId = ''
+    let sourceName = ''
+    let sourceType = ''
+    if (typeof item === 'string' || typeof item === 'number') {
+      sourceId = trimOrNull(item) || ''
+    } else {
+      const rawId = item.sourceId !== undefined ? item.sourceId
+        : (item.value !== undefined ? item.value : item.id)
+      sourceId = trimOrNull(rawId) || ''
+      sourceName = trimOrNull(item.sourceName !== undefined ? item.sourceName : item.label) || ''
+      sourceType = trimOrNull(item.sourceType) || ''
+    }
+    if (!sourceId || seen[sourceId]) {
+      return
+    }
+    seen[sourceId] = true
+    const displayText = sourceName && sourceName !== sourceId ? sourceName + '（' + sourceId + '）' : sourceId
+    const label = formatSourceOptionLabel({ sourceId: sourceId, sourceName: sourceName, sourceType: sourceType }) || displayText
+    result.push({
+      value: sourceId,
+      label: label,
+      displayText: displayText,
+      sourceId: sourceId,
+      sourceName: sourceName,
+      sourceType: sourceType
+    })
+  })
+  return result
+}
+
+export function formatSourceDisplay(sourceId, sources) {
+  if (sourceId === null || sourceId === undefined || sourceId === '') {
+    return '--'
+  }
+  const id = String(sourceId).trim()
+  if (id === '') {
+    return '--'
+  }
+  const list = sources || []
+  for (let i = 0; i < list.length; i++) {
+    const item = list[i]
+    if (!item) {
+      continue
+    }
+    const itemId = trimOrNull(item.sourceId !== undefined ? item.sourceId : item.value)
+    if (itemId === id) {
+      const name = trimOrNull(item.sourceName)
+      if (name && name !== id) {
+        return name + '（' + id + '）'
+      }
+      return id
+    }
+  }
+  return id
+}
+
+export function buildSourceSearchParams(keyword) {
+  const text = keyword === null || keyword === undefined ? '' : String(keyword).trim()
+  return {
+    keyword: text,
+    pageNum: 1,
+    pageSize: 50
+  }
+}
+
+export function formatStationOptionLabel(station) {
+  if (!station) {
+    return ''
+  }
+  const stationName = trimOrNull(station.stationName)
+  const stationCode = trimOrNull(station.stationCode)
+  const rawId = station.id !== undefined ? station.id
+    : (station.stationId !== undefined ? station.stationId : station.value)
+  const fallbackCode = rawId === null || rawId === undefined ? '' : String(rawId)
+  const code = stationCode || fallbackCode
+  if (stationName && code) {
+    return stationName + '（' + code + '）'
+  }
+  return stationName || code || ''
+}
+
+export function normalizeStationOptions(data) {
+  let list = []
+  if (Array.isArray(data)) {
+    list = data
+  } else if (data && typeof data === 'object') {
+    const candidates = [data.items, data.list, data.rows, data.options]
+    for (let i = 0; i < candidates.length; i++) {
+      if (Array.isArray(candidates[i])) {
+        list = candidates[i]
+        break
+      }
+    }
+  }
+  const result = []
+  const seen = {}
+  list.forEach(item => {
+    if (item === null || item === undefined) {
+      return
+    }
+    let value = ''
+    let stationName = ''
+    let stationCode = ''
+    if (typeof item === 'string' || typeof item === 'number') {
+      value = item
+    } else {
+      value = item.id !== undefined ? item.id : (item.stationId !== undefined ? item.stationId : item.value)
+      stationName = trimOrNull(item.stationName) || ''
+      stationCode = trimOrNull(item.stationCode) || ''
+    }
+    if (value === null || value === undefined || value === '') {
+      return
+    }
+    const key = String(value)
+    if (seen[key]) {
+      return
+    }
+    seen[key] = true
+    const label = formatStationOptionLabel({ id: value, stationName: stationName, stationCode: stationCode }) || key
+    result.push({
+      value: value,
+      label: label,
+      stationId: value,
+      stationName: stationName,
+      stationCode: stationCode
+    })
+  })
+  return result
+}
+
+export function buildStationSearchParams(keyword) {
+  const text = keyword === null || keyword === undefined ? '' : String(keyword).trim()
+  return {
+    nameKeyword: text,
+    pageNum: 1,
+    pageSize: 50
+  }
+}
+
+export function formatPileOptionLabel(pile) {
+  if (!pile) {
+    return ''
+  }
+  const pileName = trimOrNull(pile.pileName)
+  const pileCode = trimOrNull(pile.pileCode)
+  const rawId = pile.id !== undefined ? pile.id : pile.pileId
+  const fallbackCode = rawId === null || rawId === undefined ? '' : String(rawId)
+  const code = pileCode || fallbackCode
+  if (pileName && code) {
+    return pileName + '（' + code + '）'
+  }
+  return pileName || code || ''
+}
+
+export function normalizePileOptions(data) {
+  let list = []
+  if (Array.isArray(data)) {
+    list = data
+  } else if (data && typeof data === 'object') {
+    const candidates = [data.items, data.list, data.rows, data.options]
+    for (let i = 0; i < candidates.length; i++) {
+      if (Array.isArray(candidates[i])) {
+        list = candidates[i]
+        break
+      }
+    }
+  }
+  const result = []
+  list.forEach(item => {
+    if (!item) {
+      return
+    }
+    const value = item.id !== undefined ? item.id : item.pileId
+    if (value === null || value === undefined || value === '') {
+      return
+    }
+    const label = formatPileOptionLabel(item) || String(value)
+    result.push({ value: value, label: label })
+  })
+  return result
+}
+
+export function buildPileListParams(stationId) {
+  return {
+    stationId: stationId,
+    pageNum: 1,
+    pageSize: 100
+  }
+}
+
+export function buildGunStatusQueryParams(query) {
+  const source = query || {}
+  return normalizeQuery({
+    pageNum: source.pageNum,
+    pageSize: source.pageSize,
+    stationId: source.stationId,
+    gunCode: source.gunCode,
+    status: source.status
+  })
+}
+
+export function validateNewGunForm(form) {
+  const source = form || {}
+  const errors = []
+  if (source.stationId === null || source.stationId === undefined || String(source.stationId).trim() === '') {
+    errors.push('请选择所属站点')
+  }
+  if (source.pileId === null || source.pileId === undefined || String(source.pileId).trim() === '') {
+    errors.push('请选择所属桩')
+  }
+  if (!trimOrNull(source.gunCode)) {
+    errors.push('枪编码不能为空')
+  }
+  if (!trimOrNull(source.interfaceStandard)) {
+    errors.push('请选择接口标准')
+  }
+  const ratedPower = source.ratedPower === null || source.ratedPower === undefined
+    ? '' : String(source.ratedPower).trim()
+  if (ratedPower !== '' && !/^\d+(\.\d{1,2})?$/.test(ratedPower)) {
+    errors.push('额定功率须为非负数字，最多两位小数')
+  }
+  return errors
+}
+
 export function hasPermission(permissions, code) {
   const list = permissions || []
   return list.some(permission => permission === '*:*:*' || permission === code)

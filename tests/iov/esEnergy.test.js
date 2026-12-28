@@ -41,6 +41,18 @@ const {
   buildGunPayload,
   buildPricePayload,
   buildSourcePayload,
+  formatSourceOptionLabel,
+  normalizeSourceOptions,
+  formatSourceDisplay,
+  buildSourceSearchParams,
+  formatStationOptionLabel,
+  normalizeStationOptions,
+  buildStationSearchParams,
+  formatPileOptionLabel,
+  normalizePileOptions,
+  buildPileListParams,
+  buildGunStatusQueryParams,
+  validateNewGunForm,
   hasPermission,
   canManualSetGunStatus,
   isPriceKnown
@@ -59,6 +71,8 @@ const stationPage = read('src/views/iov/es/station/index.vue')
 const gunStatusPage = read('src/views/iov/es/gunStatus/index.vue')
 const sourcePage = read('src/views/iov/es/source/index.vue')
 const logPage = read('src/views/iov/es/log/index.vue')
+const sourceSelect = read('src/views/iov/es/components/SourceSelect.vue')
+const stationSelect = read('src/views/iov/es/components/StationSelect.vue')
 
 const ALL_PERMS = [
   'iov:es:station:list',
@@ -381,7 +395,7 @@ test('权限与枪状态规则：29 条权限点全覆盖、真实来源不可�
     ALL_PERMS.filter(code => !/^iov:es:(gunStatus|source|log):/.test(code)).sort(),
     '站点页权限码应覆盖 station/pile/gun/price 共 23 条')
   assert.deepEqual(Array.from(new Set(gunStatusPerms)).sort(),
-    ['iov:es:gunStatus:edit', 'iov:es:gunStatus:list'])
+    ['iov:es:gun:add', 'iov:es:gunStatus:edit', 'iov:es:gunStatus:list'])
   assert.deepEqual(Array.from(new Set(sourcePerms)).sort(),
     ['iov:es:source:add', 'iov:es:source:edit', 'iov:es:source:list'])
   assert.deepEqual(Array.from(new Set(logPerms)), ['iov:es:log:query'])
@@ -441,7 +455,7 @@ test('站点页接线：列表筛选/表单字段/桩枪层级维护/价格/确�
 
 test('枪状态/来源/操作记录页接线：筛选、设置状态、来源维护与日志查询', () => {
   assert.ok(gunStatusPage.includes('v-hasPermi="[\'iov:es:gunStatus:list\']"'))
-  assert.ok(gunStatusPage.includes('listGunStatus(normalizeQuery(this.queryParams))'))
+  assert.ok(gunStatusPage.includes('listGunStatus(buildGunStatusQueryParams(this.queryParams))'))
   assert.ok(gunStatusPage.includes('setGunStatus(this.statusForm.gunId, this.statusForm.status)'))
   assert.ok(gunStatusPage.includes('canManualSetGunStatus'))
   assert.ok(gunStatusPage.includes('已过期') && gunStatusPage.includes('模拟') && gunStatusPage.includes('真实'))
@@ -470,4 +484,176 @@ test('枪状态/来源/操作记录页接线：筛选、设置状态、来源维
   for (const field of ['objectType', 'objectId', 'operatorId', 'operateTime', 'action', 'detail']) {
     assert.ok(logPage.includes(field), '日志页缺少字段 ' + field)
   }
+})
+
+test('来源下拉选项格式化与远程搜索参数：类型标签/名称标识/清空语义', () => {
+  const simulated = { sourceType: 'SELF_SIMULATED', sourceId: 'SIM-001', sourceName: '模拟运营商' }
+  assert.equal(formatSourceOptionLabel(simulated), '自建模拟 · 模拟运营商（SIM-001）')
+  assert.equal(formatSourceOptionLabel({ sourceType: 'SELF_REAL', sourceId: 'REAL-1' }), '自建真实 · REAL-1')
+  assert.equal(formatSourceOptionLabel({ sourceType: 'THIRD_PARTY', sourceId: 'TP-1', sourceName: 'TP-1' }), '第三方 · TP-1')
+  assert.equal(formatSourceOptionLabel(null), '')
+
+  const options = normalizeSourceOptions({
+    items: [
+      simulated,
+      { sourceType: 'SELF_REAL', sourceId: 'REAL-1', sourceName: '真实运营商' },
+      { sourceType: 'SELF_REAL', sourceId: 'REAL-1', sourceName: '重复项' },
+      { sourceType: 'THIRD_PARTY', sourceName: '缺少标识' }
+    ]
+  })
+  assert.equal(options.length, 2)
+  assert.deepEqual(options[0], {
+    value: 'SIM-001',
+    label: '自建模拟 · 模拟运营商（SIM-001）',
+    displayText: '模拟运营商（SIM-001）',
+    sourceId: 'SIM-001',
+    sourceName: '模拟运营商',
+    sourceType: 'SELF_SIMULATED'
+  })
+  assert.equal(options[1].value, 'REAL-1')
+  assert.equal(options[1].label, '自建真实 · 真实运营商（REAL-1）')
+  assert.deepEqual(normalizeSourceOptions(['S-1', 'S-2']).map(item => item.label), ['S-1', 'S-2'])
+
+  assert.equal(formatSourceDisplay('SIM-001', options), '模拟运营商（SIM-001）')
+  assert.equal(formatSourceDisplay('UNKNOWN-ID', options), 'UNKNOWN-ID', '映射不到时显示原 id')
+  assert.equal(formatSourceDisplay('', options), '--')
+  assert.equal(formatSourceDisplay(null, options), '--')
+
+  assert.deepEqual(buildSourceSearchParams('  模拟 '), { keyword: '模拟', pageNum: 1, pageSize: 50 })
+  assert.deepEqual(buildSourceSearchParams(''), { keyword: '', pageNum: 1, pageSize: 50 })
+  assert.deepEqual(buildSourceSearchParams(undefined), { keyword: '', pageNum: 1, pageSize: 50 })
+
+  // 清空语义：SourceSelect 清空 emit ''，payload 空来源转 null（后端按 SELF_SIMULATED 处理）
+  assert.equal(buildStationPayload({ stationCode: 'ST-1', sourceId: '' }).sourceId, null)
+  assert.equal(buildPilePayload({ pileCode: 'P-1', sourceId: '   ' }).sourceId, null)
+  assert.equal(buildGunPayload({ gunCode: 'G-1', sourceId: null }).sourceId, null)
+  assert.equal(buildGunPayload({ gunCode: 'G-1', sourceId: ' SIM-001 ' }).sourceId, 'SIM-001')
+
+  assert.ok(sourceSelect.includes("hasPermission(this.permissions, 'iov:es:source:list')"), '来源下拉须校验 source:list 权限')
+  assert.ok(sourceSelect.includes('buildSourceSearchParams(keyword)'), '远程搜索须调用来源列表 keyword 参数')
+  assert.ok(sourceSelect.includes('listSource('), '来源选项来自来源管理列表接口')
+  assert.ok(sourceSelect.includes('clearable'), '来源下拉支持清空')
+  assert.ok(sourceSelect.includes("this.$emit('input', '')"), '清空 emit 空字符串')
+  assert.ok(sourceSelect.includes('无可选来源（无来源查看权限）'), '无权限时给出降级提示')
+  assert.ok(sourceSelect.includes('来源加载失败，可手动输入来源标识'), '加载失败降级为输入回退')
+  assert.ok(sourceSelect.includes('self.sourceId = current') || sourceSelect.includes('value: current'), '编辑回填兜底显示 sourceId')
+})
+
+test('站点/桩/枪来源下拉与列表来源名称映射接线', () => {
+  assert.equal(formatStationOptionLabel({ id: 1, stationName: '深圳湾站', stationCode: 'ST-001' }), '深圳湾站（ST-001）')
+  assert.equal(formatStationOptionLabel({ id: 1, stationCode: 'ST-001' }), 'ST-001')
+  const stationOptions = normalizeStationOptions({ items: [{ id: 1, stationName: '深圳湾站', stationCode: 'ST-001' }, { id: 2, stationName: '科技园站' }] })
+  assert.equal(stationOptions[0].label, '深圳湾站（ST-001）')
+  assert.equal(stationOptions[1].label, '科技园站（2）')
+  assert.deepEqual(buildStationSearchParams(' 深圳 '), { nameKeyword: '深圳', pageNum: 1, pageSize: 50 })
+  assert.equal(formatPileOptionLabel({ id: 8, pileName: '1号桩', pileCode: 'P-001' }), '1号桩（P-001）')
+  assert.equal(formatPileOptionLabel({ id: 8, pileCode: 'P-001' }), 'P-001')
+  const pileOptions = normalizePileOptions({ items: [{ id: 8, pileName: '1号桩', pileCode: 'P-001' }] })
+  assert.deepEqual(pileOptions, [{ value: 8, label: '1号桩（P-001）' }])
+  assert.deepEqual(buildPileListParams(3), { stationId: 3, pageNum: 1, pageSize: 100 })
+
+  assert.ok(stationPage.includes('label-width="88px"'), '搜索栏标签宽度需容纳四字标签不换行')
+  assert.ok(stationPage.includes('label="站点名称"'), '搜索标签改为站点名称')
+  assert.ok(stationPage.includes('placeholder="请输入站点名称关键字"'))
+  assert.ok(stationPage.includes('<source-select v-model="queryParams.sourceId"'), '搜索栏来源标识改为来源下拉')
+  assert.ok(stationPage.includes('<source-select v-model="stationForm.sourceId"'), '站点表单来源改为来源下拉')
+  assert.ok(stationPage.includes('<source-select v-model="pileForm.sourceId"'), '桩表单来源改为来源下拉')
+  assert.ok(stationPage.includes('<source-select v-model="gunForm.sourceId"'), '枪表单来源改为来源下拉')
+  assert.ok(!/<el-input[^>]*v-model="(queryParams|stationForm|pileForm|gunForm)\.sourceId"/.test(stationPage),
+    '来源字段不得再使用手填文本输入框')
+  assert.ok(stationPage.includes('loadSourceCatalog'), '站点页加载来源列表供列表映射')
+  assert.ok(stationPage.includes('formatSourceDisplay'), '列表/详情来源展示复用映射函数')
+  assert.ok(stationPage.includes('sourceText(scope.row.sourceId)'), '站点/桩/枪列表映射显示来源名称+标识')
+  assert.ok(stationPage.includes('sourceText(detailStation.sourceId)'), '站点详情展示来源名称+标识')
+  assert.ok(stationPage.includes('sourceText(pileDetail.sourceId)') && stationPage.includes('sourceText(gunDetail.sourceId)'))
+  assert.ok(stationPage.includes('iov:es:source:list'), '来源目录加载受 source:list 权限控制')
+  assert.ok(sourcePage.includes('来源登记用于站点/桩/枪的『来源标识』下拉选择，请先在此维护来源'), '来源页顶部说明')
+
+  assert.ok(stationSelect.includes("hasPermission(this.permissions, 'iov:es:station:list')"), '站点下拉校验 station:list 权限')
+  assert.ok(stationSelect.includes('buildStationSearchParams(keyword)'), '站点远程搜索走 nameKeyword')
+  assert.ok(stationSelect.includes('listStation('))
+  assert.ok(stationSelect.includes('无可选站点（无站点查看权限）'), '无权限站点下拉提示')
+})
+
+test('枪状态查询参数与新增枪表单校验/payload 组装', () => {
+  assert.deepEqual(buildGunStatusQueryParams({
+    pageNum: 1,
+    pageSize: 20,
+    stationId: 5,
+    gunCode: '  G-001 ',
+    status: 'IDLE',
+    gunId: 'ignored'
+  }), { pageNum: 1, pageSize: 20, stationId: 5, gunCode: 'G-001', status: 'IDLE' })
+  assert.deepEqual(buildGunStatusQueryParams({
+    pageNum: 2,
+    pageSize: 20,
+    stationId: '',
+    gunCode: '   ',
+    status: undefined
+  }), { pageNum: 2, pageSize: 20 })
+
+  assert.deepEqual(validateNewGunForm({
+    stationId: 1,
+    pileId: 8,
+    gunCode: 'G-1',
+    interfaceStandard: 'GB/T 20234.3',
+    ratedPower: '60.5'
+  }), [])
+  assert.deepEqual(validateNewGunForm({}), [
+    '请选择所属站点',
+    '请选择所属桩',
+    '枪编码不能为空',
+    '请选择接口标准'
+  ])
+  assert.deepEqual(validateNewGunForm({
+    stationId: 1,
+    pileId: 8,
+    gunCode: 'G-1',
+    interfaceStandard: 'GB/T 20234.3',
+    ratedPower: '60.555'
+  }), ['额定功率须为非负数字，最多两位小数'])
+
+  const localTime = '2026-12-28 12:15:00'
+  const payload = buildGunPayload({
+    stationId: 1,
+    pileId: 8,
+    gunCode: ' G-1 ',
+    interfaceStandard: 'GB/T 20234.3',
+    ratedPower: '60',
+    voltageRange: '500-750V',
+    currentRange: '0-250A',
+    sourceId: '',
+    externalId: 'EXT-G1',
+    sourceUpdateTime: localTime
+  })
+  assert.deepEqual(payload, {
+    pileId: 8,
+    gunCode: 'G-1',
+    interfaceStandard: 'GB/T 20234.3',
+    ratedPower: 60,
+    voltageRange: '500-750V',
+    currentRange: '0-250A',
+    sourceId: null,
+    externalId: 'EXT-G1',
+    sourceUpdateTime: new Date(2026, 11, 28, 12, 15, 0, 0).toISOString()
+  })
+  assert.equal(Object.prototype.hasOwnProperty.call(payload, 'stationId'), false, '枪保存 payload 不包含页面辅助字段 stationId')
+  assert.equal(Object.prototype.hasOwnProperty.call(payload, 'id'), false)
+
+  assert.ok(gunStatusPage.includes("v-hasPermi=\"['iov:es:gun:add']\""), '新增枪按钮绑定 gun:add 权限')
+  assert.ok(gunStatusPage.includes('listGunStatus(buildGunStatusQueryParams(this.queryParams))'))
+  assert.ok(gunStatusPage.includes('addGun(payload)'), '新增枪复用 gun POST 接口')
+  assert.ok(gunStatusPage.includes('buildGunPayload(this.gunForm)'), '新增枪复用 buildGunPayload')
+  assert.ok(gunStatusPage.includes('validateNewGunForm(this.gunForm)'), '新增枪校验复用纯函数')
+  assert.ok(gunStatusPage.includes('SourceSelect') && gunStatusPage.includes('StationSelect'), '新增枪复用来源/站点下拉组件')
+  assert.ok(gunStatusPage.includes('getInterfaceStandardOptions'), '接口标准取字典选项接口')
+  assert.ok(gunStatusPage.includes('listPile(normalizeQuery(buildPileListParams(stationId)))'), '所属桩按站点加载')
+  assert.ok(gunStatusPage.includes('handleGunStationChange'), '站点切换清空桩选择')
+  assert.ok(gunStatusPage.includes('sourceUpdateTime'), '新增枪表单含来源更新时间')
+  for (const field of ['stationId', 'pileId', 'gunCode', 'interfaceStandard', 'ratedPower', 'voltageRange', 'currentRange', 'sourceId', 'externalId']) {
+    assert.ok(gunStatusPage.includes(field), '新增枪表单缺少字段 ' + field)
+  }
+  assert.ok(gunStatusPage.includes('prop="stationId"') && gunStatusPage.includes('prop="gunCode"'), '筛选条件改为所属站点/枪编码')
+  assert.ok(!gunStatusPage.includes('v-model="queryParams.gunId"'), '枪状态筛选不再使用 gunId 输入框')
+  assert.ok(gunStatusPage.includes('gunCode: undefined') && gunStatusPage.includes('stationId: undefined'))
 })

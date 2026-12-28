@@ -1,12 +1,12 @@
 <template>
   <div class="app-container">
     <div v-hasPermi="['iov:es:gunStatus:list']">
-      <el-form v-show="showSearch" ref="queryForm" :model="queryParams" size="small" :inline="true" label-width="76px">
-        <el-form-item label="站点ID" prop="stationId">
-          <el-input v-model="queryParams.stationId" placeholder="请输入站点ID" clearable style="width: 180px" @keyup.enter.native="handleQuery" />
+      <el-form v-show="showSearch" ref="queryForm" :model="queryParams" size="small" :inline="true" label-width="88px">
+        <el-form-item label="所属站点" prop="stationId">
+          <station-select v-model="queryParams.stationId" placeholder="请选择所属站点" style="width: 260px" />
         </el-form-item>
-        <el-form-item label="枪ID" prop="gunId">
-          <el-input v-model="queryParams.gunId" placeholder="请输入枪ID" clearable style="width: 180px" @keyup.enter.native="handleQuery" />
+        <el-form-item label="枪编码" prop="gunCode">
+          <el-input v-model="queryParams.gunCode" placeholder="请输入枪编码" clearable style="width: 180px" @keyup.enter.native="handleQuery" />
         </el-form-item>
         <el-form-item label="枪状态" prop="status">
           <el-select v-model="queryParams.status" placeholder="全部" clearable style="width: 140px">
@@ -21,7 +21,10 @@
 
       <el-row :gutter="10" class="mb8">
         <el-col :span="1.5">
-          <span class="es-hint">枪状态按 status_time + TTL（默认 30 分钟）判定有效期，过期视为未知；真实来源枪状态不可手工设置。</span>
+          <el-button v-hasPermi="['iov:es:gun:add']" type="primary" plain icon="el-icon-plus" size="mini" @click="openAddGun">新增枪</el-button>
+        </el-col>
+        <el-col :span="1.5">
+          <span class="es-hint">枪状态按 status_time + TTL（默认 30 分钟）判定有效期，过期视为未知；真实来源枪状态不可手工设置。新增枪后可在列表点击「设置状态」。</span>
         </el-col>
         <right-toolbar :show-search.sync="showSearch" :columns="columns" @queryTable="getList" />
       </el-row>
@@ -97,21 +100,106 @@
         <el-button @click="statusFormOpen = false">取 消</el-button>
       </div>
     </el-dialog>
+
+    <el-dialog title="新增枪" :visible.sync="gunFormOpen" width="720px" append-to-body :close-on-click-modal="false">
+      <el-alert v-if="!hasPermi('iov:es:station:list')" title="当前账号无站点查看权限（iov:es:station:list），无法选择所属站点" type="warning" :closable="false" show-icon style="margin-bottom: 12px" />
+      <el-form ref="gunForm" :model="gunForm" :rules="gunRules" label-width="110px">
+        <el-row :gutter="16">
+          <el-col :span="12">
+            <el-form-item label="所属站点" prop="stationId">
+              <station-select v-model="gunForm.stationId" placeholder="请选择所属站点" @input="handleGunStationChange" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="所属桩" prop="pileId">
+              <el-select v-model="gunForm.pileId" :placeholder="pilePlaceholder" :loading="pileLoading" :disabled="gunForm.stationId === '' || gunForm.stationId === null || gunForm.stationId === undefined || !hasPermi('iov:es:pile:list')" filterable clearable style="width: 100%">
+                <el-option v-for="item in pileOptions" :key="String(item.value)" :label="item.label" :value="item.value" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="16">
+          <el-col :span="12">
+            <el-form-item label="枪编码" prop="gunCode">
+              <el-input v-model="gunForm.gunCode" placeholder="请输入内部枪编码（全局唯一）" maxlength="64" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="接口标准" prop="interfaceStandard">
+              <el-select v-model="gunForm.interfaceStandard" placeholder="请选择接口标准" filterable style="width: 100%">
+                <el-option v-for="item in interfaceStandardOptions" :key="item.value" :label="item.label" :value="item.value" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="16">
+          <el-col :span="12">
+            <el-form-item label="额定功率(kW)" prop="ratedPower">
+              <el-input v-model="gunForm.ratedPower" placeholder="例如 60.00" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="电压范围" prop="voltageRange">
+              <el-input v-model="gunForm.voltageRange" placeholder="例如 500-750V" maxlength="64" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="16">
+          <el-col :span="12">
+            <el-form-item label="电流范围" prop="currentRange">
+              <el-input v-model="gunForm.currentRange" placeholder="例如 0-250A" maxlength="64" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="来源标识" prop="sourceId">
+              <source-select v-model="gunForm.sourceId" placeholder="请选择来源（可选）" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="16">
+          <el-col :span="12">
+            <el-form-item label="外部标识" prop="externalId">
+              <el-input v-model="gunForm.externalId" placeholder="外部接口标识（可选）" maxlength="64" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="来源更新时间" prop="sourceUpdateTime">
+              <el-date-picker v-model="gunForm.sourceUpdateTime" type="datetime" value-format="yyyy-MM-dd HH:mm:ss" placeholder="选填" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+      </el-form>
+      <div slot="footer" class="dialog-footer">
+        <el-button type="primary" :loading="gunSubmitting" @click="submitGunForm">确 定</el-button>
+        <el-button @click="gunFormOpen = false">取 消</el-button>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script>
 import { loadListColumns } from '@/utils/listColumns'
+import SourceSelect from '../components/SourceSelect.vue'
+import StationSelect from '../components/StationSelect.vue'
 import {
   GUN_STATUS_OPTIONS,
   SOURCE_TYPE_OPTIONS,
   optionLabel,
   optionTag,
   normalizeQuery,
+  normalizeOptions,
+  normalizePileOptions,
+  buildPileListParams,
+  buildGunPayload,
+  validateNewGunForm,
+  buildGunStatusQueryParams,
   hasPermission,
   canManualSetGunStatus
 } from '../esMeta'
 import { listGunStatus, setGunStatus } from '@/api/iov/es/gunStatus'
+import { listPile } from '@/api/iov/es/pile'
+import { addGun } from '@/api/iov/es/gun'
+import { getInterfaceStandardOptions } from '@/api/iov/es/dict'
 
 const COLUMN_DEFS = [
   { key: 0, label: '枪' },
@@ -123,8 +211,22 @@ const COLUMN_DEFS = [
   { key: 6, label: '状态有效期' }
 ]
 
+const emptyGunForm = () => ({
+  stationId: '',
+  pileId: '',
+  gunCode: '',
+  interfaceStandard: '',
+  ratedPower: '',
+  voltageRange: '',
+  currentRange: '',
+  sourceId: '',
+  externalId: '',
+  sourceUpdateTime: null
+})
+
 export default {
   name: 'IovEsGunStatus',
+  components: { SourceSelect, StationSelect },
   data() {
     return {
       columns: loadListColumns('IovEsGunStatus', COLUMN_DEFS),
@@ -139,7 +241,7 @@ export default {
         pageNum: 1,
         pageSize: 20,
         stationId: undefined,
-        gunId: undefined,
+        gunCode: undefined,
         status: undefined
       },
       statusFormOpen: false,
@@ -151,11 +253,40 @@ export default {
       },
       statusRules: {
         status: [{ required: true, message: '请选择枪状态', trigger: 'change' }]
+      },
+      interfaceStandardOptions: [],
+      gunFormOpen: false,
+      gunSubmitting: false,
+      gunForm: emptyGunForm(),
+      gunRules: {
+        stationId: [{ required: true, message: '请选择所属站点', trigger: 'change' }],
+        pileId: [{ required: true, message: '请选择所属桩', trigger: 'change' }],
+        gunCode: [{ required: true, message: '枪编码不能为空', trigger: 'blur' }],
+        interfaceStandard: [{ required: true, message: '请选择接口标准', trigger: 'change' }],
+        ratedPower: [{ pattern: /^\d+(\.\d{1,2})?$/, message: '额定功率须为非负数字，最多两位小数', trigger: 'blur' }]
+      },
+      pileOptions: [],
+      pileLoading: false,
+      pileRequestSeq: 0
+    }
+  },
+  computed: {
+    pilePlaceholder() {
+      if (!this.hasPermi('iov:es:pile:list')) {
+        return '无可选桩（无桩查看权限）'
       }
+      if (this.gunForm.stationId === '' || this.gunForm.stationId === null || this.gunForm.stationId === undefined) {
+        return '请先选择站点'
+      }
+      if (this.pileLoading) {
+        return '加载桩中...'
+      }
+      return '请选择所属桩'
     }
   },
   created() {
     this.getList()
+    this.loadInterfaceStandards()
   },
   methods: {
     labelOf(options, value) {
@@ -192,9 +323,16 @@ export default {
     canManualSet(row) {
       return canManualSetGunStatus(row)
     },
+    loadInterfaceStandards() {
+      getInterfaceStandardOptions().then(response => {
+        this.interfaceStandardOptions = normalizeOptions(response && response.data)
+      }).catch(() => {
+        this.interfaceStandardOptions = []
+      })
+    },
     getList() {
       this.loading = true
-      listGunStatus(normalizeQuery(this.queryParams)).then(response => {
+      listGunStatus(buildGunStatusQueryParams(this.queryParams)).then(response => {
         const data = (response && response.data) || {}
         this.gunStatusList = data.items || data.list || data.rows || []
         this.total = data.total || 0
@@ -214,7 +352,7 @@ export default {
         pageNum: 1,
         pageSize: 20,
         stationId: undefined,
-        gunId: undefined,
+        gunCode: undefined,
         status: undefined
       }
       this.handleQuery()
@@ -250,6 +388,72 @@ export default {
           // 错误提示由 request 拦截器统一展示
         }).finally(() => {
           this.statusSubmitting = false
+        })
+      })
+    },
+    openAddGun() {
+      this.gunForm = emptyGunForm()
+      this.pileOptions = []
+      this.gunFormOpen = true
+      this.$nextTick(() => {
+        if (this.$refs.gunForm) {
+          this.$refs.gunForm.clearValidate()
+        }
+      })
+    },
+    handleGunStationChange(stationId) {
+      this.gunForm.stationId = stationId === null || stationId === undefined ? '' : stationId
+      this.gunForm.pileId = ''
+      this.pileOptions = []
+      if (this.gunForm.stationId === '') {
+        return
+      }
+      this.loadPilesForGun(this.gunForm.stationId)
+    },
+    loadPilesForGun(stationId) {
+      if (!this.hasPermi('iov:es:pile:list')) {
+        this.pileOptions = []
+        return
+      }
+      const seq = ++this.pileRequestSeq
+      this.pileLoading = true
+      listPile(normalizeQuery(buildPileListParams(stationId))).then(response => {
+        if (seq !== this.pileRequestSeq) {
+          return
+        }
+        const data = (response && response.data) || {}
+        const items = data.items || data.list || data.rows || []
+        this.pileOptions = normalizePileOptions(items)
+      }).catch(() => {
+        if (seq === this.pileRequestSeq) {
+          this.pileOptions = []
+        }
+      }).finally(() => {
+        if (seq === this.pileRequestSeq) {
+          this.pileLoading = false
+        }
+      })
+    },
+    submitGunForm() {
+      this.$refs.gunForm.validate(valid => {
+        if (!valid) {
+          return
+        }
+        const errors = validateNewGunForm(this.gunForm)
+        if (errors.length > 0) {
+          this.$modal.msgWarning(errors[0])
+          return
+        }
+        const payload = buildGunPayload(this.gunForm)
+        this.gunSubmitting = true
+        addGun(payload).then(() => {
+          this.$modal.msgSuccess('枪新增成功')
+          this.gunFormOpen = false
+          this.getList()
+        }).catch(() => {
+          // 错误提示由 request 拦截器统一展示
+        }).finally(() => {
+          this.gunSubmitting = false
         })
       })
     }

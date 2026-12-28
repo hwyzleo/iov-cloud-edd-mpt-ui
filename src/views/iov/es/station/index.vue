@@ -1,8 +1,8 @@
 <template>
   <div class="app-container">
     <div v-hasPermi="['iov:es:station:list']">
-      <el-form v-show="showSearch" ref="queryForm" :model="queryParams" size="small" :inline="true" label-width="76px">
-        <el-form-item label="站名关键字" prop="nameKeyword">
+      <el-form v-show="showSearch" ref="queryForm" :model="queryParams" size="small" :inline="true" label-width="88px">
+        <el-form-item label="站点名称" prop="nameKeyword">
           <el-input v-model="queryParams.nameKeyword" placeholder="请输入站点名称关键字" clearable style="width: 200px" @keyup.enter.native="handleQuery" />
         </el-form-item>
         <el-form-item label="站点编码" prop="stationCode">
@@ -12,7 +12,7 @@
           <el-input v-model="queryParams.adcode" placeholder="请输入6位行政区划代码" clearable style="width: 180px" @keyup.enter.native="handleQuery" />
         </el-form-item>
         <el-form-item label="来源标识" prop="sourceId">
-          <el-input v-model="queryParams.sourceId" placeholder="请输入来源标识" clearable style="width: 180px" @keyup.enter.native="handleQuery" />
+          <source-select v-model="queryParams.sourceId" placeholder="请选择来源" style="width: 250px" />
         </el-form-item>
         <el-form-item label="上下架" prop="status">
           <el-select v-model="queryParams.status" placeholder="全部" clearable style="width: 140px">
@@ -46,7 +46,11 @@
             <span v-if="scope.row.regionName">（{{ scope.row.regionName }}）</span>
           </template>
         </el-table-column>
-        <el-table-column v-if="columns[3].visible" label="来源标识" prop="sourceId" min-width="120" show-overflow-tooltip />
+        <el-table-column v-if="columns[3].visible" label="来源标识" min-width="150" show-overflow-tooltip>
+          <template slot-scope="scope">
+            <span>{{ sourceText(scope.row.sourceId) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column v-if="columns[4].visible" label="上下架状态" width="100" align="center">
           <template slot-scope="scope">
             <el-tag :type="tagOf(stationStatusOptions, scope.row.status)" size="mini">{{ labelOf(stationStatusOptions, scope.row.status) }}</el-tag>
@@ -97,7 +101,7 @@
         <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item label="来源标识" prop="sourceId">
-              <el-input v-model="stationForm.sourceId" placeholder="关联来源 sourceId（可选）" maxlength="64" />
+              <source-select v-model="stationForm.sourceId" placeholder="请选择来源（可选）" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -211,7 +215,7 @@
             <el-tag :type="tagOf(businessStatusOptions, detailStation.businessStatus)" size="mini">{{ labelOf(businessStatusOptions, detailStation.businessStatus) }}</el-tag>
           </el-descriptions-item>
           <el-descriptions-item label="行政区划">{{ detailStation.adcode || '--' }} {{ detailStation.regionName || '' }}</el-descriptions-item>
-          <el-descriptions-item label="来源标识">{{ detailStation.sourceId || '--' }}</el-descriptions-item>
+          <el-descriptions-item label="来源标识">{{ sourceText(detailStation.sourceId) }}</el-descriptions-item>
           <el-descriptions-item label="详细地址" :span="2">{{ detailStation.address || '--' }}</el-descriptions-item>
           <el-descriptions-item label="WGS-84 经度">{{ coordinateText(detailStation.longitude) }}</el-descriptions-item>
           <el-descriptions-item label="WGS-84 纬度">{{ coordinateText(detailStation.latitude) }}</el-descriptions-item>
@@ -264,6 +268,11 @@
                   <el-table :data="scope.row.guns || []" size="mini">
                     <el-table-column label="枪编码" prop="gunCode" min-width="120" />
                     <el-table-column label="接口标准" prop="interfaceStandard" min-width="120" />
+                    <el-table-column label="来源" min-width="130" show-overflow-tooltip>
+                      <template slot-scope="gunScope">
+                        <span>{{ sourceText(gunScope.row.sourceId) }}</span>
+                      </template>
+                    </el-table-column>
                     <el-table-column label="额定功率(kW)" prop="ratedPower" width="100" />
                     <el-table-column label="电压范围" prop="voltageRange" width="110" />
                     <el-table-column label="电流范围" prop="currentRange" width="110" />
@@ -293,6 +302,11 @@
             </el-table-column>
             <el-table-column label="桩编码" prop="pileCode" min-width="130" />
             <el-table-column label="桩名称" prop="pileName" min-width="120" show-overflow-tooltip />
+            <el-table-column label="来源" min-width="130" show-overflow-tooltip>
+              <template slot-scope="scope">
+                <span>{{ sourceText(scope.row.sourceId) }}</span>
+              </template>
+            </el-table-column>
             <el-table-column label="设备类型" width="100" align="center">
               <template slot-scope="scope">
                 <el-tag :type="tagOf(deviceTypeOptions, scope.row.deviceType)" size="mini">{{ labelOf(deviceTypeOptions, scope.row.deviceType) }}</el-tag>
@@ -356,7 +370,7 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="来源标识" prop="sourceId">
-              <el-input v-model="pileForm.sourceId" placeholder="可选" maxlength="64" />
+              <source-select v-model="pileForm.sourceId" placeholder="请选择来源（可选）" />
             </el-form-item>
           </el-col>
         </el-row>
@@ -416,7 +430,7 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="来源标识" prop="sourceId">
-              <el-input v-model="gunForm.sourceId" placeholder="可选" maxlength="64" />
+              <source-select v-model="gunForm.sourceId" placeholder="请选择来源（可选）" />
             </el-form-item>
           </el-col>
         </el-row>
@@ -473,7 +487,7 @@
         <el-descriptions-item label="启停用">
           <el-tag :type="tagOf(entityStatusOptions, pileDetail.status)" size="mini">{{ labelOf(entityStatusOptions, pileDetail.status) }}</el-tag>
         </el-descriptions-item>
-        <el-descriptions-item label="来源标识">{{ pileDetail.sourceId || '--' }}</el-descriptions-item>
+        <el-descriptions-item label="来源标识">{{ sourceText(pileDetail.sourceId) }}</el-descriptions-item>
         <el-descriptions-item label="外部设备标识">{{ pileDetail.externalId || '--' }}</el-descriptions-item>
         <el-descriptions-item label="来源更新时间" :span="2">{{ timeText(pileDetail.sourceUpdateTime) }}</el-descriptions-item>
       </el-descriptions>
@@ -490,7 +504,7 @@
         </el-descriptions-item>
         <el-descriptions-item label="电压范围">{{ gunDetail.voltageRange || '--' }}</el-descriptions-item>
         <el-descriptions-item label="电流范围">{{ gunDetail.currentRange || '--' }}</el-descriptions-item>
-        <el-descriptions-item label="来源标识">{{ gunDetail.sourceId || '--' }}</el-descriptions-item>
+        <el-descriptions-item label="来源标识">{{ sourceText(gunDetail.sourceId) }}</el-descriptions-item>
         <el-descriptions-item label="外部接口标识">{{ gunDetail.externalId || '--' }}</el-descriptions-item>
         <el-descriptions-item label="来源更新时间" :span="2">{{ timeText(gunDetail.sourceUpdateTime) }}</el-descriptions-item>
       </el-descriptions>
@@ -530,9 +544,14 @@ import {
   buildPilePayload,
   buildGunPayload,
   buildPricePayload,
+  normalizeSourceOptions,
+  buildSourceSearchParams,
+  formatSourceDisplay,
   hasPermission,
   isPriceKnown
 } from '../esMeta'
+import SourceSelect from '../components/SourceSelect.vue'
+import { listSource } from '@/api/iov/es/source'
 import {
   listStation,
   getStation,
@@ -659,6 +678,7 @@ function stationToForm(data) {
 
 export default {
   name: 'IovEsStation',
+  components: { SourceSelect },
   data() {
     return {
       columns: loadListColumns('IovEsStation', COLUMN_DEFS),
@@ -666,6 +686,7 @@ export default {
       loading: false,
       total: 0,
       stationList: [],
+      sourceOptions: [],
       stationStatusOptions: STATION_STATUS_OPTIONS,
       businessStatusOptions: BUSINESS_STATUS_OPTIONS,
       entityStatusOptions: ENTITY_STATUS_OPTIONS,
@@ -750,6 +771,7 @@ export default {
   created() {
     this.getList()
     this.loadInterfaceStandards()
+    this.loadSourceCatalog()
   },
   methods: {
     labelOf(options, value) {
@@ -776,6 +798,22 @@ export default {
     hasPermi(code) {
       const permissions = (this.$store && this.$store.getters && this.$store.getters.permissions) || []
       return hasPermission(permissions, code)
+    },
+    sourceText(sourceId) {
+      return formatSourceDisplay(sourceId, this.sourceOptions)
+    },
+    loadSourceCatalog() {
+      if (!this.hasPermi('iov:es:source:list')) {
+        this.sourceOptions = []
+        return
+      }
+      listSource(normalizeQuery(buildSourceSearchParams(''))).then(response => {
+        const data = (response && response.data) || {}
+        const items = data.items || data.list || data.rows || []
+        this.sourceOptions = normalizeSourceOptions(items)
+      }).catch(() => {
+        this.sourceOptions = []
+      })
     },
     loadInterfaceStandards() {
       getInterfaceStandardOptions().then(response => {
