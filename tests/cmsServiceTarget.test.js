@@ -90,6 +90,28 @@ test('目标校验：NATIVE routeCode 与受控参数 key 白名单', () => {
   assert.equal(badParamFormat.some(item => /参数键/.test(item.message)), true)
 })
 
+test('目标校验：NATIVE 参数拒绝敏感身份参数与超长值（与后端 105024 同源）', () => {
+  const meta = normalizeServiceMetadata({
+    nativeRoutes: [{ code: 'servicePickup', paramKeys: ['from', 'to', 'token', 'userId'] }]
+  })
+  const sensitiveToken = validateItemFields(gridItem({
+    target: { type: 'NATIVE', routeCode: 'servicePickup', params: { token: 'abc' }}
+  }), 'SERVICE_GRID', meta)
+  assert.equal(sensitiveToken.some(item => /敏感身份参数/.test(item.message)), true)
+  const sensitiveUserId = validateItemFields(gridItem({
+    target: { type: 'NATIVE', routeCode: 'servicePickup', params: { userId: 'u_1' }}
+  }), 'SERVICE_GRID', meta)
+  assert.equal(sensitiveUserId.some(item => /敏感身份参数/.test(item.message)), true)
+  const tooLong = validateItemFields(gridItem({
+    target: { type: 'NATIVE', routeCode: 'servicePickup', params: { from: 'x'.repeat(257) }}
+  }), 'SERVICE_GRID', meta)
+  assert.equal(tooLong.some(item => /参数/.test(item.message) && /256/.test(item.message)), true)
+  const ok = validateItemFields(gridItem({
+    target: { type: 'NATIVE', routeCode: 'servicePickup', params: { from: 'home', to: 'station' }}
+  }), 'SERVICE_GRID', meta)
+  assert.deepEqual(ok, [])
+})
+
 test('目标校验：NONE 合法且拒绝未知目标类型', () => {
   const meta = richMetadata()
   assert.deepEqual(validateItemFields(gridItem({ target: { type: 'NONE' }}), 'SERVICE_GRID', meta), [])

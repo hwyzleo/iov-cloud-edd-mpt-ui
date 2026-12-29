@@ -27,13 +27,22 @@ const {
   validateEnergySourceScope,
   validateEnergyTitleKey,
   collectEnergyConfigErrors,
-  resolveEnergyRadiusConstraints
+  resolveEnergyRadiusConstraints,
+  resolveEnergyTargetTypes,
+  normalizeEnergyTarget,
+  energyTargetToPayload,
+  validateEnergyTarget,
+  ENERGY_TARGET_FIELDS,
+  ENERGY_TARGET_TYPES
 } = require('../src/utils/cms/serviceEnergy')
 
 const root = path.join(__dirname, '..')
 const pageSource = fs.readFileSync(path.join(root, 'src/views/cms/service/index.vue'), 'utf8')
 const previewSource = fs.readFileSync(
   path.join(root, 'src/views/cms/service/components/ServicePhonePreview.vue'), 'utf8'
+)
+const targetEditorSource = fs.readFileSync(
+  path.join(root, 'src/views/cms/service/components/ServiceTargetEditor.vue'), 'utf8'
 )
 
 function fallbackGrid(titleKey) {
@@ -78,6 +87,18 @@ function energyDraft(overrides, metadata, gridTitleKey) {
   }, metadata || normalizeServiceMetadata(null))
 }
 
+function energyTargetMetadata(extraConstraints) {
+  return normalizeServiceMetadata({
+    componentTypes: ['SERVICE_GRID', 'SERVICE_ENERGY'],
+    allowedH5Origins: ['https://h5.example.com'],
+    nativeRoutes: [{ code: 'energyStation', paramKeys: ['stationId', 'source', 'mapMode'] }],
+    nativeParamKeys: ['stationId', 'source', 'mapMode'],
+    constraints: Object.assign({
+      energyTargetTypes: ['NATIVE', 'H5', 'NONE']
+    }, extraConstraints || {})
+  })
+}
+
 function rawDraftWithEnergy(energyComponent, metadata) {
   const grid = normalizeDraftPage({ components: [fallbackGrid()] }, metadata).components[0]
   return {
@@ -93,6 +114,8 @@ test('能源 metadata：后端约束优先，缺省安全回退 100/50000/5000�
   assert.deepEqual(fallback.energySourceScopes, ['ALL', 'REAL', 'SIMULATED'])
   assert.equal(fallback.energyOnlyAvailableDefault, false)
   assert.deepEqual(fallback.energyTitleKeys, ['service_energy_title'])
+  assert.deepEqual(fallback.energyTargetTypes, ['NATIVE', 'H5', 'NONE'])
+  assert.deepEqual(ENERGY_TARGET_TYPES, ['NATIVE', 'H5', 'NONE'])
   assert.equal(isKnownServiceComponentType('SERVICE_ENERGY'), true)
 
   const custom = normalizeServiceMetadata({
@@ -101,7 +124,8 @@ test('能源 metadata：后端约束优先，缺省安全回退 100/50000/5000�
       energyRadiusMeters: { min: 200, max: 10000, default: 3000 },
       energySourceScopes: ['ALL', 'REAL'],
       energyOnlyAvailableDefault: true,
-      energyTitleKeys: ['service_energy_title']
+      energyTitleKeys: ['service_energy_title'],
+      energyTargetTypes: ['H5', 'NONE']
     }
   })
   assert.deepEqual(custom.componentTypes, ['SERVICE_GRID', 'SERVICE_ENERGY'])
@@ -110,12 +134,26 @@ test('能源 metadata：后端约束优先，缺省安全回退 100/50000/5000�
   assert.deepEqual(custom.energySourceScopes, ['ALL', 'REAL'])
   assert.equal(custom.energyOnlyAvailableDefault, true)
   assert.deepEqual(custom.energyTitleKeys, ['service_energy_title'])
+  assert.deepEqual(custom.energyTargetTypes, ['H5', 'NONE'])
+  assert.deepEqual(resolveEnergyTargetTypes(custom), ['H5', 'NONE'])
   const created = createEmptyComponent('SERVICE_ENERGY', custom)
   assert.equal(created.radiusMeters, 3000)
   assert.equal(created.onlyAvailable, true)
   assert.equal(created.sourceScope, 'ALL')
   assert.equal(created.visible, true)
   assert.deepEqual(created.items, [])
+  assert.deepEqual(created.mapTarget, { type: 'NONE' })
+  assert.deepEqual(created.stationTarget, { type: 'NONE' })
+  assert.deepEqual(created.moreTarget, { type: 'NONE' })
+
+  const invalidTypes = normalizeServiceMetadata({
+    constraints: { energyTargetTypes: ['EMAIL', 'H5'] }
+  })
+  assert.deepEqual(invalidTypes.energyTargetTypes, ['H5'])
+  const noneValid = normalizeServiceMetadata({
+    constraints: { energyTargetTypes: ['EMAIL', 'SMS'] }
+  })
+  assert.deepEqual(noneValid.energyTargetTypes, ['NATIVE', 'H5', 'NONE'])
 
   const fixedRejected = normalizeServiceMetadata({
     constraints: { energyTitleKeys: ['service_energy_empty', 'service_energy_more'] }
@@ -138,6 +176,9 @@ test('能源组件回显：组件层平铺/嵌套 config 均兼容，缺省补�
   assert.equal(flat.onlyAvailable, true)
   assert.equal(flat.sourceScope, 'REAL')
   assert.deepEqual(flat.items, [])
+  assert.deepEqual(flat.mapTarget, { type: 'NONE' })
+  assert.deepEqual(flat.stationTarget, { type: 'NONE' })
+  assert.deepEqual(flat.moreTarget, { type: 'NONE' })
 
   const nested = normalizeComponent({
     componentId: 'c_nested',
@@ -148,7 +189,10 @@ test('能源组件回显：组件层平铺/嵌套 config 均兼容，缺省补�
       visible: false,
       radiusMeters: 2500,
       onlyAvailable: true,
-      sourceScope: 'SIMULATED'
+      sourceScope: 'SIMULATED',
+      mapTarget: { type: 'H5', url: 'https://h5.example.com/map' },
+      stationTarget: { type: 'NATIVE', routeCode: 'energyStation', params: { stationId: 's_cfg' }},
+      moreTarget: { type: 'NONE' }
     },
     items: [{ entryKey: 'should_drop' }]
   }, meta)
@@ -157,6 +201,11 @@ test('能源组件回显：组件层平铺/嵌套 config 均兼容，缺省补�
   assert.equal(nested.radiusMeters, 2500)
   assert.equal(nested.onlyAvailable, true)
   assert.equal(nested.sourceScope, 'SIMULATED')
+  assert.deepEqual(nested.mapTarget, { type: 'H5', url: 'https://h5.example.com/map' })
+  assert.deepEqual(nested.stationTarget, {
+    type: 'NATIVE', routeCode: 'energyStation', params: { stationId: 's_cfg' }
+  })
+  assert.deepEqual(nested.moreTarget, { type: 'NONE' })
   assert.deepEqual(nested.items, [])
 
   const defaults = normalizeComponent({ type: 'SERVICE_ENERGY' }, meta)
@@ -165,7 +214,20 @@ test('能源组件回显：组件层平铺/嵌套 config 均兼容，缺省补�
   assert.equal(defaults.radiusMeters, 5000)
   assert.equal(defaults.onlyAvailable, false)
   assert.equal(defaults.sourceScope, 'ALL')
+  assert.deepEqual(defaults.mapTarget, { type: 'NONE' })
+  assert.deepEqual(defaults.stationTarget, { type: 'NONE' })
+  assert.deepEqual(defaults.moreTarget, { type: 'NONE' })
   assert.deepEqual(defaults.items, [])
+
+  const explicitNull = normalizeComponent({
+    type: 'SERVICE_ENERGY',
+    mapTarget: null,
+    stationTarget: null,
+    moreTarget: null
+  }, meta)
+  assert.deepEqual(explicitNull.mapTarget, { type: 'NONE' })
+  assert.deepEqual(explicitNull.stationTarget, { type: 'NONE' })
+  assert.deepEqual(explicitNull.moreTarget, { type: 'NONE' })
 
   const blankScope = normalizeComponent({ type: 'SERVICE_ENERGY', sourceScope: '' }, meta)
   assert.equal(blankScope.sourceScope, 'ALL')
@@ -300,14 +362,18 @@ test('序列化 payload：SERVICE_ENERGY 配置平铺字段 + sortNo/items 约�
   const energy = payload.components[1]
   assert.deepEqual(Object.keys(energy).sort(), ['conditions', 'config', 'items', 'sortNo', 'type'])
   assert.deepEqual(Object.keys(energy.config).sort(), [
-    'onlyAvailable', 'radiusMeters', 'sourceScope', 'titleKey', 'visible'
+    'mapTarget', 'moreTarget', 'onlyAvailable', 'radiusMeters', 'sourceScope',
+    'stationTarget', 'titleKey', 'visible'
   ])
   assert.deepEqual(energy.config, {
     titleKey: 'service_energy_title',
     visible: false,
     radiusMeters: 3000,
     onlyAvailable: true,
-    sourceScope: 'REAL'
+    sourceScope: 'REAL',
+    mapTarget: { type: 'NONE' },
+    stationTarget: { type: 'NONE' },
+    moreTarget: { type: 'NONE' }
   })
   assert.deepEqual(energy.items, [])
   assert.equal(Object.prototype.hasOwnProperty.call(energy, 'componentId'), false)
@@ -326,7 +392,10 @@ test('序列化 payload：SERVICE_ENERGY 配置平铺字段 + sortNo/items 约�
     visible: true,
     radiusMeters: 5000,
     onlyAvailable: false,
-    sourceScope: 'ALL'
+    sourceScope: 'ALL',
+    mapTarget: { type: 'NONE' },
+    stationTarget: { type: 'NONE' },
+    moreTarget: { type: 'NONE' }
   })
   assert.deepEqual(defaultEnergy.items, [])
 
@@ -347,6 +416,9 @@ test('序列化 payload：SERVICE_ENERGY 配置平铺字段 + sortNo/items 约�
   assert.equal(restored.components[0].radiusMeters, 3000)
   assert.equal(restored.components[0].onlyAvailable, true)
   assert.equal(restored.components[0].sourceScope, 'REAL')
+  assert.deepEqual(restored.components[0].mapTarget, { type: 'NONE' })
+  assert.deepEqual(restored.components[0].stationTarget, { type: 'NONE' })
+  assert.deepEqual(restored.components[0].moreTarget, { type: 'NONE' })
   assert.deepEqual(restored.components[0].items, [])
 
   const moved = moveComponent(draft.components, 1, -1)
@@ -471,6 +543,239 @@ test('编辑器源码：metadata 驱动字段、即时校验、无条目编辑',
   assert.match(pageSource, /energyTitleError/)
   assert.match(pageSource, /component\.type !== 'SERVICE_ENERGY'/)
   assert.match(pageSource, /能源服务组件为动态零条目组件/)
+})
+
+test('能源三跳转位缺省/未传/null：回显与 payload 均归一 {type:"NONE"}，合法配置保留', () => {
+  const meta = energyTargetMetadata()
+  assert.equal(ENERGY_TARGET_FIELDS.length, 3)
+  assert.deepEqual(ENERGY_TARGET_FIELDS.map(item => item.key), ['mapTarget', 'stationTarget', 'moreTarget'])
+  assert.deepEqual(normalizeEnergyTarget(undefined), { type: 'NONE' })
+  assert.deepEqual(normalizeEnergyTarget(null), { type: 'NONE' })
+  assert.deepEqual(energyTargetToPayload(undefined), { type: 'NONE' })
+
+  const draft = energyDraft({
+    mapTarget: undefined,
+    stationTarget: null,
+    moreTarget: null
+  }, meta)
+  assert.deepEqual(draft.components[1].mapTarget, { type: 'NONE' })
+  assert.deepEqual(draft.components[1].stationTarget, { type: 'NONE' })
+  assert.deepEqual(draft.components[1].moreTarget, { type: 'NONE' })
+  assert.equal(validateServiceDraft(draft, meta).valid, true)
+  const payload = buildServiceDraftPayload(draft, meta)
+  assert.deepEqual(payload.components[1].config.mapTarget, { type: 'NONE' })
+  assert.deepEqual(payload.components[1].config.stationTarget, { type: 'NONE' })
+  assert.deepEqual(payload.components[1].config.moreTarget, { type: 'NONE' })
+
+  const configured = energyDraft({
+    mapTarget: { type: 'H5', url: 'https://h5.example.com/map' },
+    stationTarget: {
+      type: 'NATIVE',
+      routeCode: 'energyStation',
+      params: { stationId: 'cfg_station_1', source: 'card' }
+    },
+    moreTarget: { type: 'NONE' }
+  }, meta)
+  assert.equal(validateServiceDraft(configured, meta).valid, true)
+  const configuredPayload = buildServiceDraftPayload(configured, meta)
+  assert.deepEqual(configuredPayload.components[1].config.mapTarget,
+    { type: 'H5', url: 'https://h5.example.com/map' })
+  assert.deepEqual(configuredPayload.components[1].config.stationTarget, {
+    type: 'NATIVE',
+    routeCode: 'energyStation',
+    params: { stationId: 'cfg_station_1', source: 'card' }
+  })
+  assert.deepEqual(configuredPayload.components[1].config.moreTarget, { type: 'NONE' })
+
+  const nested = normalizeComponent({
+    type: 'SERVICE_ENERGY',
+    config: {
+      mapTarget: { type: 'H5', url: 'https://h5.example.com/nested-map' },
+      stationTarget: { type: 'NATIVE', routeCode: 'energyStation', params: { stationId: 'nested_s' }},
+      moreTarget: null
+    }
+  }, meta)
+  assert.deepEqual(nested.mapTarget, { type: 'H5', url: 'https://h5.example.com/nested-map' })
+  assert.deepEqual(nested.stationTarget,
+    { type: 'NATIVE', routeCode: 'energyStation', params: { stationId: 'nested_s' }})
+  assert.deepEqual(nested.moreTarget, { type: 'NONE' })
+})
+
+test('能源三跳转位校验矩阵：NONE/H5/NATIVE 合法与非法，非法不静默纠正', () => {
+  const meta = energyTargetMetadata()
+  const fields = ['mapTarget', 'stationTarget', 'moreTarget']
+  fields.forEach(field => {
+    const validNone = energyDraft({ [field]: { type: 'NONE' }}, meta)
+    assert.equal(validateServiceDraft(validNone, meta).valid, true, field + ' NONE 合法')
+
+    const validH5 = energyDraft({ [field]: { type: 'H5', url: 'https://h5.example.com/energy/' + field }}, meta)
+    assert.equal(validateServiceDraft(validH5, meta).valid, true, field + ' H5 合法')
+
+    const validNative = energyDraft({
+      [field]: {
+        type: 'NATIVE',
+        routeCode: 'energyStation',
+        params: { stationId: 'cfg_1', source: 'map' }
+      }
+    }, meta)
+    assert.equal(validateServiceDraft(validNative, meta).valid, true, field + ' NATIVE 合法')
+
+    const invalidCases = [
+      { label: 'H5 缺失 url', target: { type: 'H5' }},
+      { label: 'H5 非 HTTPS', target: { type: 'H5', url: 'http://h5.example.com/a' }},
+      { label: 'H5 非白名单 origin', target: { type: 'H5', url: 'https://evil.example.com/a' }},
+      { label: 'NATIVE 缺失 routeCode', target: { type: 'NATIVE', params: { source: 'map' }}},
+      { label: 'NATIVE 非白名单 routeCode', target: { type: 'NATIVE', routeCode: 'unknownRoute', params: { source: 'map' }}},
+      { label: 'NATIVE 非白名单参数键', target: { type: 'NATIVE', routeCode: 'energyStation', params: { evilKey: '1' }}},
+      { label: 'NATIVE 敏感参数 token', target: { type: 'NATIVE', routeCode: 'energyStation', params: { token: 'x' }}},
+      { label: 'NATIVE 敏感参数 UserId', target: { type: 'NATIVE', routeCode: 'energyStation', params: { UserId: '1' }}},
+      {
+        label: 'NATIVE 参数值超长',
+        target: { type: 'NATIVE', routeCode: 'energyStation', params: { source: 'x'.repeat(257) }}
+      },
+      { label: '非法目标类型', target: { type: 'ARTICLE', url: 'https://h5.example.com/a' }}
+    ]
+    invalidCases.forEach(item => {
+      const draft = energyDraft({ [field]: item.target }, meta)
+      const result = validateServiceDraft(draft, meta)
+      assert.equal(result.valid, false, field + ' ' + item.label + ' 应校验失败')
+      assert.equal(result.errors.some(error => error.field === field), true,
+        field + ' ' + item.label + ' 应返回字段错误')
+      assert.equal(draft.components[1][field].type, item.target.type, '非法类型不静默纠正')
+      if (item.target.url !== undefined) {
+        assert.equal(draft.components[1][field].url, item.target.url)
+      }
+      if (item.target.routeCode !== undefined) {
+        assert.equal(draft.components[1][field].routeCode, item.target.routeCode)
+      }
+      const payload = buildServiceDraftPayload(draft, meta)
+      assert.equal(payload.components[1].config[field].type, item.target.type,
+        '非法目标按原值上传以触发后端 105024')
+    })
+  })
+
+  const sensitive = validateEnergyTarget('mapTarget', {
+    type: 'NATIVE', routeCode: 'energyStation', params: { mobile: '13800000000' }
+  }, meta)
+  assert.equal(sensitive.valid, false)
+  assert.match(sensitive.message, /敏感身份参数/)
+
+  const restricted = energyTargetMetadata({ energyTargetTypes: ['H5', 'NONE'] })
+  const denied = validateServiceDraft(energyDraft({
+    mapTarget: { type: 'NATIVE', routeCode: 'energyStation', params: { source: 'map' }}
+  }, restricted), restricted)
+  assert.equal(denied.valid, false)
+  assert.equal(denied.errors.some(error => error.field === 'mapTarget'), true)
+})
+
+test('stationTarget：已有 stationId UI/回显/payload 原样保留，缺失时可保存 NONE 或配置目标', () => {
+  const meta = energyTargetMetadata()
+  const withStationNative = energyDraft({
+    stationTarget: {
+      type: 'NATIVE',
+      routeCode: 'energyStation',
+      params: { stationId: 'cfg_station_001', source: 'card' }
+    }
+  }, meta)
+  assert.equal(validateServiceDraft(withStationNative, meta).valid, true)
+  assert.deepEqual(withStationNative.components[1].stationTarget, {
+    type: 'NATIVE',
+    routeCode: 'energyStation',
+    params: { stationId: 'cfg_station_001', source: 'card' }
+  })
+  const nativePayload = buildServiceDraftPayload(withStationNative, meta)
+  assert.deepEqual(nativePayload.components[1].config.stationTarget, {
+    type: 'NATIVE',
+    routeCode: 'energyStation',
+    params: { stationId: 'cfg_station_001', source: 'card' }
+  })
+
+  const withStationH5 = energyDraft({
+    stationTarget: { type: 'H5', url: 'https://h5.example.com/station?stationId=cfg_station_001&source=card' }
+  }, meta)
+  assert.equal(validateServiceDraft(withStationH5, meta).valid, true)
+  const h5Payload = buildServiceDraftPayload(withStationH5, meta)
+  assert.equal(h5Payload.components[1].config.stationTarget.url,
+    'https://h5.example.com/station?stationId=cfg_station_001&source=card')
+
+  const withoutStationNone = energyDraft({ stationTarget: undefined }, meta)
+  assert.equal(validateServiceDraft(withoutStationNone, meta).valid, true)
+  assert.deepEqual(buildServiceDraftPayload(withoutStationNone, meta).components[1].config.stationTarget,
+    { type: 'NONE' })
+
+  const withoutStationNative = energyDraft({
+    stationTarget: { type: 'NATIVE', routeCode: 'energyStation', params: { source: 'card' }}
+  }, meta)
+  assert.equal(validateServiceDraft(withoutStationNative, meta).valid, true)
+  assert.deepEqual(buildServiceDraftPayload(withoutStationNative, meta).components[1].config.stationTarget, {
+    type: 'NATIVE',
+    routeCode: 'energyStation',
+    params: { source: 'card' }
+  })
+})
+
+test('预览：三跳转位配置不影响占位与摘要，不请求接口/不执行跳转', () => {
+  const meta = energyTargetMetadata()
+  const draft = energyDraft({
+    titleKey: 'service_energy_title',
+    mapTarget: { type: 'H5', url: 'https://h5.example.com/map' },
+    stationTarget: {
+      type: 'NATIVE',
+      routeCode: 'energyStation',
+      params: { stationId: 'cfg_1', source: 'card' }
+    },
+    moreTarget: { type: 'H5', url: 'https://h5.example.com/more' }
+  }, meta)
+  const preview = applyTargetingPreview(draft, {}, meta, { ignoreConditions: true })
+  const energy = preview.components.find(item => item.type === 'SERVICE_ENERGY')
+  assert.ok(energy)
+  assert.deepEqual(energy.items, [])
+  assert.deepEqual(energy.mapTarget, { type: 'H5', url: 'https://h5.example.com/map' })
+  assert.deepEqual(energy.stationTarget, {
+    type: 'NATIVE', routeCode: 'energyStation', params: { stationId: 'cfg_1', source: 'card' }
+  })
+  assert.deepEqual(energy.moreTarget, { type: 'H5', url: 'https://h5.example.com/more' })
+
+  const baseSummary = resolveEnergyConfigSummary({
+    type: 'SERVICE_ENERGY',
+    titleKey: 'service_energy_title',
+    radiusMeters: 5000,
+    onlyAvailable: false,
+    sourceScope: 'ALL'
+  }, 'zh-CN')
+  const summary = resolveEnergyConfigSummary(energy, 'zh-CN')
+  assert.deepEqual(summary, baseSummary)
+  assert.equal(JSON.stringify(summary).includes('mapTarget'), false)
+  assert.equal(JSON.stringify(summary).includes('stationTarget'), false)
+  assert.equal(JSON.stringify(summary).includes('moreTarget'), false)
+
+  assert.equal(previewSource.includes('mapTarget'), false)
+  assert.equal(previewSource.includes('stationTarget'), false)
+  assert.equal(previewSource.includes('moreTarget'), false)
+  assert.equal(previewSource.includes('@click'), false)
+  assert.equal(previewSource.includes('@/api/'), false)
+  assert.equal(/fetch\s*\(|axios/.test(previewSource), false)
+})
+
+test('编辑器源码：SERVICE_ENERGY 三个跳转目标配置控件复用现有目标编辑器并即时校验', () => {
+  const targetEditors = pageSource.match(/<service-target-editor/g) || []
+  assert.equal(targetEditors.length >= 3, true, 'SERVICE_ENERGY 应复用三个 service-target-editor 控件')
+  assert.match(pageSource, /v-model="component\.mapTarget"/)
+  assert.match(pageSource, /v-model="component\.stationTarget"/)
+  assert.match(pageSource, /v-model="component\.moreTarget"/)
+  assert.match(pageSource, /:target-types="metadata\.energyTargetTypes"/)
+  assert.match(pageSource, /energyTargetError\(component, 'mapTarget'\)/)
+  assert.match(pageSource, /energyTargetError\(component, 'stationTarget'\)/)
+  assert.match(pageSource, /energyTargetError\(component, 'moreTarget'\)/)
+  assert.match(pageSource, /validateEnergyTarget/)
+  assert.match(pageSource, /import ServiceTargetEditor from '\.\/components\/ServiceTargetEditor'/)
+  assert.match(pageSource, /ServiceTargetEditor,/)
+  assert.match(targetEditorSource, /resolvedTargetTypes/)
+  assert.match(targetEditorSource, /targetTypes: \{/)
+  assert.match(targetEditorSource, /不在控件层静默纠正非法类型/)
+  assert.equal(pageSource.includes('@click="openAddItem('), true)
+  assert.match(pageSource, /component\.type !== 'SERVICE_NOTICE' && component\.type !== 'SERVICE_ENERGY'/)
+  assert.match(pageSource, /不提供条目编辑/)
 })
 
 test('未知组件兼容与既有组件不受影响', () => {

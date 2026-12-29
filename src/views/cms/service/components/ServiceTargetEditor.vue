@@ -1,6 +1,6 @@
 <template>
   <div class="service-target-editor">
-    <el-form-item label="跳转目标">
+    <el-form-item :label="label">
       <el-select
         v-model="target.type"
         style="width: 100%"
@@ -8,7 +8,7 @@
         @change="handleTypeChange"
       >
         <el-option
-          v-for="type in targetTypes"
+          v-for="type in resolvedTargetTypes"
           :key="type"
           :label="targetTypeLabel(type)"
           :value="type"
@@ -92,8 +92,8 @@
       </el-form-item>
     </template>
 
-    <el-form-item v-if="target.type === 'NONE'" label="跳转目标">
-      <span class="target-tip">无跳转（仅展示入口项，不触发页面跳转）。</span>
+    <el-form-item v-if="target.type === 'NONE'" :label="label">
+      <span class="target-tip">{{ noneHint }}</span>
     </el-form-item>
   </div>
 </template>
@@ -119,6 +119,18 @@ export default {
     disabled: {
       type: Boolean,
       default: false
+    },
+    label: {
+      type: String,
+      default: '跳转目标'
+    },
+    noneHint: {
+      type: String,
+      default: '无跳转（仅展示入口项，不触发页面跳转）。'
+    },
+    targetTypes: {
+      type: Array,
+      default: null
     }
   },
   data() {
@@ -128,7 +140,10 @@ export default {
     }
   },
   computed: {
-    targetTypes() {
+    resolvedTargetTypes() {
+      if (Array.isArray(this.targetTypes) && this.targetTypes.length > 0) {
+        return this.targetTypes
+      }
       const types = this.metadata.targetTypes
       return Array.isArray(types) && types.length ? types : ['NATIVE', 'H5', 'NONE']
     },
@@ -161,14 +176,9 @@ export default {
       return resolveTargetTypeLabel(type) || targetTypeLabel(type)
     },
     syncFromValue(value) {
+      // 不在控件层静默纠正非法类型/字段，保留原值供即时校验提示
       const normalized = normalizeTarget(value)
-      if (normalized.type === 'NATIVE') {
-        this.target = normalized
-      } else if (normalized.type === 'H5') {
-        this.target = normalized
-      } else {
-        this.target = { type: 'NONE' }
-      }
+      this.target = normalized
       const params = this.target.type === 'NATIVE' ? (this.target.params || {}) : {}
       this.paramRows = Object.keys(params).map(key => ({ key: key, value: params[key] }))
     },

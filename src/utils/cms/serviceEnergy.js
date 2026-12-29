@@ -2,12 +2,32 @@
  * 服务页能源服务组件 SERVICE_ENERGY 纯逻辑（MKT-CMS-DSN-CR-014 §2、§3、§6）。
  *
  * 责任：
- * - metadata 能源约束安全回退（半径/来源范围/默认仅可用/标题白名单）；
- * - 组件配置归一、校验与预览摘要；
+ * - metadata 能源约束安全回退（半径/来源范围/默认仅可用/标题白名单/目标类型）；
+ * - 组件配置归一、校验（含 mapTarget/stationTarget/moreTarget 三个跳转位）与预览摘要；
  * - 预览文案解析（中英 key 集合一致；缺失回退默认文案，绝不展示原始 key，不请求定位/站点数据）。
  */
 
+import {
+  normalizeTarget,
+  targetToPayload,
+  validateTarget
+} from './serviceTarget.js'
+
 export const SERVICE_ENERGY_TYPE = 'SERVICE_ENERGY'
+
+export const ENERGY_TARGET_TYPES = Object.freeze(['NATIVE', 'H5', 'NONE'])
+
+export const ENERGY_TARGET_FIELDS = Object.freeze([
+  { key: 'mapTarget', label: '点击地图跳转' },
+  { key: 'stationTarget', label: '点击最近站点卡片跳转' },
+  { key: 'moreTarget', label: '点击「更多站点」跳转' }
+])
+
+export const ENERGY_TARGET_LABELS = Object.freeze({
+  mapTarget: '点击地图跳转',
+  stationTarget: '点击最近站点卡片跳转',
+  moreTarget: '点击「更多站点」跳转'
+})
 
 export const ENERGY_RADIUS_FALLBACK = Object.freeze({ min: 100, max: 50000, default: 5000 })
 
@@ -244,6 +264,73 @@ export function resolveEnergyTitleKeys(metadata) {
 }
 
 /**
+ * 解析跳转目标类型枚举：优先 constraints.energyTargetTypes，缺失安全回退 NATIVE/H5/NONE
+ *
+ * @param {object} metadata 归一后的 metadata（或原始 metadata）
+ * @returns {Array<string>} 目标类型枚举
+ */
+export function resolveEnergyTargetTypes(metadata) {
+  const source = isPlainObject(metadata) ? metadata : {}
+  const constraints = isPlainObject(source.constraints) ? source.constraints : {}
+  const raw = source.raw && isPlainObject(source.raw) && isPlainObject(source.raw.constraints)
+    ? source.raw.constraints.energyTargetTypes
+    : undefined
+  const list = normalizeStringList(firstDefined([
+    source.energyTargetTypes,
+    constraints.energyTargetTypes,
+    raw
+  ])).filter(item => ENERGY_TARGET_TYPES.includes(item))
+  return list.length ? list : ENERGY_TARGET_TYPES.slice()
+}
+
+/**
+ * 归一单个能源跳转位目标：缺省/null/未传归一为 {type:'NONE'}，非法值原样保留供校验提示
+ *
+ * @param {*} target 原始目标
+ * @returns {object} 归一目标
+ */
+export function normalizeEnergyTarget(target) {
+  if (target === undefined || target === null) {
+    return { type: 'NONE' }
+  }
+  return normalizeTarget(target)
+}
+
+/**
+ * 能源跳转位提交载荷：NONE 仅 type，H5 url，NATIVE routeCode+params，非法值透传
+ *
+ * @param {*} target 目标
+ * @returns {object} 载荷目标
+ */
+export function energyTargetToPayload(target) {
+  return targetToPayload(normalizeEnergyTarget(target))
+}
+
+/**
+ * 校验单个能源跳转位目标（与后端 105024 及条目目标同源）
+ *
+ * @param {string} field mapTarget / stationTarget / moreTarget
+ * @param {*} target 原始目标
+ * @param {object} metadata 归一后的 metadata
+ * @returns {{valid:boolean, normalized:object, message:string}} 校验结果
+ */
+export function validateEnergyTarget(field, target, metadata) {
+  const key = field || 'target'
+  const label = ENERGY_TARGET_LABELS[key] || key
+  const targetTypes = resolveEnergyTargetTypes(metadata)
+  const errors = validateTarget(target, metadata, { targetTypes: targetTypes })
+  const normalized = normalizeEnergyTarget(target)
+  if (!errors.length) {
+    return { valid: true, normalized: normalized, message: '' }
+  }
+  return {
+    valid: false,
+    normalized: normalized,
+    message: label + ' ' + key + '：' + errors.join('；')
+  }
+}
+
+/**
  * 校验搜索半径：缺省补齐默认值；非法（范围/非整数/空）不静默纠正
  *
  * @param {*} value 原始值
@@ -432,6 +519,12 @@ export function collectEnergyConfigErrors(component, metadata) {
   if (!visibleResult.valid) {
     errors.push({ field: 'visible', message: visibleResult.message })
   }
+  ENERGY_TARGET_FIELDS.forEach(field => {
+    const targetResult = validateEnergyTarget(field.key, source[field.key], metadata)
+    if (!targetResult.valid) {
+      errors.push({ field: field.key, message: targetResult.message })
+    }
+  })
   if (Array.isArray(source.items) && source.items.length > 0) {
     errors.push({
       field: 'items',
@@ -562,6 +655,12 @@ export function normalizeEnergyMetadata(raw) {
   ])
   const titleKeys = normalizeStringList(titleKeysSource)
     .filter(item => !ENERGY_FIXED_COPY_KEYS.includes(item))
+  const targetTypesSource = firstDefined([
+    constraints.energyTargetTypes,
+    source.energyTargetTypes
+  ])
+  const targetTypes = normalizeStringList(targetTypesSource)
+    .filter(item => ENERGY_TARGET_TYPES.includes(item))
   return {
     energyRadiusMeters: {
       min: min,
@@ -572,6 +671,7 @@ export function normalizeEnergyMetadata(raw) {
     energyOnlyAvailableDefault: typeof onlyAvailable === 'boolean'
       ? onlyAvailable
       : ENERGY_ONLY_AVAILABLE_DEFAULT,
-    energyTitleKeys: titleKeys.length ? titleKeys : ENERGY_TITLE_KEYS.slice()
+    energyTitleKeys: titleKeys.length ? titleKeys : ENERGY_TITLE_KEYS.slice(),
+    energyTargetTypes: targetTypes.length ? targetTypes : ENERGY_TARGET_TYPES.slice()
   }
 }

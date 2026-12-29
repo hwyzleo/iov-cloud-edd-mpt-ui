@@ -32,20 +32,29 @@ import {
   normalizeEnergyRadiusMeters,
   normalizeEnergySourceScope,
   normalizeEnergyBoolean,
+  normalizeEnergyTarget,
+  energyTargetToPayload,
   serializeEnergyRadiusMeters,
   formatEnergyRadius,
   energySourceScopeLabel
 } from './serviceEnergy.js'
+import {
+  SUPPORTED_TARGET_TYPES,
+  normalizeTarget,
+  targetToPayload,
+  parseHttpsUrl,
+  isHostAllowed,
+  validateTarget
+} from './serviceTarget.js'
 
 export const SORT_STEP = 10
 export const SERVICE_PAGE_CODE = 'SERVICE'
 export const STRONG_FALLBACK_KEY = STRONG_FALLBACK_ENTRY_KEY
-export const SUPPORTED_TARGET_TYPES = ['NATIVE', 'H5', 'NONE']
+export { SUPPORTED_TARGET_TYPES }
 export const SUPPORTED_ICON_KINDS = ['RESOURCE_KEY', 'IMAGE_URL']
 
 const ENTRY_KEY_PATTERN = /^[a-z][a-z0-9_]*$/
 const COPY_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_.-]*$/
-const PARAM_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_.-]*$/
 
 /**
  * 是否已知组件类型
@@ -176,51 +185,6 @@ function toPlainObject(value) {
   return {}
 }
 
-function normalizeParams(params) {
-  const source = toPlainObject(params)
-  const result = {}
-  Object.keys(source).forEach(key => {
-    const value = source[key]
-    if (value === null || value === undefined) {
-      return
-    }
-    result[key] = typeof value === 'string' ? value : String(value)
-  })
-  return result
-}
-
-/**
- * 目标回显归一：NATIVE / H5 / NONE
- *
- * @param {object|null} target 原始目标
- * @returns {object} 表单目标
- */
-export function normalizeTarget(target) {
-  if (!target || !target.type) {
-    return { type: 'NONE' }
-  }
-  const type = String(target.type)
-  if (type === 'NONE') {
-    return { type: 'NONE' }
-  }
-  if (type === 'H5') {
-    return { type: 'H5', url: target.url || '' }
-  }
-  if (type === 'NATIVE') {
-    return {
-      type: 'NATIVE',
-      routeCode: target.routeCode || target.refId || '',
-      params: normalizeParams(target.params || target.paramsJson || {})
-    }
-  }
-  return {
-    type: type,
-    ...(target.url !== undefined ? { url: target.url || '' } : {}),
-    ...(target.routeCode !== undefined ? { routeCode: target.routeCode || '' } : {}),
-    ...(target.params !== undefined ? { params: normalizeParams(target.params) } : {})
-  }
-}
-
 /**
  * 图标回显归一
  *
@@ -328,6 +292,9 @@ export function normalizeComponent(component, metadata) {
         resolveEnergyOnlyAvailableDefault(meta)
       ),
       sourceScope: normalizeEnergySourceScope(pick(['sourceScope'], undefined), meta),
+      mapTarget: normalizeEnergyTarget(pick(['mapTarget'], undefined)),
+      stationTarget: normalizeEnergyTarget(pick(['stationTarget'], undefined)),
+      moreTarget: normalizeEnergyTarget(pick(['moreTarget'], undefined)),
       conditions: conditions,
       items: [],
       _localKey: source._localKey || createLocalKey('component')
@@ -427,7 +394,10 @@ export function createEmptyComponent(type, metadata) {
       visible: true,
       radiusMeters: resolveEnergyRadiusConstraints(meta).default,
       onlyAvailable: resolveEnergyOnlyAvailableDefault(meta),
-      sourceScope: 'ALL'
+      sourceScope: 'ALL',
+      mapTarget: { type: 'NONE' },
+      stationTarget: { type: 'NONE' },
+      moreTarget: { type: 'NONE' }
     }
   }
   return { ...component, _unknownType: true }
@@ -559,33 +529,6 @@ function trimToNull(value) {
 }
 
 /**
- * 目标提交载荷：NONE 仅保留 type
- *
- * @param {object} target 表单目标
- * @returns {object} 载荷目标
- */
-export function targetToPayload(target) {
-  const normalized = normalizeTarget(target)
-  if (normalized.type === 'NATIVE') {
-    return {
-      type: 'NATIVE',
-      routeCode: (normalized.routeCode || '').trim(),
-      params: normalizeParams(normalized.params)
-    }
-  }
-  if (normalized.type === 'H5') {
-    return {
-      type: 'H5',
-      url: (normalized.url || '').trim()
-    }
-  }
-  if (normalized.type === 'NONE') {
-    return { type: 'NONE' }
-  }
-  return normalized
-}
-
-/**
  * 收集页面全部条目（用于 entryKey 唯一性与强兜底校验）
  */
 export function collectAllItems(draft) {
@@ -644,75 +587,6 @@ function validateKeyValue(value, options) {
   return null
 }
 
-/**
- * HTTPS URL 解析与校验
- *
- * @param {string} url 地址
- * @returns {object} { valid, message, url, hostname, host, origin }
- */
-export function parseHttpsUrl(url) {
-  const text = typeof url === 'string' ? url.trim() : ''
-  if (!text) {
-    return { valid: false, message: 'URL 不能为空' }
-  }
-  if (/\s/.test(text)) {
-    return { valid: false, message: 'URL 不能包含空白字符' }
-  }
-  try {
-    const parsed = new URL(text)
-    if (parsed.protocol !== 'https:') {
-      return { valid: false, message: '必须为 HTTPS 地址' }
-    }
-    if (!parsed.hostname) {
-      return { valid: false, message: 'URL 缺少域名' }
-    }
-    if (parsed.username || parsed.password) {
-      return { valid: false, message: 'URL 不允许携带账号密码' }
-    }
-    return {
-      valid: true,
-      url: text,
-      hostname: parsed.hostname.toLowerCase(),
-      host: parsed.host.toLowerCase(),
-      origin: parsed.origin.toLowerCase()
-    }
-  } catch (error) {
-    return { valid: false, message: 'URL 格式非法' }
-  }
-}
-
-/**
- * 域名白名单匹配：支持完整 origin、host、hostname 与 *.domain
- */
-export function isHostAllowed(parsedUrl, allowedHosts) {
-  const allowed = (allowedHosts || []).map(item => String(item || '').trim().toLowerCase()).filter(Boolean)
-  if (!allowed.length) {
-    return true
-  }
-  const hostname = parsedUrl.hostname
-  const host = parsedUrl.host
-  const origin = parsedUrl.origin
-  return allowed.some(pattern => {
-    if (pattern.indexOf('://') >= 0) {
-      try {
-        const allowedUrl = new URL(pattern)
-        return allowedUrl.origin.toLowerCase() === origin
-      } catch (error) {
-        return false
-      }
-    }
-    if (pattern.indexOf('*.') === 0) {
-      const suffix = pattern.slice(1)
-      return hostname.endsWith(suffix) || hostname === pattern.slice(2)
-    }
-    if (pattern.indexOf('*') >= 0) {
-      const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')
-      return new RegExp('^' + escaped + '$').test(hostname)
-    }
-    return hostname === pattern || host === pattern || hostname.endsWith('.' + pattern)
-  })
-}
-
 function validateIcon(icon, metadata, required) {
   const errors = []
   const normalized = normalizeIcon(icon)
@@ -745,56 +619,6 @@ function validateIcon(icon, metadata, required) {
       !isHostAllowed(parsed, metadata.imageAllowedHosts)) {
       errors.push('图标图片域名 ' + parsed.host + ' 不在白名单中')
     }
-  }
-  return errors
-}
-
-function validateTarget(target, metadata) {
-  const errors = []
-  const normalized = normalizeTarget(target)
-  const allowedTypes = metadata.targetTypes || SUPPORTED_TARGET_TYPES
-  if (!allowedTypes.includes(normalized.type)) {
-    errors.push('跳转目标类型必须为 ' + allowedTypes.join('/'))
-    return errors
-  }
-  if (normalized.type === 'NONE') {
-    return errors
-  }
-  if (normalized.type === 'H5') {
-    const url = (normalized.url || '').trim()
-    if (!url) {
-      errors.push('H5 地址不能为空')
-      return errors
-    }
-    const parsed = parseHttpsUrl(url)
-    if (!parsed.valid) {
-      errors.push('H5 地址' + parsed.message)
-    } else if (metadata.h5AllowedHosts && metadata.h5AllowedHosts.length > 0 &&
-      !isHostAllowed(parsed, metadata.h5AllowedHosts)) {
-      errors.push('H5 域名 ' + parsed.host + ' 不在白名单中')
-    }
-    return errors
-  }
-  if (normalized.type === 'NATIVE') {
-    const routeCode = (normalized.routeCode || '').trim()
-    if (!routeCode) {
-      errors.push('原生路由 routeCode 不能为空')
-    } else if (metadata.nativeRoutesConfigured && metadata.nativeRouteCodes.length > 0 &&
-      !metadata.nativeRouteCodes.includes(routeCode)) {
-      errors.push('原生路由 ' + routeCode + ' 不在 metadata 路由白名单中')
-    }
-    const route = (metadata.nativeRoutes || []).find(item => item.code === routeCode)
-    const allowedParamKeys = route && Array.isArray(route.paramKeys)
-      ? route.paramKeys
-      : (metadata.nativeParamKeysConfigured ? metadata.nativeParamKeys : null)
-    const params = normalizeParams(normalized.params)
-    Object.keys(params).forEach(key => {
-      if (!PARAM_KEY_PATTERN.test(key)) {
-        errors.push('原生参数键 ' + key + ' 格式非法')
-      } else if (allowedParamKeys && !allowedParamKeys.includes(key)) {
-        errors.push('原生参数键 ' + key + ' 不在白名单中')
-      }
-    })
   }
   return errors
 }
@@ -1160,7 +984,10 @@ export function buildServiceDraftPayload(draft, metadata) {
           sourceScope: normalized.sourceScope === undefined || normalized.sourceScope === null ||
             (typeof normalized.sourceScope === 'string' && normalized.sourceScope.trim() === '')
             ? 'ALL'
-            : normalized.sourceScope
+            : normalized.sourceScope,
+          mapTarget: energyTargetToPayload(normalized.mapTarget),
+          stationTarget: energyTargetToPayload(normalized.stationTarget),
+          moreTarget: energyTargetToPayload(normalized.moreTarget)
         }
         componentPayload.items = []
       } else {
@@ -1324,5 +1151,20 @@ export {
   collectEnergyConfigErrors,
   resolveEnergyConfigSummary,
   formatEnergyRadius,
-  normalizeEnergyMetadata
+  normalizeEnergyMetadata,
+  ENERGY_TARGET_TYPES,
+  ENERGY_TARGET_FIELDS,
+  ENERGY_TARGET_LABELS,
+  resolveEnergyTargetTypes,
+  normalizeEnergyTarget,
+  energyTargetToPayload,
+  validateEnergyTarget
 } from './serviceEnergy.js'
+
+export {
+  normalizeTarget,
+  targetToPayload,
+  parseHttpsUrl,
+  isHostAllowed,
+  validateTarget
+} from './serviceTarget.js'

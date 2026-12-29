@@ -586,7 +586,9 @@ export function normalizeServiceMetadata(raw) {
     source.h5Hosts,
     source.h5Origins,
     constraints.h5AllowedHosts,
-    constraints.h5Hosts
+    constraints.h5Hosts,
+    constraints.allowedH5Origins,
+    constraints.allowedH5Hosts
   ])
   const imageHostsSource = firstArray([
     source.allowedAssetHosts,
@@ -801,6 +803,7 @@ export function normalizeServiceMetadata(raw) {
     energySourceScopes: energyMetadata.energySourceScopes,
     energyOnlyAvailableDefault: energyMetadata.energyOnlyAvailableDefault,
     energyTitleKeys: energyMetadata.energyTitleKeys,
+    energyTargetTypes: energyMetadata.energyTargetTypes,
     entryKeyWhitelist: entryKeyWhitelist,
     entryKeyWhitelistConfigured: entryKeyWhitelistSource !== null && entryKeyWhitelist.length > 0,
     allowedEntryKeys: entryKeyWhitelist,

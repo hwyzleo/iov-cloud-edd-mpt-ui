@@ -310,6 +310,52 @@
                       </el-form-item>
                     </template>
                   </el-form>
+                  <div v-if="component.type === 'SERVICE_ENERGY'" class="energy-targets">
+                    <div class="energy-targets-title">
+                      跳转配置（可选，默认无跳转 {type:'NONE'}；复用服务页目标编辑控件，校验与后端 105024 同源）
+                    </div>
+                    <el-form size="mini" label-position="top" class="energy-targets-form">
+                      <div class="energy-target-item">
+                        <service-target-editor
+                          v-model="component.mapTarget"
+                          :metadata="metadata"
+                          :target-types="metadata.energyTargetTypes"
+                          label="点击地图 mapTarget"
+                          none-hint="无跳转（点击地图不触发跳转）。"
+                          :disabled="!canEdit"
+                        />
+                        <span v-if="energyTargetError(component, 'mapTarget')" class="config-error">
+                          {{ energyTargetError(component, 'mapTarget') }}
+                        </span>
+                      </div>
+                      <div class="energy-target-item">
+                        <service-target-editor
+                          v-model="component.stationTarget"
+                          :metadata="metadata"
+                          :target-types="metadata.energyTargetTypes"
+                          label="点击最近站点卡片 stationTarget"
+                          none-hint="无跳转（点击最近站点卡片不触发跳转）；stationId 由端侧运行时附加/覆盖。"
+                          :disabled="!canEdit"
+                        />
+                        <span v-if="energyTargetError(component, 'stationTarget')" class="config-error">
+                          {{ energyTargetError(component, 'stationTarget') }}
+                        </span>
+                      </div>
+                      <div class="energy-target-item">
+                        <service-target-editor
+                          v-model="component.moreTarget"
+                          :metadata="metadata"
+                          :target-types="metadata.energyTargetTypes"
+                          label="点击「更多站点」moreTarget"
+                          none-hint="无跳转（点击「更多站点」不触发跳转）。"
+                          :disabled="!canEdit"
+                        />
+                        <span v-if="energyTargetError(component, 'moreTarget')" class="config-error">
+                          {{ energyTargetError(component, 'moreTarget') }}
+                        </span>
+                      </div>
+                    </el-form>
+                  </div>
                   <div v-if="component.type === 'SERVICE_GRID'" class="props-editor">
                     <template v-if="metadata.gridPropsConfigured && metadata.gridPropsWhitelist.length > 0">
                       <span class="config-label">受控 props：</span>
@@ -434,8 +480,8 @@
                   公告组件为纯静态（titleKey + bodyKey），无 items，不允许实时数据源。
                 </div>
                 <div v-else class="notice-hint">
-                  能源服务组件为动态零条目组件（items 恒为空）：不提供条目编辑；仅配置标题/是否展示/搜索半径/是否仅可用/来源范围。
-                  预览仅展示占位与配置摘要，不请求定位与站点数据。
+                  能源服务组件为动态零条目组件（items 恒为空）：不提供条目编辑；仅配置标题/是否展示/搜索半径/是否仅可用/来源范围及三个可选跳转位（mapTarget/stationTarget/moreTarget）。
+                  预览仅展示占位与配置摘要，不请求定位与站点数据、不执行跳转。
                 </div>
               </template>
               <div v-else class="unknown-hint">
@@ -722,6 +768,9 @@
               <span>radiusMeters={{ component.radiusMeters }}</span>
               <span>onlyAvailable={{ component.onlyAvailable === true }}</span>
               <span>sourceScope={{ component.sourceScope || 'ALL' }}</span>
+              <span>mapTarget={{ describeTargetText(component.mapTarget) }}</span>
+              <span>stationTarget={{ describeTargetText(component.stationTarget) }}</span>
+              <span>moreTarget={{ describeTargetText(component.moreTarget) }}</span>
               <span>动态零条目组件，无 items</span>
             </div>
             <div
@@ -750,6 +799,7 @@ import { loadListColumns } from '@/utils/listColumns'
 import { checkPermi } from '@/utils/permission'
 import ServiceConditionEditor from './components/ServiceConditionEditor'
 import ServiceEntryEditorDialog from './components/ServiceEntryEditorDialog'
+import ServiceTargetEditor from './components/ServiceTargetEditor'
 import ServicePhonePreview from './components/ServicePhonePreview'
 import {
   getServiceMetadata,
@@ -782,6 +832,7 @@ import {
   validateServiceDraft,
   componentSummary as resolveComponentSummary,
   itemSummary as resolveItemSummary,
+  describeTarget,
   buildPreviewRequestParams,
   isKnownServiceComponentType,
   SORT_STEP
@@ -799,6 +850,7 @@ import {
   validateEnergyTitleKey,
   validateEnergyRadiusMeters,
   validateEnergySourceScope,
+  validateEnergyTarget,
   energySourceScopeLabel
 } from '@/utils/cms/serviceEnergy'
 import {
@@ -844,6 +896,7 @@ export default {
   components: {
     ServiceConditionEditor,
     ServiceEntryEditorDialog,
+    ServiceTargetEditor,
     ServicePhonePreview
   },
   data() {
@@ -1094,6 +1147,9 @@ export default {
     itemSummaryText(item) {
       return resolveItemSummary(item, this.metadata)
     },
+    describeTargetText(target) {
+      return describeTarget(target)
+    },
     conditionSummary(conditions) {
       return conditionsSummary(conditions, this.metadata)
     },
@@ -1111,6 +1167,10 @@ export default {
     },
     energySourceScopeOptionLabel(scope) {
       return energySourceScopeLabel(scope, 'zh-CN')
+    },
+    energyTargetError(component, field) {
+      const result = validateEnergyTarget(field, component && component[field], this.metadata)
+      return result.valid ? '' : result.message
     },
     formatTime(value) {
       return formatDisplayTime(value)
@@ -1605,6 +1665,32 @@ export default {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+}
+.energy-targets {
+  margin: 8px 0 10px;
+  padding: 8px 10px;
+  border: 1px dashed #dcdfe6;
+  border-radius: 6px;
+  background: #fafafa;
+}
+.energy-targets-title {
+  font-size: 12px;
+  color: #606266;
+  margin-bottom: 6px;
+  line-height: 1.6;
+}
+.energy-targets-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.energy-target-item {
+  min-width: 300px;
+  flex: 1 1 300px;
+}
+.energy-target-item .config-error {
+  display: block;
+  margin-left: 0;
 }
 .props-editor {
   display: flex;
