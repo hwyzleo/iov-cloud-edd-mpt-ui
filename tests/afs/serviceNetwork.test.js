@@ -34,6 +34,8 @@ const {
   serviceTypeLabel,
   dealershipStateLabel,
   enableLabel,
+  STORE_FORMAT_LABELS,
+  storeFormatLabel,
   buildServiceNetworkQuery,
   normalizeCapabilityCodes,
   normalizeCapabilityOptions,
@@ -127,6 +129,21 @@ test('枚举标签与徽章映射：覆盖全部枚举，未知值安全回退',
   assert.equal(enableLabel(true), '启用')
   assert.equal(enableLabel(false), '停用')
   assert.equal(enableLabel(null), '未知')
+})
+
+test('经营类型只读映射：1/2/3/未知/空安全回退', () => {
+  assert.deepEqual(STORE_FORMAT_LABELS, { '1': '直营', '2': '授权', '3': '经销' })
+  assert.equal(storeFormatLabel(1), '直营')
+  assert.equal(storeFormatLabel('2'), '授权')
+  assert.equal(storeFormatLabel('3'), '经销')
+  assert.equal(storeFormatLabel('1'), '直营')
+  assert.equal(storeFormatLabel(0), '未知')
+  assert.equal(storeFormatLabel(4), '未知')
+  assert.equal(storeFormatLabel('bad'), '未知')
+  assert.equal(storeFormatLabel(''), '未知')
+  assert.equal(storeFormatLabel('  '), '未知')
+  assert.equal(storeFormatLabel(null), '未知')
+  assert.equal(storeFormatLabel(undefined), '未知')
 })
 
 test('列表查询构造：trim/空值省略/枚举透传/分页边界/无基础字段筛选', () => {
@@ -352,6 +369,7 @@ test('状态流转、冲突识别与基础摘要/派生判定', () => {
       name: '上海体验中心',
       shortName: '沪店',
       serviceType: 'S,A',
+      storeFormat: 2,
       state: '1',
       enable: true,
       businessHours: '09:00-18:00',
@@ -370,6 +388,7 @@ test('状态流转、冲突识别与基础摘要/派生判定', () => {
   assert.equal(summary.nameText, '上海体验中心')
   assert.equal(summary.shortNameText, '沪店')
   assert.equal(summary.serviceTypeText, '销售、售后')
+  assert.equal(summary.storeFormatText, '授权')
   assert.equal(summary.stateText, '营业')
   assert.equal(summary.enableText, '启用')
   assert.equal(summary.businessHoursText, '09:00-18:00')
@@ -380,6 +399,7 @@ test('状态流转、冲突识别与基础摘要/派生判定', () => {
   assert.equal(missing.available, true)
   assert.equal(missing.nameText, '未知')
   assert.equal(missing.serviceTypeText, '未知')
+  assert.equal(missing.storeFormatText, '未知')
   assert.equal(missing.stateText, '未知')
   assert.equal(missing.enableText, '未知')
   assert.equal(missing.addressText, '—')
@@ -391,6 +411,7 @@ test('状态流转、冲突识别与基础摘要/派生判定', () => {
   assert.equal(unavailable.text, '基础资料暂不可用（未知）')
   assert.equal(unavailable.nameText, '未知')
   assert.equal(unavailable.serviceTypeText, '未知')
+  assert.equal(unavailable.storeFormatText, '未知')
   assert.equal(unavailable.stateText, '未知')
   assert.equal(unavailable.enableText, '未知')
   assert.equal(unavailable.addressText, '—')
@@ -399,6 +420,7 @@ test('状态流转、冲突识别与基础摘要/派生判定', () => {
   const nullBase = resolveBaseSummary({ dealershipCode: 'D004', baseInfo: null })
   assert.equal(nullBase.available, false)
   assert.equal(nullBase.nameText, '未知')
+  assert.equal(nullBase.storeFormatText, '未知')
 
   const derived = resolveDerived(normalRow)
   assert.equal(derived.effectiveVisible, true)
@@ -457,13 +479,14 @@ test('门店候选搜索与选择：参数/过滤/去重/选中保留/选中校�
   })
   assert.equal(buildDealershipSearchParams(null).length, 1)
 
-  const eligible = { code: ' D001 ', name: ' 上海店 ', serviceType: 'S,A', state: '1', enable: true }
+  const eligible = { code: ' D001 ', name: ' 上海店 ', serviceType: 'S,A', storeFormat: 2, state: '1', enable: true }
   const candidate = normalizeDealershipCandidate(eligible)
   assert.deepEqual(candidate, {
     code: 'D001',
     name: '上海店',
     label: 'D001 - 上海店',
     serviceType: 'S,A',
+    storeFormat: 2,
     state: '1',
     enable: true
   })
@@ -548,12 +571,14 @@ test('页面源码：权限/筛选/列/分页/详情抽屉/表单/能力字典�
   ;['dealershipCode', 'authorizationStatus', 'displayStatus', 'acceptStatus'].forEach(function(field) {
     assert.ok(page.includes('queryParams.' + field), '缺少查询绑定 queryParams.' + field)
   })
-  assert.match(page, /loadListColumns\('AfsServiceNetwork', COLUMN_DEFS\)/)
-  assert.match(page, /key: 11, label: '展示标签'/)
-  ;['门店代码', '门店名称', '服务类型', '授权状态', '授权有效期', '展示状态', '服务能力', '接单状态', '对外可见', '可接单', '可发起预约', '展示标签'].forEach(function(label) {
+  assert.match(page, /loadListColumns\('AfsServiceNetwork#columns2', COLUMN_DEFS\)/)
+  assert.match(page, /key: 12, label: '展示标签'/)
+  ;['门店代码', '门店名称', '服务类型', '经营类型', '授权状态', '授权有效期', '展示状态', '服务能力', '接单状态', '对外可见', '可接单', '可发起预约', '展示标签'].forEach(function(label) {
     assert.ok(page.includes("label: '" + label + "'"), 'COLUMN_DEFS 缺少 ' + label)
   })
-  assert.match(page, /v-if="columns\[11\]\.visible"/)
+  assert.match(page, /v-if="columns\[12\]\.visible"/)
+  assert.match(page, /v-if="columns\[3\]\.visible" label="经营类型"/)
+  assert.ok(!page.includes("loadListColumns('AfsServiceNetwork', COLUMN_DEFS)"))
   assert.match(page, /fixed="right"/)
   assert.match(page, /<pagination/)
   assert.match(page, /response\.data\.items/)
@@ -582,7 +607,15 @@ test('页面源码：权限/筛选/列/分页/详情抽屉/表单/能力字典�
   assert.match(page, /v-model="form\.authorizationEndDate"/)
   assert.match(page, /v-model="form\.displayStatus"/)
   assert.match(page, /v-model="form\.capabilityCodes"/)
-  assert.ok(!/v-model="form\.(name|address|serviceType|state|enable|regionCode|areaCode|baseInfo|rowValid)"/.test(page), '表单不得包含门店基础资料字段')
+  assert.ok(!/v-model="form\.(name|address|serviceType|storeFormat|state|enable|regionCode|areaCode|baseInfo|rowValid)"/.test(page), '表单不得包含门店基础资料字段')
+  assert.match(page, /resolveBaseSummary\(scope\.row\)\.storeFormatText/)
+  assert.match(page, /detailBaseSummary\.storeFormatText/)
+  assert.ok(page.includes('经营类型：'))
+  assert.ok(page.includes('来自 EDD-ORG'))
+  assert.ok(page.includes('不可在 AFS 页面编辑'))
+  assert.ok(page.includes('storeFormatLabel('))
+  assert.ok(page.includes('editBaseInfo'))
+  assert.ok(page.includes('editBaseSummary'))
 
   assert.match(page, /v-model="pauseForm\.pauseReason"[\s\S]{0,160}maxlength="255"/)
   assert.ok(page.includes('buildPausePayload('))
@@ -617,7 +650,7 @@ test('页面源码：门店代码远程搜索选择（EDD-ORG 门店列表、过
   assert.ok(page.includes('门店候选查询失败，请确认具有门店查询权限或稍后重试'))
   assert.ok(page.includes('请从门店候选列表中选择门店代码'))
   assert.ok(page.includes('已选门店：'))
-  assert.ok(page.includes('editDealershipName'))
+  assert.ok(page.includes('editBaseSummary.storeFormatText'))
   assert.ok(page.includes('dealershipOptions'))
   assert.ok(page.includes('selectedDealershipSummary'))
 

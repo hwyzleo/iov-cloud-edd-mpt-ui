@@ -79,6 +79,7 @@ export const DISPLAY_LABEL_TAGS = {
 }
 
 export const SERVICE_TYPE_LABELS = { S: '销售', D: '交付', A: '售后' }
+export const STORE_FORMAT_LABELS = { '1': '直营', '2': '授权', '3': '经销' }
 export const DEALERSHIP_STATE_LABELS = {
   '0': '停业',
   '1': '营业',
@@ -165,6 +166,14 @@ export function dealershipStateLabel(value) {
   return knownLabel(DEALERSHIP_STATE_LABELS, value)
 }
 
+/** 经营类型只读映射（EDD-ORG 门店基础资料）：1 直营 / 2 授权 / 3 经销，空/未知回退未知 */
+export function storeFormatLabel(value) {
+  if (value === null || value === undefined || value === '') return '未知'
+  const key = trimText(value)
+  if (key === '') return '未知'
+  return Object.prototype.hasOwnProperty.call(STORE_FORMAT_LABELS, key) ? STORE_FORMAT_LABELS[key] : '未知'
+}
+
 export function enableLabel(value) {
   if (value === true || value === 'true' || value === 1 || value === '1') return '启用'
   if (value === false || value === 'false' || value === 0 || value === '0') return '停用'
@@ -223,6 +232,7 @@ export function normalizeDealershipCandidate(raw) {
     name: name,
     label: name === '' ? code : code + ' - ' + name,
     serviceType: raw.serviceType,
+    storeFormat: raw.storeFormat,
     state: raw.state,
     enable: raw.enable
   }
@@ -252,6 +262,7 @@ export function mergeDealershipCandidates(lists, selected) {
         name: name,
         label: label,
         serviceType: selected.serviceType,
+        storeFormat: selected.storeFormat,
         state: selected.state,
         enable: selected.enable
       })
@@ -647,6 +658,7 @@ export function resolveBaseSummary(row) {
       nameText: '未知',
       shortNameText: '未知',
       serviceTypeText: '未知',
+      storeFormatText: '未知',
       stateText: '未知',
       enableText: '未知',
       businessHoursText: '—',
@@ -660,6 +672,7 @@ export function resolveBaseSummary(row) {
   const businessHours = trimText(base.businessHours)
   const code = trimText(base.code)
   const serviceTypeText = isEmptyValue(base.serviceType) ? '未知' : formatServiceTypes(base.serviceType)
+  const storeFormatText = isEmptyValue(base.storeFormat) ? '未知' : storeFormatLabel(base.storeFormat)
   const stateText = isEmptyValue(base.state) ? '未知' : dealershipStateLabel(base.state)
   const enableText = isEmptyValue(base.enable) ? '未知' : enableLabel(base.enable)
 
@@ -670,6 +683,7 @@ export function resolveBaseSummary(row) {
     nameText: name === '' ? '未知' : name,
     shortNameText: shortName === '' ? '—' : shortName,
     serviceTypeText: serviceTypeText,
+    storeFormatText: storeFormatText,
     stateText: stateText,
     enableText: enableText,
     businessHoursText: businessHours === '' ? '—' : businessHours,

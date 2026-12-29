@@ -75,7 +75,10 @@
       <el-table-column v-if="columns[2].visible" label="服务类型" width="140" align="center">
         <template slot-scope="scope">{{ resolveBaseSummary(scope.row).serviceTypeText }}</template>
       </el-table-column>
-      <el-table-column v-if="columns[3].visible" label="授权状态" width="180" align="center">
+      <el-table-column v-if="columns[3].visible" label="经营类型" width="100" align="center">
+        <template slot-scope="scope">{{ resolveBaseSummary(scope.row).storeFormatText }}</template>
+      </el-table-column>
+      <el-table-column v-if="columns[4].visible" label="授权状态" width="180" align="center">
         <template slot-scope="scope">
           <status-badge
             :type="authorizationStatusTag(scope.row.authorizationStatus)"
@@ -92,12 +95,12 @@
           />
         </template>
       </el-table-column>
-      <el-table-column v-if="columns[4].visible" label="授权有效期" width="200" align="center">
+      <el-table-column v-if="columns[5].visible" label="授权有效期" width="200" align="center">
         <template slot-scope="scope">
           {{ formatDateRange(scope.row.authorizationStartDate, scope.row.authorizationEndDate) }}
         </template>
       </el-table-column>
-      <el-table-column v-if="columns[5].visible" label="展示状态" width="100" align="center">
+      <el-table-column v-if="columns[6].visible" label="展示状态" width="100" align="center">
         <template slot-scope="scope">
           <status-badge
             :type="displayStatusTag(scope.row.displayStatus)"
@@ -107,12 +110,12 @@
           />
         </template>
       </el-table-column>
-      <el-table-column v-if="columns[6].visible" label="服务能力" width="200" show-overflow-tooltip>
+      <el-table-column v-if="columns[7].visible" label="服务能力" width="200" show-overflow-tooltip>
         <template slot-scope="scope">
           {{ formatCapabilityCodes(scope.row.capabilityCodes, capabilityOptions) }}
         </template>
       </el-table-column>
-      <el-table-column v-if="columns[7].visible" label="接单状态" width="160" align="center">
+      <el-table-column v-if="columns[8].visible" label="接单状态" width="160" align="center">
         <template slot-scope="scope">
           <el-tooltip
             :content="displayPauseInfo(scope.row).text"
@@ -128,7 +131,7 @@
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column v-if="columns[8].visible" label="对外可见" width="100" align="center">
+      <el-table-column v-if="columns[9].visible" label="对外可见" width="100" align="center">
         <template slot-scope="scope">
           <status-badge
             :type="resolveDerived(scope.row).effectiveVisible ? 'normal' : 'offline'"
@@ -138,7 +141,7 @@
           />
         </template>
       </el-table-column>
-      <el-table-column v-if="columns[9].visible" label="可接单" width="100" align="center">
+      <el-table-column v-if="columns[10].visible" label="可接单" width="100" align="center">
         <template slot-scope="scope">
           <status-badge
             :type="resolveDerived(scope.row).canAcceptOrder ? 'normal' : 'offline'"
@@ -148,7 +151,7 @@
           />
         </template>
       </el-table-column>
-      <el-table-column v-if="columns[10].visible" label="可发起预约" width="110" align="center">
+      <el-table-column v-if="columns[11].visible" label="可发起预约" width="110" align="center">
         <template slot-scope="scope">
           <status-badge
             :type="resolveDerived(scope.row).canInitiateBooking ? 'normal' : 'offline'"
@@ -158,7 +161,7 @@
           />
         </template>
       </el-table-column>
-      <el-table-column v-if="columns[11].visible" label="展示标签" width="130" align="center">
+      <el-table-column v-if="columns[12].visible" label="展示标签" width="130" align="center">
         <template slot-scope="scope">
           <status-badge
             :type="resolveDerived(scope.row).displayLabelTag"
@@ -245,6 +248,7 @@
             <el-descriptions-item label="门店代码">{{ detail.dealershipCode || '未知' }}</el-descriptions-item>
             <el-descriptions-item label="门店名称">{{ detailBaseSummary.nameText }}</el-descriptions-item>
             <el-descriptions-item label="服务类型">{{ detailBaseSummary.serviceTypeText }}</el-descriptions-item>
+            <el-descriptions-item label="经营类型">{{ detailBaseSummary.storeFormatText }}</el-descriptions-item>
             <el-descriptions-item label="营业状态">{{ detailBaseSummary.stateText }}</el-descriptions-item>
             <el-descriptions-item label="启用状态">{{ detailBaseSummary.enableText }}</el-descriptions-item>
             <el-descriptions-item label="营业时间">{{ detailBaseSummary.businessHoursText }}</el-descriptions-item>
@@ -315,8 +319,11 @@
           <div v-if="!isEdit && selectedDealershipSummary" class="field-tip">
             已选门店：{{ selectedDealershipSummary }}
           </div>
-          <div v-if="isEdit && editDealershipName" class="field-tip">
-            门店名称：{{ editDealershipName }}
+          <div v-if="isEdit" class="field-tip">
+            门店名称：{{ editBaseSummary.nameText }}；经营类型：{{ editBaseSummary.storeFormatText }}
+          </div>
+          <div class="field-tip">
+            门店基础资料（名称/经营类型/服务类型等）来自 EDD-ORG，仅只读展示，不可在 AFS 页面编辑
           </div>
           <div v-if="!isEdit && dealershipSearchError" class="field-tip field-tip--error">
             {{ dealershipSearchError }}
@@ -473,6 +480,7 @@ import {
   displayPauseInfo,
   formatDateRange,
   formatServiceTypes,
+  storeFormatLabel,
   dealershipStateLabel,
   enableLabel,
   buildDealershipSearchParams,
@@ -483,20 +491,23 @@ import {
 // 权限码（6 个，三端一致）：afs:serviceNetwork:info:list（菜单/列表）、
 // afs:serviceNetwork:info:query、afs:serviceNetwork:info:add、afs:serviceNetwork:info:edit、
 // afs:serviceNetwork:accept:pause、afs:serviceNetwork:accept:resume
-// 列显隐定义（与表格列顺序一致，索引连续 0..11）
+// 列显隐定义（与表格列顺序一致，索引连续 0..12）
+// 新增「经营类型」列插在索引 3，导致后续 key 整体后移；缓存键升级为 AfsServiceNetwork#columns2，
+// 避免旧缓存按 key 误匹配到错位列（旧用户取新默认列配置，新列默认可见）
 const COLUMN_DEFS = [
   { key: 0, label: '门店代码' },
   { key: 1, label: '门店名称' },
   { key: 2, label: '服务类型' },
-  { key: 3, label: '授权状态' },
-  { key: 4, label: '授权有效期' },
-  { key: 5, label: '展示状态' },
-  { key: 6, label: '服务能力' },
-  { key: 7, label: '接单状态' },
-  { key: 8, label: '对外可见' },
-  { key: 9, label: '可接单' },
-  { key: 10, label: '可发起预约' },
-  { key: 11, label: '展示标签' }
+  { key: 3, label: '经营类型' },
+  { key: 4, label: '授权状态' },
+  { key: 5, label: '授权有效期' },
+  { key: 6, label: '展示状态' },
+  { key: 7, label: '服务能力' },
+  { key: 8, label: '接单状态' },
+  { key: 9, label: '对外可见' },
+  { key: 10, label: '可接单' },
+  { key: 11, label: '可发起预约' },
+  { key: 12, label: '展示标签' }
 ]
 
 function emptyQuery(pageSize) {
@@ -530,7 +541,7 @@ export default {
   components: { StatusBadge },
   data() {
     return {
-      columns: loadListColumns('AfsServiceNetwork', COLUMN_DEFS),
+      columns: loadListColumns('AfsServiceNetwork#columns2', COLUMN_DEFS),
       authorizationStatusOptions: AUTHORIZATION_STATUS_OPTIONS,
       displayStatusOptions: DISPLAY_STATUS_OPTIONS,
       acceptStatusOptions: ACCEPT_STATUS_OPTIONS,
@@ -548,7 +559,7 @@ export default {
       dealershipSearchError: '',
       dealershipCandidatesLoaded: false,
       dealershipSearchSeq: 0,
-      editDealershipName: '',
+      editBaseInfo: null,
       detailVisible: false,
       detailLoading: false,
       detailError: false,
@@ -600,6 +611,7 @@ export default {
       if (!item) return ''
       const parts = []
       if (item.name) parts.push('名称：' + item.name)
+      parts.push('经营类型：' + storeFormatLabel(item.storeFormat))
       if (item.serviceType !== null && item.serviceType !== undefined && item.serviceType !== '') {
         parts.push('服务类型：' + formatServiceTypes(item.serviceType))
       }
@@ -610,6 +622,13 @@ export default {
         parts.push('启用状态：' + enableLabel(item.enable))
       }
       return parts.join('；')
+    },
+    editBaseSummary() {
+      return resolveBaseSummary({
+        dealershipCode: this.form.dealershipCode,
+        baseInfo: this.editBaseInfo,
+        baseUnavailable: !this.editBaseInfo
+      })
     },
     detailBaseSummary() {
       return resolveBaseSummary(this.detail)
@@ -782,7 +801,7 @@ export default {
       this.isEdit = false
       this.dialogTitle = '新增服务网络'
       this.selectedDealership = null
-      this.editDealershipName = ''
+      this.editBaseInfo = null
       this.dealershipCandidates = []
       this.dealershipSearchError = ''
       this.dealershipCandidatesLoaded = false
@@ -818,8 +837,9 @@ export default {
         this.dealershipCandidatesLoaded = false
         this.dealershipSearchSeq += 1
         this.dealershipLoading = false
-        this.editDealershipName = (data.baseInfo && data.baseInfo.name) ||
-          (row.baseInfo && row.baseInfo.name) || ''
+        this.editBaseInfo = (data.baseInfo && typeof data.baseInfo === 'object')
+          ? data.baseInfo
+          : ((row.baseInfo && typeof row.baseInfo === 'object') ? row.baseInfo : null)
         this.isEdit = true
         this.dialogTitle = '修改服务网络'
         this.open = true
