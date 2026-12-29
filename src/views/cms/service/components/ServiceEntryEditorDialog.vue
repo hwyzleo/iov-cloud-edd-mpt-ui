@@ -28,21 +28,59 @@
         <div v-if="errorFor('imageUrl')" class="field-error">{{ errorFor('imageUrl') }}</div>
       </el-form-item>
       <el-form-item label="标题文案 key titleKey" :required="componentType === 'SERVICE_GRID'">
+        <el-select
+          v-if="titleKeyWhitelist.length > 0"
+          v-model="form.titleKey"
+          filterable
+          allow-create
+          default-first-option
+          clearable
+          placeholder="请选择或输入客户端本地化 key，如 pick_up_and_drop_off"
+          style="width: 100%"
+        >
+          <el-option
+            v-for="key in titleKeyWhitelist"
+            :key="key"
+            :label="key"
+            :value="key"
+          />
+        </el-select>
         <el-input
+          v-else
           v-model="form.titleKey"
           :maxlength="metadata.maxTitleKeyLength || 64"
           show-word-limit
           placeholder="客户端本地化 key，如 pick_up_and_drop_off"
         />
+        <div v-if="titleKeyWhitelist.length > 0" class="form-hint">候选项来自 metadata 标题文案 key 白名单，可直接输入新增 key。</div>
         <div v-if="errorFor('titleKey')" class="field-error">{{ errorFor('titleKey') }}</div>
       </el-form-item>
       <el-form-item label="副标题文案 key">
+        <el-select
+          v-if="subtitleKeyWhitelist.length > 0"
+          v-model="form.subtitleKey"
+          filterable
+          allow-create
+          default-first-option
+          clearable
+          placeholder="可选，请选择或输入客户端本地化 key"
+          style="width: 100%"
+        >
+          <el-option
+            v-for="key in subtitleKeyWhitelist"
+            :key="key"
+            :label="key"
+            :value="key"
+          />
+        </el-select>
         <el-input
+          v-else
           v-model="form.subtitleKey"
           :maxlength="metadata.maxSubtitleKeyLength || 64"
           show-word-limit
           placeholder="可选，客户端本地化 key"
         />
+        <div v-if="subtitleKeyWhitelist.length > 0" class="form-hint">候选项来自 metadata 副标题文案 key 白名单，可直接输入新增 key。</div>
         <div v-if="errorFor('subtitleKey')" class="field-error">{{ errorFor('subtitleKey') }}</div>
       </el-form-item>
       <el-form-item label="图标">
@@ -203,6 +241,12 @@ export default {
     },
     iconResourceKeys() {
       return this.metadata.iconResourceKeys || []
+    },
+    titleKeyWhitelist() {
+      return this.metadata.titleKeyWhitelist || []
+    },
+    subtitleKeyWhitelist() {
+      return this.metadata.subtitleKeyWhitelist || []
     },
     currentErrors() {
       if (!this.submitted) return []

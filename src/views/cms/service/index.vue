@@ -199,7 +199,26 @@
                       <span v-if="energyTitleError(component)" class="config-error">{{ energyTitleError(component) }}</span>
                     </el-form-item>
                     <el-form-item v-else label="标题文案 key">
+                      <el-select
+                        v-if="(metadata.titleKeyWhitelist || []).length > 0"
+                        v-model="component.titleKey"
+                        filterable
+                        allow-create
+                        default-first-option
+                        clearable
+                        :disabled="!canEdit"
+                        placeholder="请选择或输入标题文案 key"
+                        style="width: 220px"
+                      >
+                        <el-option
+                          v-for="key in metadata.titleKeyWhitelist"
+                          :key="key"
+                          :label="key"
+                          :value="key"
+                        />
+                      </el-select>
                       <el-input
+                        v-else
                         v-model="component.titleKey"
                         :disabled="!canEdit"
                         :maxlength="metadata.maxTitleKeyLength || 64"
@@ -259,7 +278,26 @@
                     </template>
                     <template v-else-if="component.type === 'SERVICE_NOTICE'">
                       <el-form-item label="正文文案 key bodyKey" required>
+                        <el-select
+                          v-if="(metadata.bodyKeyWhitelist || []).length > 0"
+                          v-model="component.bodyKey"
+                          filterable
+                          allow-create
+                          default-first-option
+                          clearable
+                          :disabled="!canEdit"
+                          placeholder="请选择或输入公告正文文案 key"
+                          style="width: 360px"
+                        >
+                          <el-option
+                            v-for="key in metadata.bodyKeyWhitelist"
+                            :key="key"
+                            :label="key"
+                            :value="key"
+                          />
+                        </el-select>
                         <el-input
+                          v-else
                           v-model="component.bodyKey"
                           type="textarea"
                           :rows="2"
