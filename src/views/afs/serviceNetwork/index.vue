@@ -290,12 +290,37 @@
     <el-dialog :title="dialogTitle" :visible.sync="open" width="720px" append-to-body>
       <el-form ref="form" :model="form" :rules="formRules" label-width="130px">
         <el-form-item label="门店代码" prop="dealershipCode">
-          <el-input
+          <el-select
+            v-if="!isEdit"
             v-model="form.dealershipCode"
-            :disabled="isEdit"
-            maxlength="64"
-            placeholder="请输入门店代码"
-          />
+            filterable
+            remote
+            reserve-keyword
+            default-first-option
+            :remote-method="searchDealerships"
+            :loading="dealershipLoading"
+            placeholder="输入门店代码或名称搜索并从候选中选择"
+            style="width: 100%"
+            @focus="handleDealershipFocus"
+            @change="handleDealershipChange"
+          >
+            <el-option
+              v-for="item in dealershipOptions"
+              :key="item.code"
+              :label="item.label"
+              :value="item.code"
+            />
+          </el-select>
+          <el-input v-else v-model="form.dealershipCode" disabled />
+          <div v-if="!isEdit && selectedDealershipSummary" class="field-tip">
+            已选门店：{{ selectedDealershipSummary }}
+          </div>
+          <div v-if="isEdit && editDealershipName" class="field-tip">
+            门店名称：{{ editDealershipName }}
+          </div>
+          <div v-if="!isEdit && dealershipSearchError" class="field-tip field-tip--error">
+            {{ dealershipSearchError }}
+          </div>
         </el-form-item>
         <el-form-item label="授权状态" prop="authorizationStatus">
           <el-select v-model="form.authorizationStatus" placeholder="请选择授权状态" style="width: 100%">
@@ -407,6 +432,7 @@
 <script>
 import { loadListColumns } from '@/utils/listColumns'
 import StatusBadge from '@/components/StatusBadge'
+import { listDealership } from '@/api/org/dealership/info'
 import {
   listServiceNetworks,
   getServiceNetwork,
@@ -445,7 +471,13 @@ import {
   resolveBaseSummary,
   resolveDerived,
   displayPauseInfo,
-  formatDateRange
+  formatDateRange,
+  formatServiceTypes,
+  dealershipStateLabel,
+  enableLabel,
+  buildDealershipSearchParams,
+  mergeDealershipCandidates,
+  isValidDealershipSelection
 } from '@/utils/afs/serviceNetwork'
 
 // 权限码（6 个，三端一致）：afs:serviceNetwork:info:list（菜单/列表）、
@@ -510,6 +542,13 @@ export default {
       queryParams: emptyQuery(10),
       capabilityOptions: [],
       capabilityLoadFailed: false,
+      dealershipCandidates: [],
+      selectedDealership: null,
+      dealershipLoading: false,
+      dealershipSearchError: '',
+      dealershipCandidatesLoaded: false,
+      dealershipSearchSeq: 0,
+      editDealershipName: '',
       detailVisible: false,
       detailLoading: false,
       detailError: false,
@@ -553,6 +592,25 @@ export default {
       })
       return list
     },
+    dealershipOptions() {
+      return mergeDealershipCandidates([this.dealershipCandidates], this.selectedDealership)
+    },
+    selectedDealershipSummary() {
+      const item = this.selectedDealership
+      if (!item) return ''
+      const parts = []
+      if (item.name) parts.push('名称：' + item.name)
+      if (item.serviceType !== null && item.serviceType !== undefined && item.serviceType !== '') {
+        parts.push('服务类型：' + formatServiceTypes(item.serviceType))
+      }
+      if (item.state !== null && item.state !== undefined && item.state !== '') {
+        parts.push('营业状态：' + dealershipStateLabel(item.state))
+      }
+      if (item.enable !== null && item.enable !== undefined) {
+        parts.push('启用状态：' + enableLabel(item.enable))
+      }
+      return parts.join('；')
+    },
     detailBaseSummary() {
       return resolveBaseSummary(this.detail)
     },
@@ -564,7 +622,7 @@ export default {
     },
     formRules() {
       return {
-        dealershipCode: [{ validator: this.validateDealershipCodeRule, trigger: 'blur' }],
+        dealershipCode: [{ validator: this.validateDealershipCodeRule, trigger: 'change' }],
         authorizationStatus: [{ required: true, message: '授权状态不能为空', trigger: 'change' }],
         displayStatus: [{ required: true, message: '展示状态不能为空', trigger: 'change' }],
         authorizationStartDate: [{ validator: this.validatePeriodRule, trigger: 'change' }],
@@ -602,8 +660,48 @@ export default {
         callback(new Error('门店代码不能为空'))
       } else if (code.length > 64) {
         callback(new Error('门店代码长度不能超过64个字符'))
+      } else if (!isValidDealershipSelection(code, this.selectedDealership)) {
+        callback(new Error('请从门店候选列表中选择门店代码'))
       } else {
         callback()
+      }
+    },
+    handleDealershipFocus() {
+      if (!this.dealershipCandidatesLoaded && !this.dealershipLoading) {
+        this.searchDealerships('')
+      }
+    },
+    handleDealershipChange(code) {
+      if (!code) {
+        this.selectedDealership = null
+        return
+      }
+      const found = this.dealershipOptions.find(function(item) {
+        return item.code === code
+      })
+      this.selectedDealership = found ? Object.assign({}, found) : null
+    },
+    async searchDealerships(keyword) {
+      const seq = this.dealershipSearchSeq + 1
+      this.dealershipSearchSeq = seq
+      this.dealershipLoading = true
+      this.dealershipSearchError = ''
+      const paramsList = buildDealershipSearchParams(keyword)
+      try {
+        const responses = await Promise.all(paramsList.map(function(params) {
+          return listDealership(params)
+        }))
+        if (seq !== this.dealershipSearchSeq) return
+        const lists = responses.map(function(res) {
+          return (res && res.data && res.data.items) || []
+        })
+        this.dealershipCandidates = mergeDealershipCandidates(lists)
+        this.dealershipCandidatesLoaded = true
+      } catch (err) {
+        if (seq !== this.dealershipSearchSeq) return
+        this.dealershipSearchError = '门店候选查询失败，请确认具有门店查询权限或稍后重试'
+      } finally {
+        if (seq === this.dealershipSearchSeq) this.dealershipLoading = false
       }
     },
     validatePeriodRule(rule, value, callback) {
@@ -683,8 +781,16 @@ export default {
       this.form = emptyForm()
       this.isEdit = false
       this.dialogTitle = '新增服务网络'
+      this.selectedDealership = null
+      this.editDealershipName = ''
+      this.dealershipCandidates = []
+      this.dealershipSearchError = ''
+      this.dealershipCandidatesLoaded = false
+      this.dealershipSearchSeq += 1
+      this.dealershipLoading = false
       this.open = true
       this.loadCapabilities()
+      this.searchDealerships('')
       this.$nextTick(() => {
         if (this.$refs.form) this.$refs.form.clearValidate()
       })
@@ -706,6 +812,14 @@ export default {
           pauseReason: data.pauseReason || '',
           pauseStartTime: data.pauseStartTime || ''
         }
+        this.selectedDealership = null
+        this.dealershipCandidates = []
+        this.dealershipSearchError = ''
+        this.dealershipCandidatesLoaded = false
+        this.dealershipSearchSeq += 1
+        this.dealershipLoading = false
+        this.editDealershipName = (data.baseInfo && data.baseInfo.name) ||
+          (row.baseInfo && row.baseInfo.name) || ''
         this.isEdit = true
         this.dialogTitle = '修改服务网络'
         this.open = true
@@ -719,6 +833,10 @@ export default {
     submitForm() {
       this.$refs.form.validate(valid => {
         if (!valid) return
+        if (!this.isEdit && !isValidDealershipSelection(this.form.dealershipCode, this.selectedDealership)) {
+          this.$modal.msgWarning('请从门店候选列表中选择门店代码')
+          return
+        }
         const mode = this.isEdit ? 'edit' : 'add'
         const errors = validateServiceNetworkForm(this.form, mode, this.capabilityOptions)
         const errorKeys = Object.keys(errors)
@@ -842,6 +960,10 @@ export default {
     font-size: 12px;
     line-height: 18px;
     margin-top: 4px;
+
+    &--error {
+      color: #DC2626;
+    }
   }
 
   .readonly-box {

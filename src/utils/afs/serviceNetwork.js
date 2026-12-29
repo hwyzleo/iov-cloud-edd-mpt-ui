@@ -190,6 +190,84 @@ export function formatServiceTypes(value) {
   return labels.length > 0 ? labels.join('、') : '未知'
 }
 
+function dealershipHasServiceTypeA(value) {
+  if (value === null || value === undefined) return false
+  const tokens = Array.isArray(value) ? value : String(value).split(',')
+  return tokens.some(function(item) {
+    return trimText(item) === 'A'
+  })
+}
+
+/** 门店候选搜索参数：默认候选与 code/name 双查询（均限定含售后/营业/启用） */
+export function buildDealershipSearchParams(keyword) {
+  const kw = trimText(keyword)
+  const base = { serviceType: 'A', state: '1', enable: true, pageNum: 1, pageSize: 20 }
+  if (kw === '') return [base]
+  return [
+    Object.assign({ code: kw }, base),
+    Object.assign({ name: kw }, base)
+  ]
+}
+
+/** 门店候选归一化与兜底过滤（serviceType 含 A、state=1、enable===true） */
+export function normalizeDealershipCandidate(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  const code = trimText(raw.code)
+  if (code === '') return null
+  if (!dealershipHasServiceTypeA(raw.serviceType)) return null
+  if (String(raw.state) !== '1') return null
+  if (raw.enable !== true) return null
+  const name = trimText(raw.name)
+  return {
+    code: code,
+    name: name,
+    label: name === '' ? code : code + ' - ' + name,
+    serviceType: raw.serviceType,
+    state: raw.state,
+    enable: raw.enable
+  }
+}
+
+/** 合并候选列表并按 code 去重，保留当前选中项（即使新搜索结果不再包含） */
+export function mergeDealershipCandidates(lists, selected) {
+  const result = []
+  const seen = {}
+  const sources = Array.isArray(lists) ? lists : [lists]
+  sources.forEach(function(list) {
+    if (!Array.isArray(list)) return
+    list.forEach(function(item) {
+      const candidate = normalizeDealershipCandidate(item)
+      if (!candidate || seen[candidate.code]) return
+      seen[candidate.code] = true
+      result.push(candidate)
+    })
+  })
+  if (selected && typeof selected === 'object') {
+    const code = trimText(selected.code)
+    if (code !== '' && !seen[code]) {
+      const name = trimText(selected.name)
+      const label = trimText(selected.label) || (name === '' ? code : code + ' - ' + name)
+      result.unshift({
+        code: code,
+        name: name,
+        label: label,
+        serviceType: selected.serviceType,
+        state: selected.state,
+        enable: selected.enable
+      })
+    }
+  }
+  return result
+}
+
+/** 新增模式下校验已选门店来自候选选中项 */
+export function isValidDealershipSelection(code, selected) {
+  const target = trimText(code)
+  if (target === '') return false
+  if (!selected || typeof selected !== 'object') return false
+  return trimText(selected.code) === target
+}
+
 /** 列表查询构造：trim dealershipCode、空值省略、分页边界约束 */
 export function buildServiceNetworkQuery(queryParams) {
   const query = queryParams || {}

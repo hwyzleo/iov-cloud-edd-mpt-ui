@@ -52,7 +52,11 @@ const {
   resolveDerived,
   displayPauseInfo,
   formatServiceNetworkTime,
-  formatDateRange
+  formatDateRange,
+  buildDealershipSearchParams,
+  normalizeDealershipCandidate,
+  mergeDealershipCandidates,
+  isValidDealershipSelection
 } = require('../../src/utils/afs/serviceNetwork')
 
 const ROOT = path.resolve(__dirname, '../..')
@@ -427,6 +431,90 @@ test('状态流转、冲突识别与基础摘要/派生判定', () => {
   assert.equal(notPaused.text, '—')
 })
 
+test('门店候选搜索与选择：参数/过滤/去重/选中保留/选中校验', () => {
+  const emptyParams = buildDealershipSearchParams('')
+  assert.equal(emptyParams.length, 1)
+  assert.deepEqual(emptyParams[0], {
+    serviceType: 'A',
+    state: '1',
+    enable: true,
+    pageNum: 1,
+    pageSize: 20
+  })
+
+  const params = buildDealershipSearchParams(' 上海 ')
+  assert.equal(params.length, 2)
+  assert.equal(params[0].code, '上海')
+  assert.equal(params[0].name, undefined)
+  assert.equal(params[1].name, '上海')
+  assert.equal(params[1].code, undefined)
+  params.forEach(function(item) {
+    assert.equal(item.serviceType, 'A')
+    assert.equal(item.state, '1')
+    assert.equal(item.enable, true)
+    assert.equal(item.pageNum, 1)
+    assert.equal(item.pageSize, 20)
+  })
+  assert.equal(buildDealershipSearchParams(null).length, 1)
+
+  const eligible = { code: ' D001 ', name: ' 上海店 ', serviceType: 'S,A', state: '1', enable: true }
+  const candidate = normalizeDealershipCandidate(eligible)
+  assert.deepEqual(candidate, {
+    code: 'D001',
+    name: '上海店',
+    label: 'D001 - 上海店',
+    serviceType: 'S,A',
+    state: '1',
+    enable: true
+  })
+  assert.equal(normalizeDealershipCandidate(Object.assign({}, eligible, { code: 'D002', name: '' })).label, 'D002')
+  assert.equal(normalizeDealershipCandidate(Object.assign({}, eligible, { serviceType: ['A', 'S'] })).code, 'D001')
+  assert.equal(normalizeDealershipCandidate(Object.assign({}, eligible, { serviceType: 'S,D' })), null)
+  assert.equal(normalizeDealershipCandidate(Object.assign({}, eligible, { serviceType: '' })), null)
+  assert.equal(normalizeDealershipCandidate(Object.assign({}, eligible, { state: 0 })), null)
+  assert.equal(normalizeDealershipCandidate(Object.assign({}, eligible, { state: '2' })), null)
+  assert.equal(normalizeDealershipCandidate(Object.assign({}, eligible, { enable: false })), null)
+  assert.equal(normalizeDealershipCandidate(Object.assign({}, eligible, { enable: 'true' })), null)
+  assert.equal(normalizeDealershipCandidate(Object.assign({}, eligible, { code: '' })), null)
+  assert.equal(normalizeDealershipCandidate(null), null)
+  assert.equal(normalizeDealershipCandidate('bad'), null)
+
+  const merged = mergeDealershipCandidates([
+    [
+      { code: 'D001', name: '上海店', serviceType: 'A', state: '1', enable: true },
+      { code: 'D002', name: '无售后店', serviceType: 'S', state: '1', enable: true }
+    ],
+    [
+      { code: 'D001', name: '上海店', serviceType: 'A', state: '1', enable: true },
+      { code: 'D003', name: '苏州店', serviceType: 'A,D', state: 1, enable: true },
+      { code: 'D004', name: '停业店', serviceType: 'A', state: '0', enable: true }
+    ]
+  ])
+  assert.deepEqual(merged.map(function(item) { return item.code }), ['D001', 'D003'])
+  assert.equal(merged[0].label, 'D001 - 上海店')
+
+  const selectedOnly = mergeDealershipCandidates([[]], { code: 'D009', name: '已选店', label: 'D009 - 已选店' })
+  assert.equal(selectedOnly.length, 1)
+  assert.equal(selectedOnly[0].code, 'D009')
+  assert.equal(selectedOnly[0].label, 'D009 - 已选店')
+  const selectedWithoutLabel = mergeDealershipCandidates([], { code: 'D010', name: '仅名称' })
+  assert.equal(selectedWithoutLabel[0].label, 'D010 - 仅名称')
+
+  const selectedDup = mergeDealershipCandidates([
+    [{ code: 'D001', name: '上海店', serviceType: 'A', state: '1', enable: true }]
+  ], { code: 'D001', name: '旧名', label: 'D001 - 旧名' })
+  assert.equal(selectedDup.length, 1)
+  assert.equal(selectedDup[0].label, 'D001 - 上海店')
+  assert.deepEqual(mergeDealershipCandidates(null), [])
+
+  assert.equal(isValidDealershipSelection('D001', { code: 'D001' }), true)
+  assert.equal(isValidDealershipSelection(' D001 ', { code: 'D001' }), true)
+  assert.equal(isValidDealershipSelection('D002', { code: 'D001' }), false)
+  assert.equal(isValidDealershipSelection('', null), false)
+  assert.equal(isValidDealershipSelection('D001', null), false)
+  assert.equal(isValidDealershipSelection('D001', 'D001'), false)
+})
+
 test('时间与日期区间展示', () => {
   assert.equal(formatServiceNetworkTime(''), '—')
   assert.equal(formatServiceNetworkTime(null), '—')
@@ -487,7 +575,8 @@ test('页面源码：权限/筛选/列/分页/详情抽屉/表单/能力字典�
   assert.ok(page.includes('未知'))
 
   assert.match(page, /v-model="form\.dealershipCode"/)
-  assert.match(page, /v-model="form\.dealershipCode"[\s\S]{0,120}:disabled="isEdit"/)
+  assert.match(page, /<el-select[\s\S]{0,120}v-if="!isEdit"[\s\S]{0,200}v-model="form\.dealershipCode"/)
+  assert.match(page, /<el-input\s+v-else\s+v-model="form\.dealershipCode"\s+disabled\s*\/>/)
   assert.match(page, /v-model="form\.authorizationStatus"/)
   assert.match(page, /v-model="form\.authorizationStartDate"/)
   assert.match(page, /v-model="form\.authorizationEndDate"/)
@@ -511,4 +600,50 @@ test('页面源码：权限/筛选/列/分页/详情抽屉/表单/能力字典�
   assert.ok(page.includes('resolveBaseSummary('))
   assert.ok(page.includes('resolveDerived('))
   assert.ok(page.includes('StatusBadge'))
+})
+
+test('页面源码：门店代码远程搜索选择（EDD-ORG 门店列表、过滤条件、去重保留、无自由文本）', () => {
+  const page = read('src/views/afs/serviceNetwork/index.vue')
+  assert.ok(page.includes("import { listDealership } from '@/api/org/dealership/info'"))
+  assert.ok(page.includes('listDealership('))
+  assert.ok(page.includes('buildDealershipSearchParams('))
+  assert.ok(page.includes('mergeDealershipCandidates('))
+  assert.ok(page.includes('isValidDealershipSelection('))
+  assert.ok(page.includes('dealershipSearchSeq'))
+  assert.ok(page.includes('dealershipCandidatesLoaded'))
+  assert.ok(page.includes(':loading="dealershipLoading"'))
+  assert.ok(page.includes('@focus="handleDealershipFocus"'))
+  assert.ok(page.includes('@change="handleDealershipChange"'))
+  assert.ok(page.includes('门店候选查询失败，请确认具有门店查询权限或稍后重试'))
+  assert.ok(page.includes('请从门店候选列表中选择门店代码'))
+  assert.ok(page.includes('已选门店：'))
+  assert.ok(page.includes('editDealershipName'))
+  assert.ok(page.includes('dealershipOptions'))
+  assert.ok(page.includes('selectedDealershipSummary'))
+
+  const dialogStart = page.indexOf('<!-- 新增/修改弹窗 -->')
+  assert.ok(dialogStart > 0)
+  const codeFieldStart = page.indexOf('label="门店代码" prop="dealershipCode"', dialogStart)
+  const codeFieldEnd = page.indexOf('label="授权状态"', codeFieldStart)
+  assert.ok(codeFieldStart > 0 && codeFieldEnd > codeFieldStart)
+  const codeFieldBlock = page.slice(codeFieldStart, codeFieldEnd)
+
+  assert.ok(codeFieldBlock.includes('<el-select'))
+  assert.ok(codeFieldBlock.includes('filterable'))
+  assert.ok(codeFieldBlock.includes('remote'))
+  assert.ok(codeFieldBlock.includes('reserve-keyword'))
+  assert.ok(codeFieldBlock.includes('default-first-option'))
+  assert.ok(codeFieldBlock.includes(':remote-method="searchDealerships"'))
+  assert.ok(codeFieldBlock.includes('@focus="handleDealershipFocus"'))
+  assert.ok(codeFieldBlock.includes('@change="handleDealershipChange"'))
+  assert.ok(codeFieldBlock.includes('v-model="form.dealershipCode"'))
+  assert.ok(!codeFieldBlock.includes('allow-create'), '门店代码选择不得允许自由文本输入')
+  assert.ok(codeFieldBlock.includes('<el-input v-else v-model="form.dealershipCode" disabled />'), '修改模式门店代码只读')
+
+  const util = read('src/utils/afs/serviceNetwork.js')
+  assert.ok(util.includes("serviceType: 'A'"))
+  assert.ok(util.includes("state: '1'"))
+  assert.ok(util.includes('enable: true'))
+  assert.ok(util.includes('Object.assign({ code: kw }, base)'))
+  assert.ok(util.includes('Object.assign({ name: kw }, base)'))
 })
