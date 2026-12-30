@@ -189,8 +189,8 @@ export default {
         return resolveEnergyConfigSummary(component, this.previewLocale(), this.metadata).titleText
       }
       if (component.type === 'SERVICE_AFTER_SALES') {
-        // 售后服务组件无 titleKey，不显示标题行
-        return ''
+        // 标题：非空合法 key 展示解析文案；显式 "" 不显示标题行；缺字段旧草稿默认显示默认标题文案
+        return resolveAfterSalesConfigSummary(component, this.previewLocale(), this.metadata).titleText
       }
       return component.titleKey || ''
     },
@@ -199,7 +199,7 @@ export default {
       return resolveEnergyConfigSummary(component || {}, this.previewLocale(), this.metadata)
     },
     afterSalesSummary(component) {
-      // 纯本地占位与配置摘要（图片 URL / radiusMeters / 四个目标），不请求定位或门店接口、不执行跳转
+      // 纯本地占位与配置摘要（标题 / 图片 URL / radiusMeters / 四个目标），不请求定位或门店接口、不执行跳转
       return resolveAfterSalesConfigSummary(component || {}, this.previewLocale(), this.metadata)
     },
     gridStyle(component) {

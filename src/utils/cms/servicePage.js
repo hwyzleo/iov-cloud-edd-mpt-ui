@@ -43,7 +43,10 @@ import {
   collectAfterSalesConfigErrors,
   collectAfterSalesUnknownFields,
   resolveAfterSalesRadiusConstraints,
+  resolveDefaultAfterSalesTitleKey,
+  resolveNewAfterSalesTitleKey,
   serializeAfterSalesRadiusMeters,
+  serializeAfterSalesTitleKey,
   normalizeAfterSalesTarget,
   afterSalesTargetToPayload,
   formatAfterSalesRadius
@@ -290,13 +293,26 @@ export function normalizeComponent(component, metadata) {
       }
       return undefined
     }
+    const rawTitleKey = pickPresent(['titleKey'])
     const rawImageUrl = pickPresent(['imageUrl'])
     const rawVisible = pickPresent(['visible'])
     const rawRadius = pickPresent(['radiusMeters'])
+    let titleKey
+    if (rawTitleKey === undefined || rawTitleKey === null) {
+      // 旧草稿/旧发布版本缺字段（或 null）按默认标题 key 兼容展示，保存时显式写入默认 key
+      titleKey = resolveDefaultAfterSalesTitleKey(meta)
+    } else if (typeof rawTitleKey === 'string' && rawTitleKey.trim() === '') {
+      // 显式清空保持 ""，区别于旧配置缺字段
+      titleKey = ''
+    } else {
+      // 非空值（含非法值/非字符串）原样保留以便校验阻止保存，不静默纠正
+      titleKey = rawTitleKey
+    }
     const component = {
       componentId: source.componentId !== undefined ? source.componentId : null,
       type: type,
       sortNo: sortNo,
+      titleKey: titleKey,
       imageUrl: rawImageUrl === undefined ? '' : rawImageUrl,
       visible: rawVisible === undefined ? true : rawVisible,
       radiusMeters: rawRadius === undefined
@@ -414,6 +430,7 @@ export function createEmptyComponent(type, metadata) {
       componentId: null,
       type: type,
       sortNo: SORT_STEP,
+      titleKey: resolveNewAfterSalesTitleKey(meta),
       conditions: [],
       imageUrl: '',
       visible: true,
@@ -1054,6 +1071,7 @@ export function buildServiceDraftPayload(draft, metadata) {
         componentPayload.items = []
       } else if (normalized.type === SERVICE_AFTER_SALES_TYPE) {
         componentPayload.config = {
+          titleKey: serializeAfterSalesTitleKey(normalized.titleKey, meta),
           imageUrl: trimToNull(normalized.imageUrl),
           visible: normalized.visible,
           radiusMeters: serializeAfterSalesRadiusMeters(normalized.radiusMeters, meta),
@@ -1264,6 +1282,8 @@ export {
 // 售后服务组件纯逻辑统一从 serviceAfterSales.js 实现，此处透出便于页面与测试复用
 export {
   SERVICE_AFTER_SALES_TYPE,
+  AFTER_SALES_TITLE_KEY,
+  AFTER_SALES_DEFAULT_TITLE_KEY,
   AFTER_SALES_TARGET_TYPES,
   AFTER_SALES_TARGET_FIELD_KEYS,
   AFTER_SALES_TARGET_FIELDS,
@@ -1277,6 +1297,14 @@ export {
   AFTER_SALES_PAYLOAD_CONFIG_KEYS,
   normalizeAfterSalesLocale,
   resolveAfterSalesCopyText,
+  resolveAfterSalesTitle,
+  afterSalesTitleOptionLabel,
+  resolveAfterSalesTitleKeys,
+  resolveAfterSalesTitleOptions,
+  resolveDefaultAfterSalesTitleKey,
+  resolveNewAfterSalesTitleKey,
+  validateAfterSalesTitleKey,
+  serializeAfterSalesTitleKey,
   resolveAfterSalesRadiusConstraints,
   resolveAfterSalesTargetTypes,
   resolveAfterSalesFixedTextKeys,

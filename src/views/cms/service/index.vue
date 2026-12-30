@@ -348,6 +348,26 @@
                       </el-form-item>
                     </template>
                     <template v-else-if="component.type === 'SERVICE_AFTER_SALES'">
+                      <el-form-item label="标题文案 key">
+                        <el-select
+                          :value="component.titleKey"
+                          clearable
+                          :disabled="!canEdit"
+                          placeholder="不显示标题行（可清空）"
+                          style="width: 240px"
+                          @change="setAfterSalesTitleKey(ci, $event)"
+                          @clear="setAfterSalesTitleKey(ci, '')"
+                        >
+                          <el-option
+                            v-for="key in (metadata.afterSalesTitleKeys || [])"
+                            :key="key"
+                            :label="afterSalesTitleLabel(key)"
+                            :value="key"
+                          />
+                        </el-select>
+                        <span class="config-hint">选项来自 metadata afterSalesTitleKeys；可清空=不显示标题行</span>
+                        <span v-if="afterSalesTitleError(component)" class="config-error">{{ afterSalesTitleError(component) }}</span>
+                      </el-form-item>
                       <el-form-item label="是否展示">
                         <el-switch v-model="component.visible" :disabled="!canEdit" />
                         <span class="config-hint">默认展示（visible=true）</span>
@@ -918,6 +938,7 @@
               <span>动态零条目组件，无 items</span>
             </div>
             <div v-if="component.type === 'SERVICE_AFTER_SALES'" class="snapshot-item">
+              <span>titleKey={{ component.titleKey === '' ? '（不显示标题）' : (component.titleKey || '-') }}</span>
               <span>imageUrl={{ component.imageUrl || '-' }}</span>
               <span>visible={{ component.visible !== false }}</span>
               <span>radiusMeters={{ component.radiusMeters }}</span>
@@ -1012,7 +1033,9 @@ import {
   validateAfterSalesImageUrl,
   validateAfterSalesVisible,
   validateAfterSalesRadiusMeters,
-  validateAfterSalesTarget
+  validateAfterSalesTarget,
+  validateAfterSalesTitleKey,
+  afterSalesTitleOptionLabel
 } from '@/utils/cms/serviceAfterSales'
 import {
   createPublishForm,
@@ -1339,6 +1362,23 @@ export default {
       const components = this.page.components.slice()
       const component = { ...components[componentIndex], imageUrl: url || '' }
       components[componentIndex] = component
+      this.page.components = components
+    },
+    afterSalesTitleError(component) {
+      const result = validateAfterSalesTitleKey(component && component.titleKey, this.metadata)
+      return result.valid ? '' : result.message
+    },
+    previewLocale() {
+      return (this.$i18n && this.$i18n.locale) || 'zh-CN'
+    },
+    afterSalesTitleLabel(key) {
+      return afterSalesTitleOptionLabel(key, this.previewLocale())
+    },
+    setAfterSalesTitleKey(componentIndex, value) {
+      if (!this.canEdit) return
+      const components = this.page.components.slice()
+      const next = value === null || value === undefined ? '' : value
+      components[componentIndex] = { ...components[componentIndex], titleKey: next }
       this.page.components = components
     },
     afterSalesVisibleError(component) {

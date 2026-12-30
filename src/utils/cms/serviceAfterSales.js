@@ -45,6 +45,10 @@ export const AFTER_SALES_RADIUS_FALLBACK = Object.freeze({ min: 100, max: 50000,
 
 export const AFTER_SALES_VISIBLE_DEFAULT = true
 
+// 兼容默认标题 key（仅用于旧草稿缺字段/文案缺失回退，不作为下拉选项硬编码列表）
+export const AFTER_SALES_TITLE_KEY = 'service_after_sales_title'
+export const AFTER_SALES_DEFAULT_TITLE_KEY = AFTER_SALES_TITLE_KEY
+
 export const AFTER_SALES_FIXED_TEXT_KEYS = Object.freeze([
   'service_after_sales_booking',
   'service_after_sales_paused',
@@ -63,6 +67,7 @@ export const AFTER_SALES_COPY_KEYS = AFTER_SALES_FIXED_TEXT_KEYS
 
 // 与后端 ServicePageValidator.AFTER_SALES_CONFIG_KEYS 同源（含 sortNo；前端 payload 仍将 sortNo 置于组件层）
 export const AFTER_SALES_CONFIG_KEYS = Object.freeze([
+  'titleKey',
   'imageUrl',
   'visible',
   'sortNo',
@@ -75,6 +80,7 @@ export const AFTER_SALES_CONFIG_KEYS = Object.freeze([
 
 // 前端保存 payload 的 config 平铺字段（sortNo 始终在组件顶层）
 export const AFTER_SALES_PAYLOAD_CONFIG_KEYS = Object.freeze([
+  'titleKey',
   'imageUrl',
   'visible',
   'radiusMeters',
@@ -93,6 +99,7 @@ const AFTER_SALES_COMPONENT_ALLOWED_KEYS = [
   'items',
   'config',
   'contentHash',
+  'titleKey',
   'imageUrl',
   'visible',
   'radiusMeters',
@@ -103,6 +110,7 @@ const AFTER_SALES_COMPONENT_ALLOWED_KEYS = [
 ]
 
 const AFTER_SALES_NESTED_CONFIG_KEYS = [
+  'titleKey',
   'imageUrl',
   'visible',
   'radiusMeters',
@@ -121,6 +129,7 @@ const TARGET_ALLOWED_KEYS = {
 
 const AFTER_SALES_COPY_TEXTS = {
   zh: {
+    service_after_sales_title: '售后服务',
     service_after_sales_booking: '预约',
     service_after_sales_paused: '暂不接单',
     service_after_sales_more: '更多附近售后门店',
@@ -155,6 +164,7 @@ const AFTER_SALES_COPY_TEXTS = {
     }
   },
   en: {
+    service_after_sales_title: 'After-Sales Service',
     service_after_sales_booking: 'Book',
     service_after_sales_paused: 'Temporarily not accepting bookings',
     service_after_sales_more: 'More after-sales stores',
@@ -293,6 +303,147 @@ export function resolveAfterSalesCopyText(key, locale) {
     return dict[text]
   }
   return dict.placeholder
+}
+
+/**
+ * 标题文案解析：titleKey 为空串不显示；缺字段（undefined/null）按默认标题显示；
+ * 非空 key 映射缺失回退默认标题文案，绝不展示原始 key。
+ *
+ * @param {*} titleKey 标题文案 key
+ * @param {string} locale 语言标识
+ * @returns {string} 标题文案
+ */
+export function resolveAfterSalesTitle(titleKey, locale) {
+  const dict = AFTER_SALES_COPY_TEXTS[normalizeAfterSalesLocale(locale)]
+  const defaultTitle = dict[AFTER_SALES_TITLE_KEY]
+  if (titleKey === null || titleKey === undefined) return defaultTitle
+  const text = String(titleKey).trim()
+  if (!text) return ''
+  if (Object.prototype.hasOwnProperty.call(dict, text) && typeof dict[text] === 'string') {
+    return dict[text]
+  }
+  return defaultTitle
+}
+
+/**
+ * 标题下拉选项文案：合法 key 展示当前 locale 文案，未知 key 安全回退显示 key（不伪造文案）
+ *
+ * @param {string} key 标题 key
+ * @param {string} locale 语言标识
+ * @returns {string} 下拉文案
+ */
+export function afterSalesTitleOptionLabel(key, locale) {
+  if (key === null || key === undefined) return ''
+  const text = String(key).trim()
+  if (!text) return ''
+  const dict = AFTER_SALES_COPY_TEXTS[normalizeAfterSalesLocale(locale)]
+  if (Object.prototype.hasOwnProperty.call(dict, text) && typeof dict[text] === 'string') {
+    return dict[text]
+  }
+  return text
+}
+
+/**
+ * 解析售后标题 key 白名单（仅由 metadata.afterSalesTitleKeys / constraints 驱动；缺失安全回退空数组，不硬编码）
+ *
+ * @param {object} metadata 归一后的 metadata（或原始 metadata）
+ * @returns {Array<string>} 标题 key 白名单
+ */
+export function resolveAfterSalesTitleKeys(metadata) {
+  const source = isPlainObject(metadata) ? metadata : {}
+  const constraints = isPlainObject(source.constraints) ? source.constraints : {}
+  const raw = isPlainObject(source.raw) ? source.raw : {}
+  const rawConstraints = isPlainObject(raw.constraints) ? raw.constraints : {}
+  const provided = firstDefined([
+    source.afterSalesTitleKeys,
+    constraints.afterSalesTitleKeys,
+    raw.afterSalesTitleKeys,
+    rawConstraints.afterSalesTitleKeys
+  ])
+  return normalizeStringList(provided)
+}
+
+/**
+ * 标题 key 下拉选项（完全由 metadata.afterSalesTitleKeys 驱动，缺失为空数组）
+ *
+ * @param {object} metadata 归一后的 metadata
+ * @param {string} locale 语言标识
+ * @returns {Array<{value:string,label:string}>} 选项
+ */
+export function resolveAfterSalesTitleOptions(metadata, locale) {
+  return resolveAfterSalesTitleKeys(metadata).map(key => ({
+    value: key,
+    label: afterSalesTitleOptionLabel(key, locale)
+  }))
+}
+
+/**
+ * 缺少 titleKey 字段的旧草稿/旧发布版本兼容默认 key：metadata 首项，缺失时回退后端默认 key
+ *
+ * @param {object} metadata 归一后的 metadata
+ * @returns {string} 默认标题 key
+ */
+export function resolveDefaultAfterSalesTitleKey(metadata) {
+  const keys = resolveAfterSalesTitleKeys(metadata)
+  return keys.length ? keys[0] : AFTER_SALES_TITLE_KEY
+}
+
+/**
+ * 新建售后组件默认标题 key：metadata.afterSalesTitleKeys[0]，缺失为空串（不硬编码）
+ *
+ * @param {object} metadata 归一后的 metadata
+ * @returns {string} 默认标题 key
+ */
+export function resolveNewAfterSalesTitleKey(metadata) {
+  const keys = resolveAfterSalesTitleKeys(metadata)
+  return keys.length ? keys[0] : ''
+}
+
+/**
+ * 校验标题文案 key：允许空串或 metadata.afterSalesTitleKeys 中值；其他非空/非字符串阻止保存
+ *
+ * @param {*} value 标题 key
+ * @param {object} metadata 归一后的 metadata
+ * @returns {{valid:boolean,normalized:*,message:string}} 校验结果
+ */
+export function validateAfterSalesTitleKey(value, metadata) {
+  if (value === undefined || value === null) {
+    return { valid: true, normalized: resolveDefaultAfterSalesTitleKey(metadata), message: '' }
+  }
+  if (typeof value !== 'string') {
+    return {
+      valid: false,
+      normalized: value,
+      message: '标题文案 key titleKey 必须为字符串，当前为 ' + String(value)
+    }
+  }
+  const text = value.trim()
+  if (!text) {
+    return { valid: true, normalized: '', message: '' }
+  }
+  const allowed = resolveAfterSalesTitleKeys(metadata)
+  if (!allowed.includes(text)) {
+    return {
+      valid: false,
+      normalized: value,
+      message: '标题文案 key titleKey ' + text + ' 不在售后服务组件标题白名单中' +
+        (allowed.length ? '（仅允许 ' + allowed.join('/') + '）' : '（metadata 未配置 afterSalesTitleKeys）')
+    }
+  }
+  return { valid: true, normalized: text, message: '' }
+}
+
+/**
+ * 标题 key 提交序列化：空串保持 ''，缺省写入默认 key，非法值原样透传不静默纠正
+ *
+ * @param {*} value 标题 key
+ * @param {object} metadata 归一后的 metadata
+ * @returns {*} 序列化值
+ */
+export function serializeAfterSalesTitleKey(value, metadata) {
+  const checked = validateAfterSalesTitleKey(value, metadata)
+  if (checked.valid) return checked.normalized
+  return value
 }
 
 /**
@@ -678,6 +829,10 @@ export function collectAfterSalesUnknownFields(component) {
 export function collectAfterSalesConfigErrors(component, metadata) {
   const source = component || {}
   const errors = []
+  const titleResult = validateAfterSalesTitleKey(readComponentField(source, 'titleKey'), metadata)
+  if (!titleResult.valid) {
+    errors.push({ field: 'titleKey', message: titleResult.message })
+  }
   const imageResult = validateAfterSalesImageUrl(readComponentField(source, 'imageUrl'), metadata)
   if (!imageResult.valid) {
     errors.push({ field: 'imageUrl', message: imageResult.message })
@@ -786,7 +941,8 @@ function resolveAfterSalesTargetSummary(fieldKey, target, locale) {
 }
 
 /**
- * 预览占位配置摘要（纯本地，不请求定位/门店数据，不执行跳转，不显示标题行）
+ * 预览占位配置摘要（纯本地，不请求定位/门店数据，不执行跳转）
+ * 标题：非空合法 key 展示解析文案；显式 "" 不显示标题行；缺字段旧草稿默认显示 service_after_sales_title 文案。
  *
  * @param {object} component 售后组件
  * @param {string} locale 语言标识
@@ -796,6 +952,24 @@ function resolveAfterSalesTargetSummary(fieldKey, target, locale) {
 export function resolveAfterSalesConfigSummary(component, locale, metadata) {
   const source = component || {}
   const dict = AFTER_SALES_COPY_TEXTS[normalizeAfterSalesLocale(locale)]
+  const rawTitleKey = readComponentField(source, 'titleKey')
+  let showTitle = true
+  let titleText = ''
+  let resolvedTitleKey = AFTER_SALES_TITLE_KEY
+  if (rawTitleKey === undefined || rawTitleKey === null) {
+    titleText = resolveAfterSalesTitle(undefined, locale)
+  } else if (typeof rawTitleKey === 'string' && rawTitleKey.trim() === '') {
+    showTitle = false
+    titleText = ''
+    resolvedTitleKey = ''
+  } else {
+    const trimmedTitleKey = String(rawTitleKey).trim()
+    if (Object.prototype.hasOwnProperty.call(dict, trimmedTitleKey) &&
+      typeof dict[trimmedTitleKey] === 'string') {
+      resolvedTitleKey = trimmedTitleKey
+    }
+    titleText = resolveAfterSalesTitle(rawTitleKey, locale)
+  }
   const visibleValue = readComponentField(source, 'visible')
   const visible = visibleValue !== false && visibleValue !== 'false'
   const radiusConstraints = resolveAfterSalesRadiusConstraints(metadata)
@@ -812,8 +986,9 @@ export function resolveAfterSalesConfigSummary(component, locale, metadata) {
   })
   const targetSummaryText = targetSummaries.map(item => item.label + ' ' + item.text).join(' · ')
   return {
-    showTitle: false,
-    titleText: '',
+    showTitle: showTitle,
+    titleKey: showTitle ? resolvedTitleKey : '',
+    titleText: titleText,
     visible: visible,
     imageUrl: imageCheck.valid ? imageCheck.normalized : '',
     imageValid: imageCheck.valid,
@@ -876,6 +1051,17 @@ export function normalizeAfterSalesMetadata(raw) {
   ])
   const fixedTextKeys = normalizeStringList(fixedKeysSource)
     .filter(item => AFTER_SALES_FIXED_TEXT_KEYS.includes(item))
+  const rawSource = isPlainObject(source.raw) ? source.raw : {}
+  const rawConstraints = isPlainObject(rawSource.constraints) ? rawSource.constraints : {}
+  const titleKeysSource = firstDefined([
+    constraints.afterSalesTitleKeys,
+    rawConstraints.afterSalesTitleKeys,
+    source.afterSalesTitleKeys,
+    rawSource.afterSalesTitleKeys,
+    constraints.afterSalesTitleKeyOptions,
+    source.afterSalesTitleKeyOptions
+  ])
+  const titleKeys = normalizeStringList(titleKeysSource)
   return {
     afterSalesRadiusMeters: {
       min: min,
@@ -885,6 +1071,7 @@ export function normalizeAfterSalesMetadata(raw) {
     afterSalesTargetTypes: targetTypes.length ? targetTypes : AFTER_SALES_TARGET_TYPES.slice(),
     afterSalesFixedTextKeys: fixedTextKeys.length
       ? fixedTextKeys
-      : AFTER_SALES_FIXED_TEXT_KEYS.slice()
+      : AFTER_SALES_FIXED_TEXT_KEYS.slice(),
+    afterSalesTitleKeys: titleKeys
   }
 }

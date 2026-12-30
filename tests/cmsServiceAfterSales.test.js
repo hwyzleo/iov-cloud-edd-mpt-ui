@@ -21,6 +21,8 @@ const {
 const { applyTargetingPreview } = require('../src/utils/cms/serviceConditions')
 const {
   SERVICE_AFTER_SALES_TYPE,
+  AFTER_SALES_TITLE_KEY,
+  AFTER_SALES_DEFAULT_TITLE_KEY,
   AFTER_SALES_FIXED_TEXT_KEYS,
   AFTER_SALES_FIXED_COPY_KEYS,
   AFTER_SALES_COPY_KEYS,
@@ -28,6 +30,14 @@ const {
   AFTER_SALES_TARGET_TYPES,
   AFTER_SALES_RADIUS_FALLBACK,
   resolveAfterSalesCopyText,
+  resolveAfterSalesTitle,
+  afterSalesTitleOptionLabel,
+  resolveAfterSalesTitleKeys,
+  resolveAfterSalesTitleOptions,
+  resolveDefaultAfterSalesTitleKey,
+  resolveNewAfterSalesTitleKey,
+  validateAfterSalesTitleKey,
+  serializeAfterSalesTitleKey,
   resolveAfterSalesRadiusConstraints,
   resolveAfterSalesTargetTypes,
   resolveAfterSalesFixedTextKeys,
@@ -69,7 +79,8 @@ function afterSalesMetadata(overrides) {
     nativeParamKeys: ['dealershipCode'],
     constraints: {
       afterSalesRadiusMeters: { min: 100, max: 50000, default: 5000 },
-      afterSalesTargetTypes: ['NATIVE', 'H5', 'NONE']
+      afterSalesTargetTypes: ['NATIVE', 'H5', 'NONE'],
+      afterSalesTitleKeys: ['service_after_sales_title']
     },
     afterSalesFixedTextKeys: AFTER_SALES_FIXED_TEXT_KEYS.slice()
   }
@@ -141,6 +152,12 @@ test('售后 metadata：类型/标签/约束/目标类型/固定文案 key 安�
   assert.deepEqual(fallback.afterSalesTargetTypes, ['NATIVE', 'H5', 'NONE'])
   assert.deepEqual(fallback.afterSalesFixedTextKeys, AFTER_SALES_FIXED_TEXT_KEYS)
   assert.equal(fallback.afterSalesFixedTextKeys.length, 10)
+  // afterSalesTitleKeys 缺失安全回退为空数组（不硬编码选项列表）
+  assert.deepEqual(fallback.afterSalesTitleKeys, [])
+  assert.deepEqual(resolveAfterSalesTitleKeys(null), [])
+  assert.deepEqual(resolveAfterSalesTitleOptions(null, 'zh-CN'), [])
+  assert.equal(AFTER_SALES_TITLE_KEY, 'service_after_sales_title')
+  assert.equal(AFTER_SALES_DEFAULT_TITLE_KEY, AFTER_SALES_TITLE_KEY)
   assert.deepEqual(AFTER_SALES_RADIUS_FALLBACK, { min: 100, max: 50000, default: 5000 })
   assert.deepEqual(AFTER_SALES_TARGET_TYPES, ['NATIVE', 'H5', 'NONE'])
   assert.deepEqual(resolveAfterSalesRadiusConstraints(null), { min: 100, max: 50000, default: 5000 })
@@ -152,7 +169,8 @@ test('售后 metadata：类型/标签/约束/目标类型/固定文案 key 安�
     allowedAssetHosts: ['cdn.example.com'],
     constraints: {
       afterSalesRadiusMeters: { min: 200, max: 10000, default: 3000 },
-      afterSalesTargetTypes: ['H5', 'NONE']
+      afterSalesTargetTypes: ['H5', 'NONE'],
+      afterSalesTitleKeys: ['service_after_sales_title', 'custom_after_sales_title', 'service_after_sales_title', '']
     },
     afterSalesFixedTextKeys: ['service_after_sales_empty', 'not_a_real_key']
   })
@@ -161,8 +179,16 @@ test('售后 metadata：类型/标签/约束/目标类型/固定文案 key 安�
   assert.deepEqual(custom.afterSalesRadiusMeters, { min: 200, max: 10000, default: 3000 })
   assert.deepEqual(custom.afterSalesTargetTypes, ['H5', 'NONE'])
   assert.deepEqual(custom.afterSalesFixedTextKeys, ['service_after_sales_empty'])
+  assert.deepEqual(custom.afterSalesTitleKeys, ['service_after_sales_title', 'custom_after_sales_title'])
   assert.deepEqual(resolveAfterSalesRadiusConstraints(custom), { min: 200, max: 10000, default: 3000 })
   assert.deepEqual(resolveAfterSalesTargetTypes(custom), ['H5', 'NONE'])
+  assert.deepEqual(afterSalesMetadata().afterSalesTitleKeys, ['service_after_sales_title'])
+
+  const rawConstraintsOnly = normalizeServiceMetadata({
+    componentTypes: ['SERVICE_GRID', 'SERVICE_AFTER_SALES'],
+    constraints: { afterSalesTitleKeys: ['service_after_sales_title', 'legacy_title'] }
+  })
+  assert.deepEqual(rawConstraintsOnly.afterSalesTitleKeys, ['service_after_sales_title', 'legacy_title'])
 
   const invalidTypes = normalizeAfterSalesMetadata({
     constraints: { afterSalesTargetTypes: ['EMAIL', 'H5'] }
@@ -187,7 +213,7 @@ test('售后组件回显：组件层/嵌套 config 兼容，默认值补齐，�
   assert.equal(created.imageUrl, '')
   assert.equal(created.visible, true)
   assert.equal(created.radiusMeters, 5000)
-  assert.equal(Object.prototype.hasOwnProperty.call(created, 'titleKey'), false)
+  assert.equal(created.titleKey, 'service_after_sales_title')
   assert.deepEqual(created.items, [])
   assert.deepEqual(created.imageTarget, { type: 'NONE' })
   assert.deepEqual(created.storeTarget, { type: 'NONE' })
@@ -204,7 +230,8 @@ test('售后组件回显：组件层/嵌套 config 兼容，默认值补齐，�
   assert.equal(flat.visible, false)
   assert.equal(flat.radiusMeters, 3000)
   assert.deepEqual(flat.items, [])
-  assert.equal(Object.prototype.hasOwnProperty.call(flat, 'titleKey'), false)
+  // 旧草稿缺少 titleKey 字段 → 默认首项/默认 key
+  assert.equal(flat.titleKey, 'service_after_sales_title')
   assert.deepEqual(flat.imageTarget, { type: 'H5', url: VALID_H5 })
   assert.deepEqual(flat.storeTarget, {
     type: 'NATIVE', routeCode: 'service.aftersales.store', params: { dealershipCode: 'D001' }
@@ -230,6 +257,7 @@ test('售后组件回显：组件层/嵌套 config 兼容，默认值补齐，�
   assert.equal(nested.imageUrl, VALID_IMAGE)
   assert.equal(nested.visible, false)
   assert.equal(nested.radiusMeters, 2500)
+  assert.equal(nested.titleKey, 'service_after_sales_title')
   assert.deepEqual(nested.imageTarget, { type: 'H5', url: VALID_H5 })
   assert.deepEqual(nested.moreTarget, { type: 'NONE' })
   assert.deepEqual(nested.items, [])
@@ -238,6 +266,7 @@ test('售后组件回显：组件层/嵌套 config 兼容，默认值补齐，�
   assert.equal(defaults.imageUrl, '')
   assert.equal(defaults.visible, true)
   assert.equal(defaults.radiusMeters, 5000)
+  assert.equal(defaults.titleKey, 'service_after_sales_title')
   assert.deepEqual(defaults.imageTarget, { type: 'NONE' })
   assert.deepEqual(defaults.storeTarget, { type: 'NONE' })
   assert.deepEqual(defaults.bookingTarget, { type: 'NONE' })
@@ -340,7 +369,7 @@ test('售后配置校验矩阵：radiusMeters 99/100/5000/50000/50001/非整数/
   assert.equal(validateAfterSalesRadiusMeters(undefined, meta).normalized, 5000)
 
   const customMeta = afterSalesMetadata({
-    constraints: { afterSalesRadiusMeters: { min: 200, max: 10000, default: 3000 } }
+    constraints: { afterSalesRadiusMeters: { min: 200, max: 10000, default: 3000 }}
   })
   assert.equal(validateServiceDraft(afterSalesDraft({ radiusMeters: 200 }, customMeta), customMeta).valid, true)
   assert.equal(validateServiceDraft(afterSalesDraft({ radiusMeters: 199 }, customMeta), customMeta).valid, false)
@@ -356,7 +385,7 @@ test('售后配置校验矩阵：四目标 NONE/H5/NATIVE 合法、非法、缺�
   const fields = AFTER_SALES_TARGET_FIELDS.map(item => item.key)
 
   fields.forEach(field => {
-    assert.equal(validateServiceDraft(afterSalesDraft({ [field]: { type: 'NONE' } }), meta).valid, true)
+    assert.equal(validateServiceDraft(afterSalesDraft({ [field]: { type: 'NONE' }}), meta).valid, true)
     assert.equal(validateServiceDraft(afterSalesDraft({
       [field]: { type: 'H5', url: VALID_H5 + '/' + field }
     }), meta).valid, true)
@@ -439,8 +468,9 @@ test('售后配置校验：items 非空拒绝，归一后恒为空，未知字�
   const rawPayloadComponent = rawPayload.components.find(item => item.type === SERVICE_AFTER_SALES_TYPE)
   assert.deepEqual(Object.keys(rawPayloadComponent).sort(), ['conditions', 'config', 'items', 'sortNo', 'type'])
   assert.deepEqual(Object.keys(rawPayloadComponent.config).sort(), [
-    'bookingTarget', 'imageTarget', 'imageUrl', 'moreTarget', 'radiusMeters', 'storeTarget', 'visible'
+    'bookingTarget', 'imageTarget', 'imageUrl', 'moreTarget', 'radiusMeters', 'storeTarget', 'titleKey', 'visible'
   ])
+  assert.equal(rawPayloadComponent.config.titleKey, 'not_allowed')
   assert.deepEqual(rawPayloadComponent.items, [])
 
   const normalizedDraft = afterSalesDraft({
@@ -487,10 +517,11 @@ test('售后 payload 平铺 config 且 sortNo 在组件层；回显→保存回�
   const afterSales = payload.components[1]
   assert.deepEqual(Object.keys(afterSales).sort(), ['conditions', 'config', 'items', 'sortNo', 'type'])
   assert.deepEqual(Object.keys(afterSales.config).sort(), [
-    'bookingTarget', 'imageTarget', 'imageUrl', 'moreTarget', 'radiusMeters', 'storeTarget', 'visible'
+    'bookingTarget', 'imageTarget', 'imageUrl', 'moreTarget', 'radiusMeters', 'storeTarget', 'titleKey', 'visible'
   ])
   assert.equal(Object.prototype.hasOwnProperty.call(afterSales.config, 'sortNo'), false)
-  assert.equal(Object.prototype.hasOwnProperty.call(afterSales.config, 'titleKey'), false)
+  assert.equal(Object.prototype.hasOwnProperty.call(afterSales.config, 'titleKey'), true)
+  assert.equal(afterSales.config.titleKey, 'service_after_sales_title')
   assert.equal(Object.prototype.hasOwnProperty.call(afterSales.config, 'sourceScope'), false)
   assert.equal(Object.prototype.hasOwnProperty.call(afterSales.config, 'onlyAvailable'), false)
   assert.equal(Object.prototype.hasOwnProperty.call(afterSales.config, 'conditions'), false)
@@ -498,6 +529,7 @@ test('售后 payload 平铺 config 且 sortNo 在组件层；回显→保存回�
   assert.equal(afterSales.sortNo, 20)
   assert.deepEqual(afterSales.items, [])
   assert.deepEqual(afterSales.config, {
+    titleKey: 'service_after_sales_title',
     imageUrl: VALID_IMAGE,
     visible: false,
     radiusMeters: 3000,
@@ -530,6 +562,7 @@ test('售后 payload 平铺 config 且 sortNo 在组件层；回显→保存回�
   })
   const defaultsPayload = buildServiceDraftPayload(defaults, meta)
   assert.deepEqual(defaultsPayload.components[1].config, {
+    titleKey: 'service_after_sales_title',
     imageUrl: VALID_IMAGE,
     visible: true,
     radiusMeters: 5000,
@@ -585,7 +618,7 @@ test('售后 payload 平铺 config 且 sortNo 在组件层；回显→保存回�
   assert.deepEqual(restoredAfterSales.storeTarget, afterSales.config.storeTarget)
   assert.deepEqual(restoredAfterSales.bookingTarget, afterSales.config.bookingTarget)
   assert.deepEqual(restoredAfterSales.moreTarget, afterSales.config.moreTarget)
-  assert.equal(Object.prototype.hasOwnProperty.call(restoredAfterSales, 'titleKey'), false)
+  assert.equal(restoredAfterSales.titleKey, 'service_after_sales_title')
   const rebuilt = buildServiceDraftPayload({ ...restored, lockVersion: 1 }, meta)
   assert.deepEqual(rebuilt.components[1], afterSales)
 
@@ -601,7 +634,7 @@ test('售后 payload 平铺 config 且 sortNo 在组件层；回显→保存回�
   assert.equal(Object.prototype.hasOwnProperty.call(movedPayload.components[0].config, 'sortNo'), false)
 })
 
-test('售后预览：纯本地占位与配置摘要（图片/半径/四目标），不显示标题行', () => {
+test('售后预览：纯本地占位与配置摘要（标题/图片/半径/四目标），不发起请求', () => {
   const meta = afterSalesMetadata()
   const draft = afterSalesDraft({
     visible: true,
@@ -625,7 +658,7 @@ test('售后预览：纯本地占位与配置摘要（图片/半径/四目标）
   assert.ok(afterSales)
   assert.deepEqual(afterSales.items, [])
   assert.equal(afterSales.unsupported, undefined)
-  assert.equal(afterSales.titleKey, undefined)
+  assert.equal(afterSales.titleKey, 'service_after_sales_title')
 
   let fetchCalls = 0
   const originalFetch = global.fetch
@@ -636,8 +669,9 @@ test('售后预览：纯本地占位与配置摘要（图片/半径/四目标）
   try {
     const summary = resolveAfterSalesConfigSummary(afterSales, 'zh-CN', meta)
     assert.equal(fetchCalls, 0)
-    assert.equal(summary.showTitle, false)
-    assert.equal(summary.titleText, '')
+    assert.equal(summary.showTitle, true)
+    assert.equal(summary.titleKey, 'service_after_sales_title')
+    assert.equal(summary.titleText, '售后服务')
     assert.equal(summary.placeholderText, '售后服务组件')
     assert.match(summary.placeholderHint, /不请求定位/)
     assert.equal(summary.imageValid, true)
@@ -663,6 +697,8 @@ test('售后预览：纯本地占位与配置摘要（图片/半径/四目标）
     assert.match(byKey.moreTarget.text, /service\.aftersales\.storeList/)
 
     const enSummary = resolveAfterSalesConfigSummary(afterSales, 'en-US', meta)
+    assert.equal(enSummary.showTitle, true)
+    assert.equal(enSummary.titleText, 'After-Sales Service')
     assert.equal(enSummary.placeholderText, 'After-Sales Service Component')
     assert.match(enSummary.radiusText, /3000 m/)
     assert.match(enSummary.summaryText, /Search radius/)
@@ -679,7 +715,11 @@ test('售后预览：纯本地占位与配置摘要（图片/半径/四目标）
   assert.equal(invalidImage.imageUrl, '')
   assert.ok(invalidImage.imagePlaceholderText)
   assert.equal(invalidImage.imagePlaceholderText.includes('service_after_sales'), false)
-  assert.equal(JSON.stringify(invalidImage).includes('service_after_sales_'), false)
+  const invalidImageWithoutTitleKey = { ...invalidImage }
+  delete invalidImageWithoutTitleKey.titleKey
+  assert.equal(JSON.stringify(invalidImageWithoutTitleKey).includes('service_after_sales_'), false)
+  assert.equal(invalidImage.showTitle, true)
+  assert.equal(invalidImage.titleText, '售后服务')
 
   const missingImage = resolveAfterSalesConfigSummary({ type: SERVICE_AFTER_SALES_TYPE }, 'zh-CN')
   assert.equal(missingImage.imageValid, false)
@@ -741,6 +781,11 @@ test('售后组件编译摘要与源码接线：编辑器/上传/预览/无网�
   assert.match(pageSource, /afterSalesVisibleError/)
   assert.match(pageSource, /afterSalesRadiusError/)
   assert.match(pageSource, /afterSalesTargetError/)
+  assert.match(pageSource, /afterSalesTitleError/)
+  assert.match(pageSource, /metadata\.afterSalesTitleKeys/)
+  assert.match(pageSource, /afterSalesTitleLabel/)
+  assert.match(pageSource, /setAfterSalesTitleKey/)
+  assert.equal(pageSource.includes('service_after_sales_title'), false)
   assert.match(pageSource, /v-model="component\.imageUrl"/)
   assert.match(pageSource, /v-model="component\.visible"/)
   assert.match(pageSource, /v-model="component\.radiusMeters"/)
@@ -775,6 +820,8 @@ test('售后组件编译摘要与源码接线：编辑器/上传/预览/无网�
   assert.match(previewSource, /preview-after-sales/)
   assert.match(previewSource, /resolveAfterSalesConfigSummary/)
   assert.match(previewSource, /afterSalesSummary/)
+  assert.match(previewSource, /componentTitle\(component\)/)
+  assert.match(previewSource, /v-if="componentTitle\(component\)"/)
   assert.match(previewSource, /imageValid/)
   assert.match(previewSource, /targetSummaries/)
   assert.match(previewSource, /售后服务组件/)
@@ -787,3 +834,271 @@ test('售后组件编译摘要与源码接线：编辑器/上传/预览/无网�
   assert.equal(previewSource.includes('nearby'), false)
   assert.equal(/fetch\s*\(|axios/.test(previewSource), false)
 })
+
+test('售后标题文案 key：metadata 驱动下拉、新建默认、旧草稿兼容与校验矩阵', () => {
+  const meta = afterSalesMetadata()
+  assert.deepEqual(resolveAfterSalesTitleKeys(meta), ['service_after_sales_title'])
+  assert.deepEqual(resolveAfterSalesTitleOptions(meta, 'zh-CN'), [
+    { value: 'service_after_sales_title', label: '售后服务' }
+  ])
+  assert.deepEqual(resolveAfterSalesTitleOptions(meta, 'en-US'), [
+    { value: 'service_after_sales_title', label: 'After-Sales Service' }
+  ])
+  assert.equal(resolveAfterSalesTitle('service_after_sales_title', 'zh-CN'), '售后服务')
+  assert.equal(resolveAfterSalesTitle('service_after_sales_title', 'en-US'), 'After-Sales Service')
+  assert.equal(resolveAfterSalesTitle('', 'zh-CN'), '')
+  assert.equal(resolveAfterSalesTitle(undefined, 'zh-CN'), '售后服务')
+  assert.equal(resolveAfterSalesTitle(null, 'en-US'), 'After-Sales Service')
+  assert.equal(resolveAfterSalesTitle('unknown_title_key', 'zh-CN'), '售后服务')
+  assert.equal(resolveAfterSalesTitle('unknown_title_key', 'en-US'), 'After-Sales Service')
+  assert.equal(resolveAfterSalesTitle('unknown_title_key', 'zh-CN').includes('unknown_title_key'), false)
+  assert.equal(afterSalesTitleOptionLabel('service_after_sales_title', 'zh-CN'), '售后服务')
+  assert.equal(afterSalesTitleOptionLabel('service_after_sales_title', 'en-US'), 'After-Sales Service')
+  assert.equal(afterSalesTitleOptionLabel('custom_title_key', 'zh-CN'), 'custom_title_key')
+
+  // 选项完全由 metadata 驱动（含自定义 key），不硬编码
+  const customMeta = afterSalesMetadata({
+    constraints: { afterSalesTitleKeys: ['custom_title_a', 'service_after_sales_title'] }
+  })
+  assert.deepEqual(resolveAfterSalesTitleOptions(customMeta, 'zh-CN'), [
+    { value: 'custom_title_a', label: 'custom_title_a' },
+    { value: 'service_after_sales_title', label: '售后服务' }
+  ])
+  assert.equal(createEmptyComponent(SERVICE_AFTER_SALES_TYPE, customMeta).titleKey, 'custom_title_a')
+  assert.equal(createEmptyComponent(SERVICE_AFTER_SALES_TYPE, meta).titleKey, 'service_after_sales_title')
+
+  // metadata 缺失 titleKeys：安全回退空数组，下拉为空，新建默认 ""
+  const noTitleMeta = afterSalesMetadata({ constraints: { afterSalesTitleKeys: undefined }})
+  assert.deepEqual(noTitleMeta.afterSalesTitleKeys, [])
+  assert.deepEqual(resolveAfterSalesTitleOptions(noTitleMeta, 'zh-CN'), [])
+  assert.equal(createEmptyComponent(SERVICE_AFTER_SALES_TYPE, noTitleMeta).titleKey, '')
+  assert.equal(resolveNewAfterSalesTitleKey(noTitleMeta), '')
+  assert.equal(resolveDefaultAfterSalesTitleKey(noTitleMeta), 'service_after_sales_title')
+
+  // 旧草稿缺字段（顶层/config 缺 titleKey 或 null）→ 默认 key；显式 "" → 保持 ""
+  const missing = normalizeComponent({
+    type: SERVICE_AFTER_SALES_TYPE,
+    imageUrl: VALID_IMAGE
+  }, meta)
+  assert.equal(missing.titleKey, 'service_after_sales_title')
+  const nullTitle = normalizeComponent({
+    type: SERVICE_AFTER_SALES_TYPE,
+    imageUrl: VALID_IMAGE,
+    titleKey: null
+  }, meta)
+  assert.equal(nullTitle.titleKey, 'service_after_sales_title')
+  const missingNested = normalizeComponent({
+    type: SERVICE_AFTER_SALES_TYPE,
+    sortNo: 10,
+    config: { imageUrl: VALID_IMAGE }
+  }, meta)
+  assert.equal(missingNested.titleKey, 'service_after_sales_title')
+  const explicitEmpty = normalizeComponent({
+    type: SERVICE_AFTER_SALES_TYPE,
+    imageUrl: VALID_IMAGE,
+    titleKey: ''
+  }, meta)
+  assert.equal(explicitEmpty.titleKey, '')
+  const explicitEmptyNested = normalizeComponent({
+    type: SERVICE_AFTER_SALES_TYPE,
+    sortNo: 10,
+    config: { imageUrl: VALID_IMAGE, titleKey: '' }
+  }, meta)
+  assert.equal(explicitEmptyNested.titleKey, '')
+
+  // 校验矩阵：允许 "" 或 metadata.afterSalesTitleKeys 中值；非法非空/非字符串阻止保存
+  assert.equal(validateAfterSalesTitleKey('', meta).valid, true)
+  assert.equal(validateAfterSalesTitleKey('', meta).normalized, '')
+  assert.equal(validateAfterSalesTitleKey(undefined, meta).valid, true)
+  assert.equal(validateAfterSalesTitleKey(undefined, meta).normalized, 'service_after_sales_title')
+  assert.equal(validateAfterSalesTitleKey('service_after_sales_title', meta).valid, true)
+  assert.equal(validateAfterSalesTitleKey('custom_title_a', customMeta).valid, true)
+  assert.equal(validateAfterSalesTitleKey('service_after_sales_title', customMeta).valid, true)
+  ;['other_title_key', 'service_after_sales_empty', ' service_after_sales_title_x ', 123, true, {}].forEach(value => {
+    const result = validateAfterSalesTitleKey(value, meta)
+    assert.equal(result.valid, false, '非法 titleKey 应失败: ' + String(value))
+    assert.ok(result.message)
+  })
+  assert.equal(serializeAfterSalesTitleKey(undefined, meta), 'service_after_sales_title')
+  assert.equal(serializeAfterSalesTitleKey('', meta), '')
+  assert.equal(serializeAfterSalesTitleKey('service_after_sales_title', meta), 'service_after_sales_title')
+  assert.equal(serializeAfterSalesTitleKey('not_allowed', meta), 'not_allowed')
+
+  assert.equal(validateServiceDraft(afterSalesDraft({ titleKey: '' }), meta).valid, true)
+  assert.equal(validateServiceDraft(afterSalesDraft({ titleKey: 'service_after_sales_title' }), meta).valid, true)
+  ;['not_allowed', 'service_after_sales_empty', 123, true].forEach(titleKey => {
+    const result = validateServiceDraft(afterSalesDraft({ titleKey }), meta)
+    assert.equal(result.valid, false, '非法 titleKey 应阻止保存: ' + String(titleKey))
+    assert.equal(result.errors.some(item => item.field === 'titleKey'), true)
+  })
+  const rawInvalid = rawDraftWithAfterSales({
+    type: SERVICE_AFTER_SALES_TYPE,
+    imageUrl: VALID_IMAGE,
+    titleKey: 'not_allowed'
+  }, meta)
+  const rawInvalidResult = validateServiceDraft(rawInvalid, meta)
+  assert.equal(rawInvalidResult.valid, false)
+  assert.equal(rawInvalidResult.errors.some(item => item.field === 'titleKey'), true)
+})
+
+test('售后标题 key payload/回环：平铺 config.titleKey、旧草稿保存显式写入默认 key、显式空保持 ""', () => {
+  const meta = afterSalesMetadata()
+
+  // 旧草稿缺 titleKey：回显默认显示文案，保存 payload 显式写入默认 key，sortNo 仍在组件顶层
+  const oldDraft = afterSalesDraft({})
+  assert.equal(oldDraft.components[1].titleKey, 'service_after_sales_title')
+  assert.equal(validateServiceDraft(oldDraft, meta).valid, true)
+  const oldPayload = buildServiceDraftPayload(oldDraft, meta)
+  assert.equal(oldPayload.components[1].config.titleKey, 'service_after_sales_title')
+  assert.equal(Object.prototype.hasOwnProperty.call(oldPayload.components[1].config, 'sortNo'), false)
+  assert.equal(oldPayload.components[1].sortNo, 20)
+
+  // 显式清空：回显空、校验通过、payload 存 ""（不得省略字段）
+  const emptyDraft = afterSalesDraft({ titleKey: '' })
+  assert.equal(emptyDraft.components[1].titleKey, '')
+  assert.equal(validateServiceDraft(emptyDraft, meta).valid, true)
+  const emptyPayload = buildServiceDraftPayload(emptyDraft, meta)
+  assert.equal(Object.prototype.hasOwnProperty.call(emptyPayload.components[1].config, 'titleKey'), true)
+  assert.equal(emptyPayload.components[1].config.titleKey, '')
+
+  // 显式空回环：后端 config.titleKey = "" 回显保持空，再保存仍为 ""
+  const emptyServer = normalizeDraftPage({
+    pageId: 'sp_after_sales',
+    lockVersion: 2,
+    components: [
+      {
+        componentId: 'cms_grid',
+        type: 'SERVICE_GRID',
+        sortNo: 10,
+        config: { titleKey: 'service_convenient_title', columns: 4, style: 'GRID' },
+        conditions: [],
+        items: [
+          {
+            itemId: 'cms_item',
+            entryKey: 'roadside_assistance',
+            titleKey: 'service_roadside_assistance',
+            sortNo: 10,
+            icon: { kind: 'RESOURCE_KEY', value: 'service_roadside_assistance' },
+            target: { type: 'NONE' },
+            conditions: []
+          }
+        ]
+      },
+      {
+        componentId: 'cms_after_sales',
+        type: SERVICE_AFTER_SALES_TYPE,
+        sortNo: 20,
+        config: { ...emptyPayload.components[1].config, titleKey: '' },
+        conditions: [],
+        items: []
+      }
+    ]
+  }, meta)
+  assert.equal(emptyServer.components[1].titleKey, '')
+  assert.equal(validateServiceDraft(emptyServer, meta).valid, true)
+  assert.equal(buildServiceDraftPayload(emptyServer, meta).components[1].config.titleKey, '')
+
+  // 旧发布版本 config 缺 titleKey：回显默认、保存写入默认 key
+  const oldConfig = { ...emptyPayload.components[1].config }
+  delete oldConfig.titleKey
+  const restoredOld = normalizeDraftPage({
+    pageId: 'sp_after_sales',
+    lockVersion: 3,
+    components: [
+      {
+        componentId: 'cms_after_sales',
+        type: SERVICE_AFTER_SALES_TYPE,
+        sortNo: 20,
+        config: oldConfig,
+        conditions: [],
+        items: []
+      }
+    ]
+  }, meta)
+  assert.equal(restoredOld.components[0].titleKey, 'service_after_sales_title')
+  assert.equal(validateServiceDraft(restoredOld, meta).errors.some(item => item.field === 'titleKey'), false)
+  assert.equal(buildServiceDraftPayload(restoredOld, meta).components[0].config.titleKey, 'service_after_sales_title')
+})
+
+test('售后标题预览：合法 key/缺字段默认/显式空隐藏且不占标题行/缺文案回退默认不显示原始 key', () => {
+  const meta = afterSalesMetadata()
+  const componentTitle = source => source // 仅用于说明测试目标（模板 v-if 由源码测试断言）
+
+  const valid = resolveAfterSalesConfigSummary({
+    type: SERVICE_AFTER_SALES_TYPE,
+    titleKey: 'service_after_sales_title',
+    imageUrl: VALID_IMAGE
+  }, 'zh-CN', meta)
+  assert.equal(valid.showTitle, true)
+  assert.equal(valid.titleText, '售后服务')
+  assert.equal(valid.titleKey, 'service_after_sales_title')
+  const validEn = resolveAfterSalesConfigSummary({
+    type: SERVICE_AFTER_SALES_TYPE,
+    titleKey: 'service_after_sales_title',
+    imageUrl: VALID_IMAGE
+  }, 'en-US', meta)
+  assert.equal(validEn.showTitle, true)
+  assert.equal(validEn.titleText, 'After-Sales Service')
+
+  // 旧草稿 config 缺少 titleKey → 默认显示 service_after_sales_title 文案
+  const missingTitle = resolveAfterSalesConfigSummary({
+    type: SERVICE_AFTER_SALES_TYPE,
+    config: { imageUrl: VALID_IMAGE }
+  }, 'zh-CN', meta)
+  assert.equal(missingTitle.showTitle, true)
+  assert.equal(missingTitle.titleText, '售后服务')
+  assert.equal(missingTitle.titleKey, 'service_after_sales_title')
+  const missingTitleEn = resolveAfterSalesConfigSummary({
+    type: SERVICE_AFTER_SALES_TYPE,
+    config: { imageUrl: VALID_IMAGE }
+  }, 'en-US', meta)
+  assert.equal(missingTitleEn.showTitle, true)
+  assert.equal(missingTitleEn.titleText, 'After-Sales Service')
+
+  // 显式 titleKey === "" → 不显示标题行（showTitle=false/titleText 为空）
+  const explicitEmpty = resolveAfterSalesConfigSummary({
+    type: SERVICE_AFTER_SALES_TYPE,
+    titleKey: '',
+    imageUrl: VALID_IMAGE
+  }, 'zh-CN', meta)
+  assert.equal(explicitEmpty.showTitle, false)
+  assert.equal(explicitEmpty.titleText, '')
+  assert.equal(explicitEmpty.titleKey, '')
+  const explicitEmptyNested = resolveAfterSalesConfigSummary({
+    type: SERVICE_AFTER_SALES_TYPE,
+    config: { titleKey: '', imageUrl: VALID_IMAGE }
+  }, 'zh-CN', meta)
+  assert.equal(explicitEmptyNested.showTitle, false)
+  assert.equal(explicitEmptyNested.titleText, '')
+
+  // 文案缺失回退默认文案，不显示原始 key
+  const unknownTitle = resolveAfterSalesConfigSummary({
+    type: SERVICE_AFTER_SALES_TYPE,
+    titleKey: 'service_after_sales_unknown_title',
+    imageUrl: VALID_IMAGE
+  }, 'zh-CN', meta)
+  assert.equal(unknownTitle.showTitle, true)
+  assert.equal(unknownTitle.titleText, '售后服务')
+  assert.equal(JSON.stringify(unknownTitle).includes('service_after_sales_unknown_title'), false)
+  const invalidTypeTitle = resolveAfterSalesConfigSummary({
+    type: SERVICE_AFTER_SALES_TYPE,
+    titleKey: 123,
+    imageUrl: VALID_IMAGE
+  }, 'en-US', meta)
+  assert.equal(invalidTypeTitle.showTitle, true)
+  assert.equal(invalidTypeTitle.titleText, 'After-Sales Service')
+
+  // 标题行由通用 v-if 控制：空标题不渲染 DOM 因而不占间距
+  assert.match(previewSource, /v-if="componentTitle\(component\)" class="phone-component-title"/)
+  assert.equal(componentTitle('售后服务'), '售后服务')
+})
+
+test('售后标题文案 key：service_after_sales_title 中英文案已加入解析且固定 10 key 不增删', () => {
+  assert.equal(AFTER_SALES_FIXED_TEXT_KEYS.length, 10)
+  assert.equal(AFTER_SALES_FIXED_TEXT_KEYS.includes('service_after_sales_title'), false)
+  assert.equal(AFTER_SALES_COPY_KEYS.length, 10)
+  assert.equal(resolveAfterSalesCopyText('service_after_sales_title', 'zh-CN'), '售后服务')
+  assert.equal(resolveAfterSalesCopyText('service_after_sales_title', 'en-US'), 'After-Sales Service')
+  assert.equal(AFTER_SALES_FIXED_TEXT_KEYS.every(key => key !== 'service_after_sales_title'), true)
+})
+

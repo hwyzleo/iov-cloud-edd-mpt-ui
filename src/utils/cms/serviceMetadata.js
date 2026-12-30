@@ -818,6 +818,7 @@ export function normalizeServiceMetadata(raw) {
     afterSalesRadiusMeters: afterSalesMetadata.afterSalesRadiusMeters,
     afterSalesTargetTypes: afterSalesMetadata.afterSalesTargetTypes,
     afterSalesFixedTextKeys: afterSalesMetadata.afterSalesFixedTextKeys,
+    afterSalesTitleKeys: afterSalesMetadata.afterSalesTitleKeys,
     entryKeyWhitelist: entryKeyWhitelist,
     entryKeyWhitelistConfigured: entryKeyWhitelistSource !== null && entryKeyWhitelist.length > 0,
     allowedEntryKeys: entryKeyWhitelist,
