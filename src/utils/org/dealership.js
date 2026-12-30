@@ -255,16 +255,15 @@ const PAYLOAD_STRING_FIELDS = [
 
 /**
  * 表单载荷构造：白名单字段 + trim/类型规范化 + 剔除纯展示字段。
- * mode === 'edit' 时不提交 code（门店代码只读）。
+ * 新增与修改均提交 code（修改时页面只读展示，后端校验 code 必填且不可变更）。
  */
-export function buildDealershipPayload(form, mode) {
+export function buildDealershipPayload(form) {
   const source = form || {}
   const payload = {}
 
   if (!isEmptyValue(source.id)) payload.id = source.id
 
   PAYLOAD_STRING_FIELDS.forEach(function(field) {
-    if (mode === 'edit' && field === 'code') return
     const value = source[field]
     if (value === null || value === undefined) {
       payload[field] = null

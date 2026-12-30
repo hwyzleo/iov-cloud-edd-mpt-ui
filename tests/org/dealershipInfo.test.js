@@ -185,7 +185,7 @@ test('查询构造：trim、空值省略、透传、分页可选、日期范围�
   assert.deepEqual(defaults, { pageNum: 1, pageSize: 10 })
 })
 
-test('表单载荷：trim/规范化/默认值/白名单/编辑不提交 code', () => {
+test('表单载荷：trim/规范化/默认值/白名单/编辑模式提交只读 code', () => {
   const form = {
     id: 12,
     code: ' SH001 ',
@@ -222,8 +222,18 @@ test('表单载荷：trim/规范化/默认值/白名单/编辑不提交 code', (
   assert.equal(payload.createTime, undefined)
 
   const editPayload = buildDealershipPayload(form, 'edit')
-  assert.ok(!Object.prototype.hasOwnProperty.call(editPayload, 'code'), '编辑模式不提交 code')
+  assert.equal(editPayload.code, 'SH001', '编辑模式必须提交易被后端校验的只读 code')
   assert.equal(editPayload.id, 12)
+  assert.equal(editPayload.name, '体验中心')
+  assert.equal(editPayload.shortName, null)
+  assert.equal(editPayload.serviceType, 'S,A')
+  assert.equal(editPayload.storeFormat, 2)
+  assert.equal(editPayload.orgName, undefined)
+
+  const editWithIdOnly = buildDealershipPayload({ id: 9, code: ' D009 ', name: '门店' }, 'edit')
+  assert.equal(editWithIdOnly.id, 9)
+  assert.equal(editWithIdOnly.code, 'D009', '编辑模式 code 应 trim 后提交')
+  assert.equal(editWithIdOnly.name, '门店')
 
   const disabled = buildDealershipPayload({ enable: 'false', sort: '15', storeFormat: '' })
   assert.equal(disabled.enable, false)
