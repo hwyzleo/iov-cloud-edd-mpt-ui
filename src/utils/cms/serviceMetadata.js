@@ -11,19 +11,27 @@ import {
   normalizeOperatorList
 } from './serviceConditions.js'
 import { normalizeEnergyMetadata } from './serviceEnergy.js'
+import { normalizeAfterSalesMetadata } from './serviceAfterSales.js'
 
 export const SERVICE_PAGE_CODE = 'SERVICE'
 
-// metadata 缺省时保持既有三类组件安全回退（新增 SERVICE_ENERGY 需由后端 metadata 下发）
+// metadata 缺省时保持既有三类组件安全回退（新增 SERVICE_ENERGY / SERVICE_AFTER_SALES 需由后端 metadata 下发）
 export const DEFAULT_COMPONENT_TYPES = ['SERVICE_GRID', 'SERVICE_BANNER', 'SERVICE_NOTICE']
 
-export const KNOWN_COMPONENT_TYPES = ['SERVICE_GRID', 'SERVICE_BANNER', 'SERVICE_NOTICE', 'SERVICE_ENERGY']
+export const KNOWN_COMPONENT_TYPES = [
+  'SERVICE_GRID',
+  'SERVICE_BANNER',
+  'SERVICE_NOTICE',
+  'SERVICE_ENERGY',
+  'SERVICE_AFTER_SALES'
+]
 
 export const COMPONENT_TYPE_LABELS = {
   SERVICE_GRID: '宫格入口',
   SERVICE_BANNER: '轮播横幅',
   SERVICE_NOTICE: '公告说明',
-  SERVICE_ENERGY: '能源服务组件'
+  SERVICE_ENERGY: '能源服务组件',
+  SERVICE_AFTER_SALES: '售后服务组件'
 }
 
 export const TARGET_TYPE_CODES = ['NATIVE', 'H5', 'NONE']
@@ -704,6 +712,8 @@ export function normalizeServiceMetadata(raw) {
     regionCodes = regionDim.options.map(option => option.value)
   }
   const energyMetadata = normalizeEnergyMetadata(source)
+  const afterSalesMetadata = normalizeAfterSalesMetadata(source)
+  const imageAllowedHosts = normalizeHostList(imageHostsSource || source.assetHosts || [])
   return {
     raw: source,
     contractVersion: source.contractVersion || source.schemaVersion || source.version || '1',
@@ -726,8 +736,9 @@ export function normalizeServiceMetadata(raw) {
     nativeParamKeysConfigured: nativeRoutes.globalParamKeys.length > 0,
     h5AllowedHosts: normalizeHostList(h5HostsSource || []),
     h5AllowedHostsConfigured: h5HostsSource !== null && normalizeHostList(h5HostsSource).length > 0,
-    imageAllowedHosts: normalizeHostList(imageHostsSource || source.assetHosts || []),
-    imageAllowedHostsConfigured: normalizeHostList(imageHostsSource || source.assetHosts || []).length > 0,
+    imageAllowedHosts: imageAllowedHosts,
+    imageAllowedHostsConfigured: imageAllowedHosts.length > 0,
+    allowedAssetHosts: imageAllowedHosts,
     gridStyles: gridStyles.map(item => item.value),
     gridStyleOptions: gridStyles,
     defaultGridStyle: gridStyles[0] ? gridStyles[0].value : 'GRID',
@@ -804,6 +815,9 @@ export function normalizeServiceMetadata(raw) {
     energyOnlyAvailableDefault: energyMetadata.energyOnlyAvailableDefault,
     energyTitleKeys: energyMetadata.energyTitleKeys,
     energyTargetTypes: energyMetadata.energyTargetTypes,
+    afterSalesRadiusMeters: afterSalesMetadata.afterSalesRadiusMeters,
+    afterSalesTargetTypes: afterSalesMetadata.afterSalesTargetTypes,
+    afterSalesFixedTextKeys: afterSalesMetadata.afterSalesFixedTextKeys,
     entryKeyWhitelist: entryKeyWhitelist,
     entryKeyWhitelistConfigured: entryKeyWhitelistSource !== null && entryKeyWhitelist.length > 0,
     allowedEntryKeys: entryKeyWhitelist,

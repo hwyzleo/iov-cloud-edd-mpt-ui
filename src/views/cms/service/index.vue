@@ -198,7 +198,7 @@
                       <span class="config-hint">选项来自 metadata energyTitleKeys（仅 service_energy_title），可清空=不显示标题行</span>
                       <span v-if="energyTitleError(component)" class="config-error">{{ energyTitleError(component) }}</span>
                     </el-form-item>
-                    <el-form-item v-else label="标题文案 key">
+                    <el-form-item v-else-if="component.type !== 'SERVICE_AFTER_SALES'" label="标题文案 key">
                       <el-select
                         v-if="(metadata.titleKeyWhitelist || []).length > 0"
                         v-model="component.titleKey"
@@ -347,6 +347,49 @@
                         <span v-if="energySourceScopeError(component)" class="config-error">{{ energySourceScopeError(component) }}</span>
                       </el-form-item>
                     </template>
+                    <template v-else-if="component.type === 'SERVICE_AFTER_SALES'">
+                      <el-form-item label="是否展示">
+                        <el-switch v-model="component.visible" :disabled="!canEdit" />
+                        <span class="config-hint">默认展示（visible=true）</span>
+                        <span v-if="afterSalesVisibleError(component)" class="config-error">{{ afterSalesVisibleError(component) }}</span>
+                      </el-form-item>
+                      <el-form-item label="搜索半径（米）">
+                        <el-input
+                          v-model="component.radiusMeters"
+                          :disabled="!canEdit"
+                          placeholder="100–50000，默认 5000"
+                          style="width: 140px"
+                        />
+                        <span class="config-hint">
+                          整数 {{ metadata.afterSalesRadiusMeters.min }}–{{ metadata.afterSalesRadiusMeters.max }} 米，默认仅缺省补齐 {{ metadata.afterSalesRadiusMeters.default }}
+                        </span>
+                        <span v-if="afterSalesRadiusError(component)" class="config-error">{{ afterSalesRadiusError(component) }}</span>
+                      </el-form-item>
+                      <el-form-item label="图片 imageUrl" required>
+                        <div class="after-sales-image-row">
+                          <service-image-url-field
+                            :value="component.imageUrl"
+                            :allowed-hosts="metadata.imageAllowedHosts || metadata.allowedAssetHosts || []"
+                            :disabled="!canEdit"
+                            @input="setAfterSalesImageUrl(ci, $event)"
+                          />
+                          <el-input
+                            v-model="component.imageUrl"
+                            :disabled="!canEdit"
+                            placeholder="https://...（HTTPS 绝对地址，可上传或手工输入）"
+                            style="width: 360px"
+                          />
+                        </div>
+                        <div class="config-hint">
+                          图片配置仅保存 URL 字符串；素材白名单（metadata.allowedAssetHosts）：
+                          <template v-if="(metadata.imageAllowedHosts || metadata.allowedAssetHosts || []).length > 0">
+                            {{ (metadata.imageAllowedHosts || metadata.allowedAssetHosts || []).join(' / ') }}
+                          </template>
+                          <template v-else>未配置（白名单为空，保存可能被后端 105024 拒绝，最终以后端校验为准）</template>
+                        </div>
+                        <span v-if="afterSalesImageError(component)" class="config-error">{{ afterSalesImageError(component) }}</span>
+                      </el-form-item>
+                    </template>
                   </el-form>
                   <div v-if="component.type === 'SERVICE_ENERGY'" class="energy-targets">
                     <div class="energy-targets-title">
@@ -390,6 +433,65 @@
                         />
                         <span v-if="energyTargetError(component, 'moreTarget')" class="config-error">
                           {{ energyTargetError(component, 'moreTarget') }}
+                        </span>
+                      </div>
+                    </el-form>
+                  </div>
+                  <div v-if="component.type === 'SERVICE_AFTER_SALES'" class="after-sales-targets">
+                    <div class="after-sales-targets-title">
+                      跳转配置（可选，默认无跳转 {type:'NONE'}；复用服务页目标编辑控件，校验与后端 105024 同源）
+                    </div>
+                    <el-form size="mini" label-position="top" class="after-sales-targets-form">
+                      <div class="after-sales-target-item">
+                        <service-target-editor
+                          v-model="component.imageTarget"
+                          :metadata="metadata"
+                          :target-types="metadata.afterSalesTargetTypes"
+                          label="点击图片区域 imageTarget"
+                          none-hint="无跳转（点击图片区域不触发跳转）。"
+                          :disabled="!canEdit"
+                        />
+                        <span v-if="afterSalesTargetError(component, 'imageTarget')" class="config-error">
+                          {{ afterSalesTargetError(component, 'imageTarget') }}
+                        </span>
+                      </div>
+                      <div class="after-sales-target-item">
+                        <service-target-editor
+                          v-model="component.storeTarget"
+                          :metadata="metadata"
+                          :target-types="metadata.afterSalesTargetTypes"
+                          label="点击门店信息区域 storeTarget"
+                          none-hint="无跳转（点击门店信息区域不触发跳转）。"
+                          :disabled="!canEdit"
+                        />
+                        <span v-if="afterSalesTargetError(component, 'storeTarget')" class="config-error">
+                          {{ afterSalesTargetError(component, 'storeTarget') }}
+                        </span>
+                      </div>
+                      <div class="after-sales-target-item">
+                        <service-target-editor
+                          v-model="component.bookingTarget"
+                          :metadata="metadata"
+                          :target-types="metadata.afterSalesTargetTypes"
+                          label="点击预约按钮 bookingTarget"
+                          none-hint="无跳转（点击预约按钮不触发跳转）。"
+                          :disabled="!canEdit"
+                        />
+                        <span v-if="afterSalesTargetError(component, 'bookingTarget')" class="config-error">
+                          {{ afterSalesTargetError(component, 'bookingTarget') }}
+                        </span>
+                      </div>
+                      <div class="after-sales-target-item">
+                        <service-target-editor
+                          v-model="component.moreTarget"
+                          :metadata="metadata"
+                          :target-types="metadata.afterSalesTargetTypes"
+                          label="点击「更多附近售后门店」moreTarget"
+                          none-hint="无跳转（点击「更多附近售后门店」不触发跳转）。"
+                          :disabled="!canEdit"
+                        />
+                        <span v-if="afterSalesTargetError(component, 'moreTarget')" class="config-error">
+                          {{ afterSalesTargetError(component, 'moreTarget') }}
                         </span>
                       </div>
                     </el-form>
@@ -443,7 +545,7 @@
                   </div>
                 </div>
 
-                <template v-if="component.type !== 'SERVICE_NOTICE' && component.type !== 'SERVICE_ENERGY'">
+                <template v-if="component.type !== 'SERVICE_NOTICE' && component.type !== 'SERVICE_ENERGY' && component.type !== 'SERVICE_AFTER_SALES'">
                   <div v-if="!component.items || component.items.length === 0" class="empty-items">
                     {{ component.type === 'SERVICE_BANNER' ? '暂无轮播条目，点击「添加条目」配置 imageUrl/titleKey/target' : '暂无入口条目，点击「添加条目」配置' }}
                   </div>
@@ -517,9 +619,13 @@
                 <div v-else-if="component.type === 'SERVICE_NOTICE'" class="notice-hint">
                   公告组件为纯静态（titleKey + bodyKey），无 items，不允许实时数据源。
                 </div>
-                <div v-else class="notice-hint">
+                <div v-else-if="component.type === 'SERVICE_ENERGY'" class="notice-hint">
                   能源服务组件为动态零条目组件（items 恒为空）：不提供条目编辑；仅配置标题/是否展示/搜索半径/是否仅可用/来源范围及三个可选跳转位（mapTarget/stationTarget/moreTarget）。
                   预览仅展示占位与配置摘要，不请求定位与站点数据、不执行跳转。
+                </div>
+                <div v-else class="notice-hint">
+                  售后服务组件为动态零条目组件（items 恒为空）：不提供条目编辑；仅配置图片 URL、是否展示、搜索半径及四个可选跳转位（imageTarget/storeTarget/bookingTarget/moreTarget）。
+                  预览仅展示占位与配置摘要，不请求定位与门店数据、不执行跳转。
                 </div>
               </template>
               <div v-else class="unknown-hint">
@@ -811,6 +917,16 @@
               <span>moreTarget={{ describeTargetText(component.moreTarget) }}</span>
               <span>动态零条目组件，无 items</span>
             </div>
+            <div v-if="component.type === 'SERVICE_AFTER_SALES'" class="snapshot-item">
+              <span>imageUrl={{ component.imageUrl || '-' }}</span>
+              <span>visible={{ component.visible !== false }}</span>
+              <span>radiusMeters={{ component.radiusMeters }}</span>
+              <span>imageTarget={{ describeTargetText(component.imageTarget) }}</span>
+              <span>storeTarget={{ describeTargetText(component.storeTarget) }}</span>
+              <span>bookingTarget={{ describeTargetText(component.bookingTarget) }}</span>
+              <span>moreTarget={{ describeTargetText(component.moreTarget) }}</span>
+              <span>动态零条目组件，无 items</span>
+            </div>
             <div
               v-for="(item, ii) in component.items || []"
               :key="item.itemId || (item.entryKey + '-' + ii)"
@@ -838,6 +954,7 @@ import { checkPermi } from '@/utils/permission'
 import ServiceConditionEditor from './components/ServiceConditionEditor'
 import ServiceEntryEditorDialog from './components/ServiceEntryEditorDialog'
 import ServiceTargetEditor from './components/ServiceTargetEditor'
+import ServiceImageUrlField from './components/ServiceImageUrlField'
 import ServicePhonePreview from './components/ServicePhonePreview'
 import {
   getServiceMetadata,
@@ -892,6 +1009,12 @@ import {
   energySourceScopeLabel
 } from '@/utils/cms/serviceEnergy'
 import {
+  validateAfterSalesImageUrl,
+  validateAfterSalesVisible,
+  validateAfterSalesRadiusMeters,
+  validateAfterSalesTarget
+} from '@/utils/cms/serviceAfterSales'
+import {
   createPublishForm,
   validatePublishForm,
   buildPublishPayload,
@@ -935,6 +1058,7 @@ export default {
     ServiceConditionEditor,
     ServiceEntryEditorDialog,
     ServiceTargetEditor,
+    ServiceImageUrlField,
     ServicePhonePreview
   },
   data() {
@@ -1210,6 +1334,37 @@ export default {
       const result = validateEnergyTarget(field, component && component[field], this.metadata)
       return result.valid ? '' : result.message
     },
+    setAfterSalesImageUrl(componentIndex, url) {
+      if (!this.canEdit) return
+      const components = this.page.components.slice()
+      const component = { ...components[componentIndex], imageUrl: url || '' }
+      components[componentIndex] = component
+      this.page.components = components
+    },
+    afterSalesVisibleError(component) {
+      const value = component ? component.visible : undefined
+      if (value === undefined) return ''
+      const result = validateAfterSalesVisible(value)
+      return result.valid ? '' : result.message
+    },
+    afterSalesImageError(component) {
+      const result = validateAfterSalesImageUrl(
+        component ? component.imageUrl : undefined,
+        this.metadata
+      )
+      return result.valid ? '' : result.message
+    },
+    afterSalesRadiusError(component) {
+      const result = validateAfterSalesRadiusMeters(
+        component ? component.radiusMeters : undefined,
+        this.metadata
+      )
+      return result.valid ? '' : result.message
+    },
+    afterSalesTargetError(component, field) {
+      const result = validateAfterSalesTarget(field, component && component[field], this.metadata)
+      return result.valid ? '' : result.message
+    },
     formatTime(value) {
       return formatDisplayTime(value)
     },
@@ -1289,6 +1444,10 @@ export default {
       if (!component) return
       if (component.type === 'SERVICE_ENERGY') {
         this.$modal.msgError('能源服务组件为动态零条目组件，不支持条目编辑')
+        return
+      }
+      if (component.type === 'SERVICE_AFTER_SALES') {
+        this.$modal.msgError('售后服务组件为动态零条目组件，不支持条目编辑')
         return
       }
       if (this.maxItemsReached(component)) {
@@ -1729,6 +1888,38 @@ export default {
 .energy-target-item .config-error {
   display: block;
   margin-left: 0;
+}
+.after-sales-targets {
+  margin: 8px 0 10px;
+  padding: 8px 10px;
+  border: 1px dashed #dcdfe6;
+  border-radius: 6px;
+  background: #fafafa;
+}
+.after-sales-targets-title {
+  font-size: 12px;
+  color: #606266;
+  margin-bottom: 6px;
+  line-height: 1.6;
+}
+.after-sales-targets-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.after-sales-target-item {
+  min-width: 300px;
+  flex: 1 1 300px;
+}
+.after-sales-target-item .config-error {
+  display: block;
+  margin-left: 0;
+}
+.after-sales-image-row {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .props-editor {
   display: flex;

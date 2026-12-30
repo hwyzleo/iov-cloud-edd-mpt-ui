@@ -39,6 +39,16 @@ import {
   energySourceScopeLabel
 } from './serviceEnergy.js'
 import {
+  SERVICE_AFTER_SALES_TYPE,
+  collectAfterSalesConfigErrors,
+  collectAfterSalesUnknownFields,
+  resolveAfterSalesRadiusConstraints,
+  serializeAfterSalesRadiusMeters,
+  normalizeAfterSalesTarget,
+  afterSalesTargetToPayload,
+  formatAfterSalesRadius
+} from './serviceAfterSales.js'
+import {
   SUPPORTED_TARGET_TYPES,
   normalizeTarget,
   targetToPayload,
@@ -266,6 +276,46 @@ export function normalizeComponent(component, metadata) {
     : SORT_STEP
   const conditions = normalizeConditions(pick(['conditions'], []), meta)
   const rawItems = Array.isArray(source.items) ? source.items : (Array.isArray(nested.items) ? nested.items : [])
+  if (type === SERVICE_AFTER_SALES_TYPE) {
+    const hasOwn = (object, key) => Object.prototype.hasOwnProperty.call(object, key)
+    const pickPresent = keys => {
+      for (let index = 0; index < keys.length; index += 1) {
+        const key = keys[index]
+        if (hasOwn(source, key) && source[key] !== undefined) {
+          return source[key]
+        }
+        if (hasOwn(nested, key) && nested[key] !== undefined) {
+          return nested[key]
+        }
+      }
+      return undefined
+    }
+    const rawImageUrl = pickPresent(['imageUrl'])
+    const rawVisible = pickPresent(['visible'])
+    const rawRadius = pickPresent(['radiusMeters'])
+    const component = {
+      componentId: source.componentId !== undefined ? source.componentId : null,
+      type: type,
+      sortNo: sortNo,
+      imageUrl: rawImageUrl === undefined ? '' : rawImageUrl,
+      visible: rawVisible === undefined ? true : rawVisible,
+      radiusMeters: rawRadius === undefined
+        ? resolveAfterSalesRadiusConstraints(meta).default
+        : rawRadius,
+      imageTarget: normalizeAfterSalesTarget(pickPresent(['imageTarget'])),
+      storeTarget: normalizeAfterSalesTarget(pickPresent(['storeTarget'])),
+      bookingTarget: normalizeAfterSalesTarget(pickPresent(['bookingTarget'])),
+      moreTarget: normalizeAfterSalesTarget(pickPresent(['moreTarget'])),
+      conditions: conditions,
+      items: [],
+      _localKey: source._localKey || createLocalKey('component')
+    }
+    const unknownFields = collectAfterSalesUnknownFields(source)
+    if (unknownFields.length) {
+      component._unknownFields = unknownFields
+    }
+    return component
+  }
   if (type === 'SERVICE_NOTICE') {
     return {
       componentId: source.componentId !== undefined ? source.componentId : null,
@@ -359,6 +409,23 @@ function createLocalKey(prefix) {
  */
 export function createEmptyComponent(type, metadata) {
   const meta = metadata && metadata.componentTypes ? metadata : normalizeServiceMetadata(metadata)
+  if (type === SERVICE_AFTER_SALES_TYPE) {
+    return {
+      componentId: null,
+      type: type,
+      sortNo: SORT_STEP,
+      conditions: [],
+      imageUrl: '',
+      visible: true,
+      radiusMeters: resolveAfterSalesRadiusConstraints(meta).default,
+      imageTarget: { type: 'NONE' },
+      storeTarget: { type: 'NONE' },
+      bookingTarget: { type: 'NONE' },
+      moreTarget: { type: 'NONE' },
+      items: [],
+      _localKey: createLocalKey('component')
+    }
+  }
   const component = {
     componentId: null,
     type: type,
@@ -766,6 +833,15 @@ export function validateServiceDraft(draft, metadata) {
           message: componentLabel + ' ' + issue.message
         })
       })
+    } else if (component.type === SERVICE_AFTER_SALES_TYPE) {
+      collectAfterSalesConfigErrors(component, meta).forEach(issue => {
+        errors.push({
+          path: prefix + '.' + issue.field,
+          field: issue.field,
+          componentIndex: componentIndex,
+          message: componentLabel + ' ' + issue.message
+        })
+      })
     } else {
       const titleError = validateKeyValue(component.titleKey, {
         label: componentLabel + ' 标题文案 key titleKey',
@@ -854,7 +930,8 @@ export function validateServiceDraft(draft, metadata) {
         })
       }
     }
-    if (component.type !== 'SERVICE_NOTICE' && component.type !== SERVICE_ENERGY_TYPE) {
+    if (component.type !== 'SERVICE_NOTICE' && component.type !== SERVICE_ENERGY_TYPE &&
+      component.type !== SERVICE_AFTER_SALES_TYPE) {
       const items = component.items || []
       if (items.length > meta.maxItemsPerComponent) {
         errors.push({
@@ -975,6 +1052,17 @@ export function buildServiceDraftPayload(draft, metadata) {
           bodyKey: trimToNull(normalized.bodyKey)
         }
         componentPayload.items = []
+      } else if (normalized.type === SERVICE_AFTER_SALES_TYPE) {
+        componentPayload.config = {
+          imageUrl: trimToNull(normalized.imageUrl),
+          visible: normalized.visible,
+          radiusMeters: serializeAfterSalesRadiusMeters(normalized.radiusMeters, meta),
+          imageTarget: afterSalesTargetToPayload(normalized.imageTarget),
+          storeTarget: afterSalesTargetToPayload(normalized.storeTarget),
+          bookingTarget: afterSalesTargetToPayload(normalized.bookingTarget),
+          moreTarget: afterSalesTargetToPayload(normalized.moreTarget)
+        }
+        componentPayload.items = []
       } else if (normalized.type === SERVICE_ENERGY_TYPE) {
         componentPayload.config = {
           titleKey: trimToNull(normalized.titleKey),
@@ -1035,6 +1123,10 @@ export function componentSummary(component, metadata) {
     const scope = component.sourceScope || 'ALL'
     return label + ' · 半径 ' + radiusText + ' · ' +
       (onlyAvailable ? '仅展示可用站点' : '展示全部站点') + ' · 来源 ' + energySourceScopeLabel(scope, 'zh-CN')
+  }
+  if (component.type === SERVICE_AFTER_SALES_TYPE) {
+    const radiusText = formatAfterSalesRadius(component.radiusMeters, 'zh-CN')
+    return label + ' · 半径 ' + radiusText + ' · 四个可配置跳转位 · 动态零条目'
   }
   return label
 }
@@ -1168,3 +1260,37 @@ export {
   isHostAllowed,
   validateTarget
 } from './serviceTarget.js'
+
+// 售后服务组件纯逻辑统一从 serviceAfterSales.js 实现，此处透出便于页面与测试复用
+export {
+  SERVICE_AFTER_SALES_TYPE,
+  AFTER_SALES_TARGET_TYPES,
+  AFTER_SALES_TARGET_FIELD_KEYS,
+  AFTER_SALES_TARGET_FIELDS,
+  AFTER_SALES_TARGET_LABELS,
+  AFTER_SALES_RADIUS_FALLBACK,
+  AFTER_SALES_VISIBLE_DEFAULT,
+  AFTER_SALES_FIXED_TEXT_KEYS,
+  AFTER_SALES_FIXED_COPY_KEYS,
+  AFTER_SALES_COPY_KEYS,
+  AFTER_SALES_CONFIG_KEYS,
+  AFTER_SALES_PAYLOAD_CONFIG_KEYS,
+  normalizeAfterSalesLocale,
+  resolveAfterSalesCopyText,
+  resolveAfterSalesRadiusConstraints,
+  resolveAfterSalesTargetTypes,
+  resolveAfterSalesFixedTextKeys,
+  validateAfterSalesImageUrl,
+  validateAfterSalesVisible,
+  validateAfterSalesRadiusMeters,
+  normalizeAfterSalesRadiusMeters,
+  serializeAfterSalesRadiusMeters,
+  normalizeAfterSalesTarget,
+  afterSalesTargetToPayload,
+  validateAfterSalesTarget,
+  collectAfterSalesConfigErrors,
+  collectAfterSalesUnknownFields,
+  resolveAfterSalesConfigSummary,
+  formatAfterSalesRadius,
+  normalizeAfterSalesMetadata
+} from './serviceAfterSales.js'

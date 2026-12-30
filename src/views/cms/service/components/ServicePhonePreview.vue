@@ -104,6 +104,44 @@
                 </div>
               </div>
             </template>
+            <template v-else-if="component.type === 'SERVICE_AFTER_SALES'">
+              <div class="preview-after-sales">
+                <div class="after-sales-placeholder">
+                  <div class="after-sales-placeholder-icon">
+                    <i class="el-icon-s-shop" />
+                  </div>
+                  <div class="after-sales-placeholder-body">
+                    <div class="after-sales-placeholder-title">{{ afterSalesSummary(component).placeholderText || '售后服务组件' }}</div>
+                    <div class="after-sales-placeholder-hint">{{ afterSalesSummary(component).placeholderHint || '预览占位：不请求定位与门店数据，不执行跳转' }}</div>
+                  </div>
+                </div>
+                <div class="after-sales-image-area">
+                  <img
+                    v-if="afterSalesSummary(component).imageValid"
+                    :src="afterSalesSummary(component).imageUrl"
+                    class="after-sales-image"
+                    alt="after-sales"
+                  >
+                  <div v-else class="after-sales-image-placeholder">
+                    {{ afterSalesSummary(component).imagePlaceholderText }}
+                  </div>
+                </div>
+                <div class="after-sales-summary">
+                  <div class="after-sales-summary-row">
+                    <span class="after-sales-summary-label">{{ afterSalesSummary(component).radiusLabel }}</span>
+                    <span class="after-sales-summary-value">{{ afterSalesSummary(component).radiusText }}</span>
+                  </div>
+                  <div
+                    v-for="target in afterSalesSummary(component).targetSummaries"
+                    :key="target.key"
+                    class="after-sales-summary-row"
+                  >
+                    <span class="after-sales-summary-label">{{ target.label }}</span>
+                    <span class="after-sales-summary-value">{{ target.text }}</span>
+                  </div>
+                </div>
+              </div>
+            </template>
           </template>
         </div>
       </div>
@@ -120,6 +158,7 @@
 
 <script>
 import { resolveEnergyConfigSummary } from '@/utils/cms/serviceEnergy'
+import { resolveAfterSalesConfigSummary } from '@/utils/cms/serviceAfterSales'
 
 export default {
   name: 'ServicePhonePreview',
@@ -149,11 +188,19 @@ export default {
         // 标题解析：zh 能源服务 / en Energy Service；titleKey 为空不显示标题行，缺失解析回退默认文案不展示原始 key
         return resolveEnergyConfigSummary(component, this.previewLocale(), this.metadata).titleText
       }
+      if (component.type === 'SERVICE_AFTER_SALES') {
+        // 售后服务组件无 titleKey，不显示标题行
+        return ''
+      }
       return component.titleKey || ''
     },
     energySummary(component) {
       // 纯本地配置摘要（component.titleKey / radiusMeters / onlyAvailable / sourceScope），不请求任何定位或站点接口
       return resolveEnergyConfigSummary(component || {}, this.previewLocale(), this.metadata)
+    },
+    afterSalesSummary(component) {
+      // 纯本地占位与配置摘要（图片 URL / radiusMeters / 四个目标），不请求定位或门店接口、不执行跳转
+      return resolveAfterSalesConfigSummary(component || {}, this.previewLocale(), this.metadata)
     },
     gridStyle(component) {
       const columns = Number(component.columns)
@@ -369,6 +416,78 @@ export default {
 }
 .energy-summary-value {
   color: #e6e6e6;
+}
+.preview-after-sales {
+  background: #1f1f1f;
+  border-radius: 10px;
+  padding: 10px;
+}
+.after-sales-placeholder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed #3a3a3a;
+}
+.after-sales-placeholder-icon {
+  width: 38px;
+  height: 38px;
+  line-height: 38px;
+  text-align: center;
+  border-radius: 10px;
+  background: #2b2b2b;
+  color: #67c23a;
+  font-size: 20px;
+}
+.after-sales-placeholder-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f0f0f0;
+}
+.after-sales-placeholder-hint {
+  font-size: 10px;
+  color: #909399;
+  margin-top: 2px;
+}
+.after-sales-image-area {
+  margin-top: 8px;
+}
+.after-sales-image {
+  width: 100%;
+  max-height: 120px;
+  object-fit: cover;
+  border-radius: 8px;
+  display: block;
+}
+.after-sales-image-placeholder {
+  height: 72px;
+  line-height: 72px;
+  text-align: center;
+  border: 1px dashed #4c4c4c;
+  border-radius: 8px;
+  color: #909399;
+  font-size: 11px;
+  padding: 0 8px;
+}
+.after-sales-summary {
+  padding-top: 8px;
+}
+.after-sales-summary-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.after-sales-summary-label {
+  color: #909399;
+  white-space: nowrap;
+}
+.after-sales-summary-value {
+  color: #e6e6e6;
+  text-align: right;
+  word-break: break-all;
 }
 .preview-unsupported {
   border: 1px dashed #909399;
