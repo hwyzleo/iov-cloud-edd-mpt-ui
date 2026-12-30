@@ -81,7 +81,11 @@ test('枚举标签与徽章映射：未知值安全回退', () => {
     { value: 'A', label: '售后' }
   ])
   assert.deepEqual(SERVICE_TYPE_LABELS, { S: '销售', D: '交付', A: '售后' })
-  assert.deepEqual(SERVICE_TYPE_TAGS, { S: 'success', D: 'transit', A: 'warning' })
+  assert.deepEqual(SERVICE_TYPE_TAGS, { S: 'normal', D: 'transit', A: 'warning' })
+  Object.keys(SERVICE_TYPE_TAGS).forEach(function(key) {
+    assert.ok(['normal', 'transit', 'warning', 'danger', 'offline'].includes(SERVICE_TYPE_TAGS[key]),
+      '服务类型徽章语义类型须为 StatusBadge 支持的合法值')
+  })
   assert.deepEqual(STORE_FORMAT_LABELS, { 1: '直营', 2: '授权', 3: '经销' })
   assert.deepEqual(STORE_FORMAT_TAGS, { 1: 'normal', 2: 'transit', 3: 'offline' })
   assert.deepEqual(DEALERSHIP_STATE_LABELS, {
@@ -365,6 +369,14 @@ test('页面源码：权限/筛选/列/分页/错误态/导出导入/表单字�
   })
   assert.match(page, /v-model="dateRange"/)
   assert.match(page, /loadListColumns\('Dealership', COLUMN_DEFS\)/)
+  assert.match(page, /v-if="columns\[4\]\.visible" label="服务类型" width="190"/)
+  assert.match(page, /class="service-type-badges"/)
+  assert.match(page, /class="service-type-badge"/)
+  assert.match(page, /flex-wrap: nowrap/)
+  assert.match(page, /white-space: nowrap/)
+  assert.match(page, /gap: 4px/)
+  assert.match(page, /flex-shrink: 0/)
+  assert.ok(!page.includes('style="margin-right: 4px"'), '服务类型徽章不应使用 margin-right 累积间距')
   assert.match(page, /key: 9, label: '创建时间'/)
   ;['门店代码', '门店全称', '门店简称', '门店地址', '服务类型', '经营类型', '营业状态', '启用状态'].forEach(function(label) {
     assert.ok(page.includes("label: '" + label + "'"), 'COLUMN_DEFS 缺少 ' + label)

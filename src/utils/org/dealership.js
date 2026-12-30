@@ -14,7 +14,7 @@ export const SERVICE_TYPE_OPTIONS = [
 ]
 
 export const SERVICE_TYPE_LABELS = { S: '销售', D: '交付', A: '售后' }
-export const SERVICE_TYPE_TAGS = { S: 'success', D: 'transit', A: 'warning' }
+export const SERVICE_TYPE_TAGS = { S: 'normal', D: 'transit', A: 'warning' }
 export const SERVICE_TYPE_ORDER = ['S', 'D', 'A']
 
 export const STORE_FORMAT_OPTIONS = [

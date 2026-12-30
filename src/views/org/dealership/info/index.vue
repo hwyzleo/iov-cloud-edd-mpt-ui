@@ -268,19 +268,19 @@
                 width="260"
                 show-overflow-tooltip
               />
-              <el-table-column v-if="columns[4].visible" label="服务类型" width="150" align="center">
+              <el-table-column v-if="columns[4].visible" label="服务类型" width="190" align="center">
                 <template slot-scope="scope">
-                  <template v-if="normalizeServiceTypes(scope.row.serviceType).length > 0">
+                  <div v-if="normalizeServiceTypes(scope.row.serviceType).length > 0" class="service-type-badges">
                     <status-badge
                       v-for="item in normalizeServiceTypes(scope.row.serviceType)"
                       :key="item"
+                      class="service-type-badge"
                       :type="serviceTypeTag(item)"
                       :text="serviceTypeLabel(item)"
                       :dot="false"
                       :pulse="false"
-                      style="margin-right: 4px"
                     />
-                  </template>
+                  </div>
                   <span v-else>—</span>
                 </template>
               </el-table-column>
@@ -1377,6 +1377,19 @@ export default {
 </script>
 
 <style scoped lang="scss">
+.service-type-badges {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.service-type-badges .service-type-badge {
+  flex-shrink: 0;
+}
+
 .import-toolbar {
   margin-bottom: 12px;
 }
