@@ -469,6 +469,7 @@ export default {
     reportStatusLabel,
     reportStatusTagType,
     protocolVersionLabel,
+    prettyJson,
     safeText,
     formatTime(value) {
       if (!value) return '--'
