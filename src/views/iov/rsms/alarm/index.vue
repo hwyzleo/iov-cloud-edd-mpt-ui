@@ -241,6 +241,7 @@ import {
   toCsv,
   csvFileName,
   normalizeBoolean,
+  normalizeIdList,
   prettyJson,
   safeText
 } from '@/utils/iov/rsms'
@@ -295,7 +296,16 @@ export default {
   computed: {
     relatedMessages() {
       const detail = this.detail || {}
-      return detail.relatedMessages || detail.messages || detail.messageLinks || []
+      const list = detail.relatedMessages || detail.messages || detail.messageLinks
+      if (Array.isArray(list) && list.length > 0) return list
+      const ids = detail.relatedMessageIds
+      if (Array.isArray(ids) && ids.length > 0) {
+        return ids.map(id => (id && typeof id === 'object' ? id : { messageId: String(id) }))
+      }
+      if (typeof ids === 'string' && ids.trim() !== '') {
+        return normalizeIdList(ids).map(id => ({ messageId: id }))
+      }
+      return []
     },
     handleRecords() {
       const detail = this.detail || {}

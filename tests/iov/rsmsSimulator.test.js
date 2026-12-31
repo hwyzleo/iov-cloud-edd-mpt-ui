@@ -380,6 +380,18 @@ test('过滤参数清理：去除空值、保留分页/过滤字段、导出不�
   assert.deepEqual(checkQuery, { vin: 'V1', validationStatus: 'WARNING' })
 })
 
+test('模拟器帧详情 Long ID 字符串保留：id/currentFrameId 展示与请求路径不丢精度', () => {
+  const longFrameId = '2138628737221005313'
+  const display = buildSimulatorFrameDetailDisplay({ id: longFrameId, sessionId: longFrameId })
+  assert.equal(display.id, longFrameId)
+  assert.equal(display.sessionId, longFrameId)
+  const detail = normalizeSimulatorFrameDetail({ data: { online: true, frame: { id: longFrameId } } })
+  assert.equal(detail.frame.id, longFrameId)
+  assert.match(apiSource, /base\(\) \+ '\/frames\/' \+ id/, '帧详情路径直接拼接字符串 ID')
+  assert.ok(pageSource.includes('getSimulatorFrame(id)'))
+  assert.ok(pageSource.includes('this.currentFrameId = row && row.id !== undefined && row.id !== null ? row.id : \'\''))
+})
+
 test('统计/时间/详情格式化：缺失与额外字段容错、JSON pretty 纯文本', () => {
   const cards = buildSimulatorStatCards({
     totalReceived: 12,

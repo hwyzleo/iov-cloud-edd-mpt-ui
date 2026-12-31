@@ -138,7 +138,7 @@
             size="mini"
             type="text"
             icon="el-icon-connection"
-            :loading="Boolean(testLoadingId === scope.row.id)"
+            :loading="isTesting(scope.row)"
             @click="handleTest(scope.row)"
             v-hasPermi="['iov:rsms:serverPlatform:test']"
           >{{ $t('rsms.common.test') }}</el-button>
@@ -458,6 +458,11 @@ export default {
     safeText,
     yesNoLabel(value) {
       return normalizeBoolean(value, false) ? '是' : '否'
+    },
+    isTesting(row) {
+      if (this.testLoadingId === null || this.testLoadingId === undefined) return false
+      if (!row || row.id === undefined || row.id === null) return false
+      return String(this.testLoadingId) === String(row.id)
     },
     formatTime(value) {
       if (!value) return '--'

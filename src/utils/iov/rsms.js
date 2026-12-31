@@ -1064,28 +1064,22 @@ export function normalizeIdList(value) {
   if (value === null || value === undefined || value === '') return []
   if (Array.isArray(value)) {
     return value
-      .map(item => (typeof item === 'string' ? item.trim() : item))
-      .filter(item => item !== '' && item !== null && item !== undefined)
+      .map(item => {
+        if (item === null || item === undefined) return ''
+        return typeof item === 'string' ? item.trim() : String(item).trim()
+      })
+      .filter(item => item !== '')
   }
   if (typeof value === 'string') {
     return value.split(/[,，\n]/).map(item => item.trim()).filter(item => item !== '')
   }
-  return [value]
-}
-
-function normalizeClientPlatformIds(value) {
-  return normalizeIdList(value).map(item => {
-    if (typeof item === 'number') return item
-    const text = String(item).trim()
-    if (/^\d+$/.test(text)) return Number(text)
-    return text
-  })
+  return [String(value).trim()].filter(item => item !== '')
 }
 
 function pickVehicleTargetIds(source) {
-  const primary = normalizeClientPlatformIds(source.clientPlatformIds)
+  const primary = normalizeIdList(source.clientPlatformIds)
   if (primary.length > 0) return primary
-  return normalizeClientPlatformIds(source.targetIds)
+  return normalizeIdList(source.targetIds)
 }
 
 export function buildVehiclePayload(form) {

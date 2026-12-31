@@ -300,7 +300,7 @@
               v-for="item in clientPlatformOptions"
               :key="String(item.id)"
               :label="clientPlatformOptionLabel(item)"
-              :value="item.id"
+              :value="clientPlatformOptionValue(item)"
             />
           </el-select>
           <div class="form-tip">{{ $t('rsms.vehicle.targetTip') }}</div>
@@ -358,12 +358,7 @@ import {
 } from '@/utils/iov/rsms'
 
 function toTargetIdList(value) {
-  return normalizeIdList(value).map(item => {
-    if (typeof item === 'number') return item
-    const text = String(item).trim()
-    if (/^\d+$/.test(text)) return Number(text)
-    return text
-  })
+  return normalizeIdList(value)
 }
 
 function defaultForm() {
@@ -493,6 +488,10 @@ export default {
       const unique = item.uniqueCode || item.clientPlatformCode || item.code || item.id
       const platform = item.serverPlatformCode || item.serverPlatformName || ''
       return platform ? unique + ' / ' + platform : String(unique)
+    },
+    clientPlatformOptionValue(item) {
+      if (!item || item.id === undefined || item.id === null) return ''
+      return String(item.id)
     },
     clientPlatformsText(row) {
       if (!row) return '--'

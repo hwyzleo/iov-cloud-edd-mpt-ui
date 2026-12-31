@@ -548,7 +548,7 @@ test('车辆 payload 与校验：VIN 17 位、clientPlatformIds、兼容 targetI
     clientPlatformIds: '1, 2'
   })
   assert.equal(payload.vin, 'LFVW1234567890123')
-  assert.deepEqual(payload.clientPlatformIds, [1, 2])
+  assert.deepEqual(payload.clientPlatformIds, ['1', '2'])
   assert.equal(payload.effectiveFrom, '2026-12-31T00:00:00')
   assert.equal(Object.prototype.hasOwnProperty.call(payload, 'targetIds'), false)
 
@@ -560,7 +560,7 @@ test('车辆 payload 与校验：VIN 17 位、clientPlatformIds、兼容 targetI
     effectiveFrom: '2026-12-31 00:00:00',
     targetIds: '3,4'
   })
-  assert.deepEqual(compatPayload.clientPlatformIds, [3, 4])
+  assert.deepEqual(compatPayload.clientPlatformIds, ['3', '4'])
 
   assert.equal(validateVehicleForm({
     vin: 'LFVW1234567890123', modelCode: 'M1', protocolVersion: '2025',
@@ -575,6 +575,75 @@ test('车辆 payload 与校验：VIN 17 位、clientPlatformIds、兼容 targetI
     accessStatus: 'APPROVED', effectiveFrom: '2026-12-31 00:00:00', clientPlatformIds: []
   }), /目标客户端平台/)
   assert.deepEqual(normalizeIdList(' a, b，c\n'), ['a', 'b', 'c'])
+})
+
+test('Long ID 字符串兼容：车辆/补报/报警/目标展示均保留字符串不丢精度', () => {
+  const longId1 = '2138628737221005313'
+  const longId2 = '2138628737221005314'
+  const vehicleFromArray = buildVehiclePayload({
+    vin: 'LFVW1234567890123',
+    modelCode: 'M1',
+    protocolVersion: '2025',
+    accessStatus: 'APPROVED',
+    effectiveFrom: '2026-12-31 00:00:00',
+    clientPlatformIds: [longId1, longId2]
+  })
+  assert.deepEqual(vehicleFromArray.clientPlatformIds, [longId1, longId2])
+  const vehicleFromText = buildVehiclePayload({
+    vin: 'LFVW1234567890123',
+    modelCode: 'M1',
+    protocolVersion: '2025',
+    accessStatus: 'APPROVED',
+    effectiveFrom: '2026-12-31 00:00:00',
+    clientPlatformIds: longId1 + ',' + longId2
+  })
+  assert.deepEqual(vehicleFromText.clientPlatformIds, [longId1, longId2])
+  const vehicleFromLegacy = buildVehiclePayload({
+    vin: 'LFVW1234567890123',
+    modelCode: 'M1',
+    protocolVersion: '2025',
+    accessStatus: 'APPROVED',
+    effectiveFrom: '2026-12-31 00:00:00',
+    targetIds: [longId1]
+  })
+  assert.deepEqual(vehicleFromLegacy.clientPlatformIds, [longId1])
+  assert.equal(validateVehicleForm({
+    vin: 'LFVW1234567890123', modelCode: 'M1', protocolVersion: '2025',
+    accessStatus: 'APPROVED', effectiveFrom: '2026-12-31 00:00:00', clientPlatformIds: [longId1]
+  }), '')
+
+  assert.deepEqual(normalizeIdList([longId1, longId2]), [longId1, longId2])
+  assert.deepEqual(normalizeIdList([1, 2]), ['1', '2'])
+  assert.equal(targetDisplay({ clientPlatformId: longId1 }), longId1)
+  assert.equal(targetDisplay(longId1), longId1)
+
+  const resend = buildResendPayload({
+    vin: 'LFVW1234567890123',
+    timeRange: ['2026-12-01 00:00:00', '2026-12-01 01:00:00'],
+    targetIds: [longId1, longId2],
+    messageIds: [longId1],
+    reason: '补发'
+  })
+  assert.deepEqual(resend.targetIds, [longId1, longId2])
+  assert.deepEqual(resend.messageIds, [longId1])
+  const resendText = buildResendPayload({
+    vin: 'LFVW1234567890123',
+    timeRange: ['2026-12-01 00:00:00', '2026-12-01 01:00:00'],
+    targetIds: longId1 + ',' + longId2,
+    messageIds: longId1,
+    reason: '补发'
+  })
+  assert.deepEqual(resendText.targetIds, [longId1, longId2])
+  assert.deepEqual(resendText.messageIds, [longId1])
+
+  const vehicleSource = read('src/views/iov/rsms/vehicle/index.vue')
+  assert.equal(vehicleSource.includes('Number(text)'), false, '车辆目标 ID 不得用 Number 转换')
+  const alarmSource = read('src/views/iov/rsms/alarm/index.vue')
+  assert.ok(alarmSource.includes('relatedMessageIds'), '报警详情应兼容 relatedMessageIds 字符串数组')
+  const clientSource = read('src/views/iov/rsms/clientPlatform/index.vue')
+  const serverSource = read('src/views/iov/rsms/serverPlatform/index.vue')
+  assert.ok(clientSource.includes('isTesting(scope.row)'), '客户端平台测试加载态应按字符串 ID 比较')
+  assert.ok(serverSource.includes('isTesting(scope.row)'), '服务端平台测试加载态应按字符串 ID 比较')
 })
 
 test('消息补报 payload：vin/timeRange/targetIds/reason 严格映射并校验', () => {

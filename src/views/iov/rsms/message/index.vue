@@ -625,7 +625,7 @@ export default {
       this.resendForm = defaultResendForm()
       if (row) {
         this.resendForm.vin = row.vin || ''
-        this.resendForm.messageIds = row.id ? String(row.id) : ''
+        this.resendForm.messageIds = row.id !== undefined && row.id !== null ? String(row.id) : ''
         if (row.samplingTime) {
           const start = this.parseTime(row.samplingTime, '{y}-{m}-{d} {h}:{i}:{s}')
           this.resendForm.timeRange = start ? [start, start] : []
