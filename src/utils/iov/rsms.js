@@ -1,0 +1,1016 @@
+/**
+ * IOV-RSMS 国地标监管页面公共 helper（IOV-RSMS-CR-001 / EDD-MPT-CR-014）
+ *
+ * 仅纯函数，便于 Node 单测直接加载（不含 Vue / DOM 依赖）。
+ * 约定：
+ * - 后端统一响应信封 { code, message, data }，分页 data 兼容 records/total、items/total、
+ *   list/total、rows/total、content/total，或直接返回数组；
+ * - 后端返回的凭据仅允许展示 credentialConfigured / 已脱敏值，不展示明文；
+ * - 检测报告报告类型明确区分 INTERNAL / PLATFORM_JOINT / THIRD_PARTY，
+ *   INTERNAL 不得显示为「主管方认证通过」。
+ */
+
+export const RSMS_API_PREFIX = '/api/mpt/rsms/v1'
+
+export const ENABLED_OPTIONS = [
+  { value: true, label: '启用' },
+  { value: false, label: '停用' }
+]
+
+export const ACCESS_STATUS_OPTIONS = [
+  { value: 'PENDING', label: '待准入' },
+  { value: 'APPROVED', label: '已准入' },
+  { value: 'ACTIVE', label: '已启用' },
+  { value: 'SUSPENDED', label: '已暂停' },
+  { value: 'REJECTED', label: '已拒绝' }
+]
+
+export const PLATFORM_TYPE_OPTIONS = [
+  { value: 'NATIONAL', label: '国标平台' },
+  { value: 'LOCAL', label: '地方平台' }
+]
+
+export const PROTOCOL_VERSION_OPTIONS = [
+  { value: '2016', label: 'GB/T 32960-2016' },
+  { value: '2025', label: 'GB/T 32960-2025' }
+]
+
+export const VEHICLE_ACCESS_STATUS_OPTIONS = [
+  { value: 'PENDING', label: '待准入' },
+  { value: 'APPROVED', label: '已准入' },
+  { value: 'ACTIVE', label: '已准入' },
+  { value: 'SUSPENDED', label: '已暂停' },
+  { value: 'REJECTED', label: '已拒绝' }
+]
+
+export const REPORT_STATUS_OPTIONS = [
+  { value: 'NORMAL', label: '正常上报' },
+  { value: 'REPORTING', label: '正常上报' },
+  { value: 'ABNORMAL', label: '上报异常' },
+  { value: 'TIMEOUT', label: '上报超时' },
+  { value: 'OFFLINE', label: '车辆离线' },
+  { value: 'NEVER_REPORTED', label: '从未上报' }
+]
+
+export const MESSAGE_TYPE_OPTIONS = [
+  { value: '0x01', label: '车辆登入 0x01' },
+  { value: '0x02', label: '实时信息上报 0x02' },
+  { value: '0x03', label: '补发信息上报 0x03' },
+  { value: '0x04', label: '车辆登出 0x04' },
+  { value: '0x05', label: '平台登入 0x05' },
+  { value: '0x06', label: '平台登出 0x06' },
+  { value: '0x07', label: '心跳 0x07' },
+  { value: '0x08', label: '终端校时 0x08' },
+  { value: '0x09', label: '激活 0x09' },
+  { value: '0x0A', label: '激活应答 0x0A' },
+  { value: '0x0B', label: '密钥交换 0x0B' },
+  { value: '0x80', label: '下行查询 0x80' },
+  { value: '0x81', label: '下行设置 0x81' },
+  { value: '0x82', label: '下行控制 0x82' }
+]
+
+export const DELIVERY_STATUS_OPTIONS = [
+  { value: 'PENDING', label: '待发送' },
+  { value: 'SENT', label: '已发送' },
+  { value: 'SUCCESS', label: '发送成功' },
+  { value: 'DELIVERED', label: '已送达' },
+  { value: 'ACKED', label: '已确认' },
+  { value: 'ACK', label: '已确认' },
+  { value: 'FAILED', label: '发送失败' },
+  { value: 'TIMEOUT', label: '发送超时' },
+  { value: 'RETRYING', label: '重试中' },
+  { value: 'SKIPPED', label: '已跳过' }
+]
+
+export const ALARM_LEVEL_OPTIONS = [
+  { value: 1, label: '一级报警' },
+  { value: 2, label: '二级报警' },
+  { value: 3, label: '三级报警' },
+  { value: 4, label: '四级报警' }
+]
+
+export const HANDLED_OPTIONS = [
+  { value: true, label: '已处理' },
+  { value: false, label: '未处理' }
+]
+
+export const RESEND_STATUS_OPTIONS = [
+  { value: 'PENDING', label: '待执行' },
+  { value: 'RUNNING', label: '执行中' },
+  { value: 'SUCCESS', label: '成功' },
+  { value: 'PARTIAL', label: '部分成功' },
+  { value: 'FAILED', label: '失败' }
+]
+
+export const REPORT_TYPE_OPTIONS = [
+  { value: 'INTERNAL', label: '内部测试' },
+  { value: 'PLATFORM_JOINT', label: '平台联合测试' },
+  { value: 'THIRD_PARTY', label: '第三方检测' }
+]
+
+export const REPORT_TYPE_MAP = {
+  INTERNAL: { label: '内部测试', tagType: 'info', description: '仅企业内部测试，不代表主管方认证通过' },
+  PLATFORM_JOINT: { label: '平台联合测试', tagType: 'warning', description: '与监管平台联合测试，不等同于第三方认证' },
+  THIRD_PARTY: { label: '第三方检测', tagType: 'success', description: '由具备资质的第三方检测机构出具' }
+}
+
+export const REPORT_RESULT_OPTIONS = [
+  { value: 'PASS', label: '通过' },
+  { value: 'FAIL', label: '不通过' },
+  { value: 'PARTIAL', label: '部分通过' },
+  { value: 'PENDING', label: '待检测' }
+]
+
+export const FIELD_SOURCE_LABELS = {
+  RAW: '原始值',
+  DERIVED: '业务衍生值'
+}
+
+// ==================== 响应/分页兼容 ====================
+
+function hasOwn(obj, key) {
+  return Object.prototype.hasOwnProperty.call(obj, key)
+}
+
+/**
+ * 解包统一 ApiResponse 信封 { code, message, data } / { code, msg, data }。
+ * 兼容已经在调用层解包后的裸数据。
+ */
+export function unwrapApiData(response) {
+  if (response === null || response === undefined) return response
+  if (typeof response !== 'object') return response
+  if (Array.isArray(response)) return response
+  const envelopeKeys = ['code', 'msg', 'message']
+  const looksEnvelope = envelopeKeys.some(key => hasOwn(response, key))
+  if (looksEnvelope && hasOwn(response, 'data')) {
+    return response.data
+  }
+  if (looksEnvelope && (response.data === undefined)) {
+    return response.data === undefined ? undefined : response.data
+  }
+  if (hasOwn(response, 'data') &&
+      !hasOwn(response, 'records') && !hasOwn(response, 'items') &&
+      !hasOwn(response, 'rows') && !hasOwn(response, 'list') && !hasOwn(response, 'content')) {
+    return response.data
+  }
+  return response
+}
+
+function pickList(data) {
+  if (Array.isArray(data)) return data
+  if (!data || typeof data !== 'object') return []
+  const keys = ['records', 'items', 'rows', 'list', 'content']
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i]
+    if (Array.isArray(data[key])) return data[key]
+  }
+  return []
+}
+
+/**
+ * 归一化分页响应：始终返回 { records, total }。
+ * 兼容 { code, message, data: { records, total } }、{ data: { items, total } }、
+ * { rows, total } 以及裸数组。
+ */
+export function normalizePageResponse(response) {
+  const data = unwrapApiData(response)
+  if (data === null || data === undefined) {
+    return { records: [], total: 0 }
+  }
+  if (Array.isArray(data)) {
+    return { records: data, total: data.length }
+  }
+  const records = pickList(data)
+  let total = records.length
+  const totalKeys = ['total', 'totalCount', 'totalElements', 'count']
+  for (let i = 0; i < totalKeys.length; i += 1) {
+    const key = totalKeys[i]
+    if (typeof data[key] === 'number' && !isNaN(data[key])) {
+      total = data[key]
+      break
+    } else if (typeof data[key] === 'string' && data[key] !== '' && !isNaN(Number(data[key]))) {
+      total = Number(data[key])
+      break
+    }
+  }
+  return { records: records, total: total }
+}
+
+/**
+ * 归一化非分页列表/导出响应（导出接口返回列表 JSON）。
+ */
+export function normalizeListResponse(response) {
+  const data = unwrapApiData(response)
+  if (Array.isArray(data)) return data
+  if (data && typeof data === 'object') return pickList(data)
+  return []
+}
+
+/**
+ * 清理查询参数：移除 undefined / null / 空字符串，保留 false 与 0。
+ */
+export function cleanQueryParams(params) {
+  const out = {}
+  if (!params || typeof params !== 'object') return out
+  Object.keys(params).forEach(key => {
+    const value = params[key]
+    if (value === undefined || value === null) return
+    if (typeof value === 'string' && value.trim() === '') return
+    if (Array.isArray(value) && value.length === 0) return
+    out[key] = value
+  })
+  return out
+}
+
+// ==================== 时间处理 ====================
+
+/**
+ * 墙钟字符串转为 ISO-8601 无时区字符串（yyyy-MM-ddTHH:mm:ss）。
+ * 保留后端/选择器墙钟语义，不做本地时区偏移换算。
+ */
+export function toWallClockIso(value) {
+  if (value === null || value === undefined || value === '') return undefined
+  if (Array.isArray(value)) {
+    return value.map(item => toWallClockIso(item))
+  }
+  const text = String(value).trim()
+  if (!text) return undefined
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(text)) {
+    return text.length === 16 ? text + ':00' : text
+  }
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(text)) {
+    const iso = text.replace(' ', 'T')
+    return iso.length === 16 ? iso + ':00' : iso
+  }
+  return text
+}
+
+/**
+ * 将 el-date-picker 的 [start, end] 范围写入 query 的 startKey/endKey。
+ */
+export function applyTimeRange(query, range, startKey, endKey) {
+  if (!query) return query
+  if (Array.isArray(range) && range.length === 2) {
+    query[startKey] = toWallClockIso(range[0])
+    query[endKey] = toWallClockIso(range[1])
+  } else {
+    query[startKey] = undefined
+    query[endKey] = undefined
+  }
+  return query
+}
+
+// ==================== 枚举文案 ====================
+
+function mapLabel(map, value, fallback) {
+  if (value === null || value === undefined || value === '') return fallback || '--'
+  const key = String(value)
+  if (map[key]) return map[key].label || map[key]
+  return key
+}
+
+export function platformTypeLabel(value) {
+  return mapLabel(PLATFORM_TYPE_MAP, value)
+}
+
+export const PLATFORM_TYPE_MAP = {
+  NATIONAL: { label: '国标平台', tagType: 'primary' },
+  LOCAL: { label: '地方平台', tagType: 'info' }
+}
+
+export function protocolVersionLabel(value) {
+  if (value === null || value === undefined || value === '') return '--'
+  const text = String(value)
+  if (text.indexOf('2016') >= 0) return 'GB/T 32960-2016'
+  if (text.indexOf('2025') >= 0) return 'GB/T 32960-2025'
+  return text
+}
+
+export function accessStatusLabel(value) {
+  const map = {
+    PENDING: '待准入',
+    APPROVED: '已准入',
+    ACTIVE: '已准入',
+    ENABLED: '已启用',
+    DISABLED: '已停用',
+    REJECTED: '已拒绝',
+    SUSPENDED: '已暂停'
+  }
+  return mapLabel(map, value)
+}
+
+export function accessStatusTagType(value) {
+  const map = {
+    PENDING: 'warning',
+    APPROVED: 'success',
+    ACTIVE: 'success',
+    ENABLED: 'success',
+    DISABLED: 'info',
+    REJECTED: 'danger',
+    SUSPENDED: 'warning'
+  }
+  return map[String(value)] || 'info'
+}
+
+export function enabledLabel(value) {
+  if (value === null || value === undefined || value === '') return '--'
+  if (value === true || value === 'true' || value === 1 || value === '1') return '启用'
+  return '停用'
+}
+
+export function reportStatusLabel(value) {
+  const map = {
+    NORMAL: '正常上报',
+    REPORTING: '正常上报',
+    ABNORMAL: '上报异常',
+    TIMEOUT: '上报超时',
+    OFFLINE: '车辆离线',
+    NEVER_REPORTED: '从未上报',
+    FAILED: '上报失败'
+  }
+  return mapLabel(map, value)
+}
+
+export function reportStatusTagType(value) {
+  const map = {
+    NORMAL: 'success',
+    REPORTING: 'success',
+    ABNORMAL: 'danger',
+    TIMEOUT: 'danger',
+    OFFLINE: 'info',
+    NEVER_REPORTED: 'warning',
+    FAILED: 'danger'
+  }
+  return map[String(value)] || 'info'
+}
+
+export function messageTypeLabel(value) {
+  if (value === null || value === undefined || value === '') return '--'
+  const text = String(value)
+  const normalized = normalizeHexCode(text)
+  const map = {
+    '0x01': '车辆登入 0x01',
+    '0x02': '实时信息上报 0x02',
+    '0x03': '补发信息上报 0x03',
+    '0x04': '车辆登出 0x04',
+    '0x05': '平台登入 0x05',
+    '0x06': '平台登出 0x06',
+    '0x07': '心跳 0x07',
+    '0x08': '终端校时 0x08',
+    '0x09': '激活 0x09',
+    '0x0A': '激活应答 0x0A',
+    '0x0B': '密钥交换 0x0B',
+    '0x80': '下行查询 0x80',
+    '0x81': '下行设置 0x81',
+    '0x82': '下行控制 0x82'
+  }
+  if (map[normalized]) return map[normalized]
+  const aliases = {
+    VEHICLE_LOGIN: '车辆登入 0x01',
+    REALTIME: '实时信息上报 0x02',
+    RESEND: '补发信息上报 0x03',
+    VEHICLE_LOGOUT: '车辆登出 0x04',
+    PLATFORM_LOGIN: '平台登入 0x05',
+    PLATFORM_LOGOUT: '平台登出 0x06',
+    HEARTBEAT: '心跳 0x07',
+    CLOCK_SYNC: '终端校时 0x08',
+    ACTIVATION: '激活 0x09',
+    ACTIVATION_ACK: '激活应答 0x0A',
+    KEY_EXCHANGE: '密钥交换 0x0B'
+  }
+  return aliases[text.toUpperCase()] || text
+}
+
+function normalizeHexCode(text) {
+  const trimmed = String(text).trim()
+  if (/^0x[0-9a-fA-F]+$/.test(trimmed)) {
+    return '0x' + trimmed.slice(2).toUpperCase().padStart(2, '0')
+  }
+  if (/^[0-9a-fA-F]{1,2}$/.test(trimmed)) {
+    return '0x' + trimmed.toUpperCase().padStart(2, '0')
+  }
+  return trimmed
+}
+
+export function deliveryStatusLabel(value) {
+  const map = {
+    PENDING: '待发送',
+    SENT: '已发送',
+    SUCCESS: '发送成功',
+    DELIVERED: '已送达',
+    ACKED: '已确认',
+    ACK: '已确认',
+    FAILED: '发送失败',
+    TIMEOUT: '发送超时',
+    RETRYING: '重试中',
+    SKIPPED: '已跳过'
+  }
+  return mapLabel(map, value)
+}
+
+export function deliveryStatusTagType(value) {
+  const map = {
+    PENDING: 'info',
+    SENT: 'primary',
+    SUCCESS: 'success',
+    DELIVERED: 'success',
+    ACKED: 'success',
+    ACK: 'success',
+    FAILED: 'danger',
+    TIMEOUT: 'danger',
+    RETRYING: 'warning',
+    SKIPPED: 'info'
+  }
+  return map[String(value)] || 'info'
+}
+
+export function alarmLevelLabel(value) {
+  if (value === null || value === undefined || value === '') return '--'
+  const text = String(value)
+  const map = {
+    '1': '一级报警',
+    '2': '二级报警',
+    '3': '三级报警',
+    '4': '四级报警',
+    LEVEL_1: '一级报警',
+    LEVEL_2: '二级报警',
+    LEVEL_3: '三级报警',
+    LEVEL_4: '四级报警'
+  }
+  return map[text] || map[text.toUpperCase()] || text
+}
+
+export function alarmLevelTagType(value) {
+  const map = { '1': 'info', '2': 'warning', '3': 'danger', '4': 'danger' }
+  const key = String(value).replace('LEVEL_', '')
+  return map[key] || 'warning'
+}
+
+export function handledLabel(value) {
+  if (value === true || value === 'true' || value === 1 || value === '1') return '已处理'
+  if (value === false || value === 'false' || value === 0 || value === '0') return '未处理'
+  return value === null || value === undefined || value === '' ? '--' : String(value)
+}
+
+export function resendStatusLabel(value) {
+  const map = {
+    PENDING: '待执行',
+    RUNNING: '执行中',
+    SUCCESS: '成功',
+    PARTIAL: '部分成功',
+    FAILED: '失败'
+  }
+  return mapLabel(map, value)
+}
+
+export function resendStatusTagType(value) {
+  const map = { PENDING: 'info', RUNNING: 'warning', SUCCESS: 'success', PARTIAL: 'warning', FAILED: 'danger' }
+  return map[String(value)] || 'info'
+}
+
+export function resendItemResultLabel(value) {
+  const map = {
+    SUCCESS: '成功',
+    FAILED: '失败',
+    NOT_ALLOWED: '不可补范围',
+    OUT_OF_RANGE: '不可补范围',
+    SKIPPED: '已跳过'
+  }
+  return mapLabel(map, value)
+}
+
+export function resendItemResultTagType(value) {
+  const map = {
+    SUCCESS: 'success',
+    FAILED: 'danger',
+    NOT_ALLOWED: 'warning',
+    OUT_OF_RANGE: 'warning',
+    SKIPPED: 'info'
+  }
+  return map[String(value)] || 'info'
+}
+
+export function reportTypeLabel(value) {
+  if (value === null || value === undefined || value === '') return '--'
+  const item = REPORT_TYPE_MAP[String(value)]
+  return item ? item.label : String(value)
+}
+
+export function reportTypeTagType(value) {
+  const item = REPORT_TYPE_MAP[String(value)]
+  return item ? item.tagType : 'info'
+}
+
+export function reportTypeDescription(value) {
+  const item = REPORT_TYPE_MAP[String(value)]
+  return item ? item.description : ''
+}
+
+/**
+ * 是否可作为「主管方认证通过」展示：仅第三方检测通过可视为外部认证通过，
+ * 内部测试（INTERNAL）绝不能显示为主管方认证通过。
+ */
+export function isAuthorityCertifiedPass(row) {
+  if (!row) return false
+  return row.reportType === 'THIRD_PARTY' && String(row.result).toUpperCase() === 'PASS'
+}
+
+export function reportResultLabel(value) {
+  const map = {
+    PASS: '通过',
+    FAIL: '不通过',
+    PARTIAL: '部分通过',
+    PENDING: '待检测'
+  }
+  return mapLabel(map, value)
+}
+
+export function reportResultTagType(value) {
+  const map = { PASS: 'success', FAIL: 'danger', PARTIAL: 'warning', PENDING: 'info' }
+  return map[String(value)] || 'info'
+}
+
+export function fieldSourceLabel(value) {
+  if (value === null || value === undefined || value === '') return '原始值'
+  return FIELD_SOURCE_LABELS[String(value).toUpperCase()] || String(value)
+}
+
+export function fieldSourceTagType(value) {
+  return String(value || '').toUpperCase() === 'DERIVED' ? 'warning' : 'info'
+}
+
+// ==================== 凭据脱敏 ====================
+
+/**
+ * 通用脱敏：保留首尾少量字符，其余替换为 ****。
+ */
+export function maskSensitiveValue(value) {
+  if (value === null || value === undefined || value === '') return '未配置'
+  const text = String(value)
+  if (text.indexOf('*') >= 0) return text
+  if (text.length <= 2) return '****'
+  if (text.length <= 6) return text.slice(0, 1) + '****' + text.slice(-1)
+  return text.slice(0, 2) + '****' + text.slice(-2)
+}
+
+export function isCredentialConfigured(row) {
+  if (!row) return false
+  if (typeof row.credentialConfigured === 'boolean') return row.credentialConfigured
+  if (row.credentialConfigured === 'true' || row.credentialConfigured === 1 || row.credentialConfigured === '1') return true
+  if (row.credentialConfigured === 'false' || row.credentialConfigured === 0 || row.credentialConfigured === '0') return false
+  return Boolean(row.credentialMasked || row.credentialRef)
+}
+
+/**
+ * 凭据展示：绝不回显明文。
+ * - 优先展示后端已返回的脱敏值（含 * 时直接展示，不含 * 时再次脱敏）；
+ * - 否则根据 credentialConfigured 展示「已配置（已脱敏）」/「未配置」。
+ */
+export function credentialDisplay(row) {
+  if (!row) return '未配置'
+  const masked = row.credentialMasked || row.maskedCredential
+  if (masked) return maskSensitiveValue(masked)
+  const ref = row.credentialRef
+  if (ref && String(ref).indexOf('*') >= 0) return String(ref)
+  if (isCredentialConfigured(row)) return '已配置（已脱敏）'
+  return '未配置'
+}
+
+export function usernameDisplay(row) {
+  if (!row) return '--'
+  const masked = row.usernameMasked
+  if (masked) return maskSensitiveValue(masked)
+  const username = row.username
+  if (username === null || username === undefined || username === '') return '--'
+  if (String(username).indexOf('*') >= 0) return String(username)
+  return maskSensitiveValue(username)
+}
+
+/**
+ * 平台表单 -> 提交 payload。
+ * 编辑时 credentialRef 留空不提交，避免覆盖既有凭据；从不提交响应侧的 credentialConfigured。
+ */
+export function buildPlatformPayload(form, options) {
+  const source = form || {}
+  const opts = options || {}
+  const payload = {
+    name: trimText(source.name),
+    code: trimText(source.code),
+    regionCode: trimText(source.regionCode),
+    protocolVersion: source.protocolVersion,
+    endpointUrl: trimText(source.endpointUrl),
+    vehicleScope: normalizeMaybeJson(source.vehicleScope, []),
+    messageMapping: normalizeMaybeJson(source.messageMapping, {}),
+    enabled: normalizeBoolean(source.enabled, true),
+    accessStatus: source.accessStatus
+  }
+  const credentialRef = trimText(source.credentialRef)
+  if (credentialRef !== '' || !opts.isEdit) {
+    payload.credentialRef = credentialRef
+  }
+  if (opts.platformType) {
+    payload.platformType = opts.platformType
+    const username = trimText(source.username)
+    if (username !== '' || !opts.isEdit) {
+      payload.username = username
+    }
+  }
+  return payload
+}
+
+export function buildServerPlatformPayload(form, isEdit) {
+  return buildPlatformPayload(form, { isEdit: Boolean(isEdit) })
+}
+
+export function buildClientPlatformPayload(form, isEdit) {
+  return buildPlatformPayload(form, {
+    isEdit: Boolean(isEdit),
+    platformType: form && form.platformType ? form.platformType : 'NATIONAL'
+  })
+}
+
+export function validatePlatformForm(form, options) {
+  const source = form || {}
+  const opts = options || {}
+  if (!trimText(source.name)) return '请输入平台名称'
+  if (!trimText(source.code)) return '请输入平台编码'
+  if (opts.client && !trimText(source.platformType)) return '请选择平台类型'
+  if (!trimText(source.protocolVersion)) return '请选择协议版本'
+  if (!trimText(source.endpointUrl)) return '请输入接入地址'
+  if (opts.client && !opts.isEdit && !trimText(source.username)) return '请输入用户名'
+  return ''
+}
+
+// ==================== 上报车辆 ====================
+
+export function normalizeIdList(value) {
+  if (value === null || value === undefined || value === '') return []
+  if (Array.isArray(value)) {
+    return value
+      .map(item => (typeof item === 'string' ? item.trim() : item))
+      .filter(item => item !== '' && item !== null && item !== undefined)
+  }
+  if (typeof value === 'string') {
+    return value.split(/[,，\n]/).map(item => item.trim()).filter(item => item !== '')
+  }
+  return [value]
+}
+
+export function buildVehiclePayload(form) {
+  const source = form || {}
+  const payload = {
+    vin: trimText(source.vin).toUpperCase(),
+    modelCode: trimText(source.modelCode),
+    powerType: trimText(source.powerType),
+    terminalId: trimText(source.terminalId),
+    enterpriseCode: trimText(source.enterpriseCode),
+    regionCode: trimText(source.regionCode),
+    protocolVersion: source.protocolVersion,
+    accessStatus: source.accessStatus,
+    effectiveFrom: toWallClockIso(source.effectiveFrom),
+    targetIds: normalizeIdList(source.targetIds)
+  }
+  return payload
+}
+
+export function validateVehicleForm(form) {
+  const source = form || {}
+  if (!trimText(source.vin)) return '请输入 VIN'
+  if (!/^[A-Za-z0-9]{17}$/.test(trimText(source.vin))) return 'VIN 必须为 17 位字母或数字'
+  if (!trimText(source.modelCode)) return '请输入车型编码'
+  if (!trimText(source.protocolVersion)) return '请选择协议版本'
+  if (!trimText(source.accessStatus)) return '请选择准入状态'
+  if (!trimText(source.effectiveFrom)) return '请选择生效时间'
+  const targets = normalizeIdList(source.targetIds)
+  if (targets.length === 0) return '请至少选择一个目标平台'
+  return ''
+}
+
+// ==================== 消息补报 ====================
+
+export function buildResendPayload(form) {
+  const source = form || {}
+  const vin = trimText(source.vin).toUpperCase()
+  if (!vin) throw new Error('请选择或输入 VIN')
+  let startTime = source.startTime
+  let endTime = source.endTime
+  if (Array.isArray(source.timeRange) && source.timeRange.length === 2) {
+    startTime = source.timeRange[0]
+    endTime = source.timeRange[1]
+  }
+  startTime = toWallClockIso(startTime)
+  endTime = toWallClockIso(endTime)
+  if (!startTime || !endTime) throw new Error('请选择补报时间范围')
+  const reason = trimText(source.reason)
+  if (!reason) throw new Error('请输入补报原因')
+  const payload = {
+    vin: vin,
+    startTime: startTime,
+    endTime: endTime,
+    reason: reason
+  }
+  const messageIds = normalizeIdList(source.messageIds)
+  if (messageIds.length > 0) payload.messageIds = messageIds
+  const targetIds = normalizeIdList(source.targetIds)
+  if (targetIds.length > 0) payload.targetIds = targetIds
+  return payload
+}
+
+export function validateResendForm(form) {
+  try {
+    buildResendPayload(form)
+    return ''
+  } catch (e) {
+    return e.message
+  }
+}
+
+// ==================== 报警处理 ====================
+
+export function normalizeBoolean(value, defaultValue) {
+  if (value === true || value === 'true' || value === 1 || value === '1') return true
+  if (value === false || value === 'false' || value === 0 || value === '0') return false
+  return defaultValue
+}
+
+export function buildAlarmHandlePayload(form) {
+  const source = form || {}
+  return {
+    handled: normalizeBoolean(source.handled, true),
+    note: trimText(source.note)
+  }
+}
+
+export function validateAlarmHandleForm(form) {
+  const source = form || {}
+  if (source.handled === undefined || source.handled === null || source.handled === '') {
+    return '请选择处理状态'
+  }
+  if (!trimText(source.note)) return '请输入处理说明'
+  return ''
+}
+
+// ==================== 检测报告 ====================
+
+export function buildReportPayload(form) {
+  const source = form || {}
+  const reportType = trimText(source.reportType)
+  if (REPORT_TYPE_MAP[reportType] === undefined) {
+    throw new Error('请选择有效的报告类型（INTERNAL/PLATFORM_JOINT/THIRD_PARTY）')
+  }
+  return {
+    standardVersion: trimText(source.standardVersion),
+    testObject: trimText(source.testObject),
+    modelCode: trimText(source.modelCode),
+    environment: normalizeMaybeJson(source.environment, {}),
+    cases: normalizeMaybeJson(source.cases, []),
+    result: trimText(source.result),
+    evidence: normalizeMaybeJson(source.evidence, []),
+    defects: normalizeMaybeJson(source.defects, []),
+    reportFile: trimText(source.reportFile),
+    reportType: reportType
+  }
+}
+
+export function validateReportForm(form) {
+  const source = form || {}
+  if (!trimText(source.standardVersion)) return '请选择标准版本'
+  if (!trimText(source.testObject)) return '请输入测试对象'
+  if (!trimText(source.modelCode)) return '请输入车型编码'
+  const reportType = trimText(source.reportType)
+  if (!REPORT_TYPE_MAP[reportType]) return '请选择有效的报告类型'
+  if (!trimText(source.result)) return '请选择检测结果'
+  return ''
+}
+
+// ==================== 导出 CSV ====================
+
+export const VEHICLE_EXPORT_COLUMNS = [
+  { key: 'vin', label: 'VIN' },
+  { key: 'modelCode', label: '车型编码' },
+  { key: 'powerType', label: '动力类型' },
+  { key: 'terminalId', label: '终端编号' },
+  { key: 'enterpriseCode', label: '企业代码' },
+  { key: 'regionCode', label: '地区编码' },
+  { key: 'protocolVersion', label: '协议版本' },
+  { key: 'accessStatus', label: '准入状态' },
+  { key: 'reportStatus', label: '上报状态' },
+  { key: 'effectiveFrom', label: '生效时间' },
+  { key: 'targetIds', label: '目标平台' },
+  { key: 'lastSamplingTime', label: '最近采样时间' },
+  { key: 'lastReceiveTime', label: '最近接收时间' },
+  { key: 'lastForwardTime', label: '最近转发时间' },
+  { key: 'lastAckTime', label: '最近确认时间' },
+  { key: 'anomalyReason', label: '异常原因' }
+]
+
+export const MESSAGE_EXPORT_COLUMNS = [
+  { key: 'id', label: '消息ID' },
+  { key: 'vin', label: 'VIN' },
+  { key: 'messageType', label: '消息类型' },
+  { key: 'protocolVersion', label: '协议版本' },
+  { key: 'samplingTime', label: '采样时间' },
+  { key: 'receiveTime', label: '接收时间' },
+  { key: 'targetId', label: '目标平台' },
+  { key: 'deliveryStatus', label: '发送状态' },
+  { key: 'errorCode', label: '错误码' },
+  { key: 'errorMessage', label: '错误信息' }
+]
+
+export const ALARM_EXPORT_COLUMNS = [
+  { key: 'id', label: '报警ID' },
+  { key: 'vin', label: 'VIN' },
+  { key: 'level', label: '报警等级' },
+  { key: 'alarmType', label: '报警类型' },
+  { key: 'occurTime', label: '发生时间' },
+  { key: 'clearTime', label: '解除时间' },
+  { key: 'deliveryStatus', label: '转发状态' },
+  { key: 'handled', label: '是否已处理' },
+  { key: 'note', label: '处理说明' }
+]
+
+export const REPORT_EXPORT_COLUMNS = [
+  { key: 'id', label: '报告ID' },
+  { key: 'standardVersion', label: '标准版本' },
+  { key: 'testObject', label: '测试对象' },
+  { key: 'modelCode', label: '车型编码' },
+  { key: 'reportType', label: '报告类型' },
+  { key: 'result', label: '检测结果' },
+  { key: 'environment', label: '测试环境' },
+  { key: 'cases', label: '测试用例' },
+  { key: 'evidence', label: '证据材料' },
+  { key: 'defects', label: '缺陷记录' },
+  { key: 'reportFile', label: '报告文件' },
+  { key: 'createTime', label: '创建时间' }
+]
+
+function csvCell(value) {
+  if (value === null || value === undefined) return ''
+  let text
+  if (typeof value === 'object') {
+    try {
+      text = JSON.stringify(value)
+    } catch (e) {
+      text = String(value)
+    }
+  } else {
+    text = String(value)
+  }
+  if (/[",\r\n]/.test(text)) {
+    return '"' + text.replace(/"/g, '""') + '"'
+  }
+  return text
+}
+
+/**
+ * 根据列定义将 JSON 列表转 CSV 文本（含 UTF-8 BOM，便于 Excel 打开中文不乱码）。
+ * columns: [{ key, label, formatter? }]
+ */
+export function toCsv(columns, rows) {
+  const cols = Array.isArray(columns) ? columns : []
+  const list = Array.isArray(rows) ? rows : []
+  const lines = []
+  lines.push(cols.map(col => csvCell(col.label || col.key)).join(','))
+  list.forEach(row => {
+    const values = cols.map(col => {
+      const raw = row ? row[col.key] : ''
+      const value = typeof col.formatter === 'function' ? col.formatter(raw, row) : raw
+      return csvCell(value)
+    })
+    lines.push(values.join(','))
+  })
+  return '\ufeff' + lines.join('\r\n')
+}
+
+export function csvFileName(prefix) {
+  const pad = n => (n < 10 ? '0' + n : '' + n)
+  const now = new Date()
+  const stamp = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) +
+    pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds())
+  return (prefix || 'rsms_export') + '_' + stamp + '.csv'
+}
+
+// ==================== 其他 ====================
+
+export function trimText(value) {
+  if (value === null || value === undefined) return ''
+  return String(value).trim()
+}
+
+export function normalizeMaybeJson(value, fallback) {
+  if (value === null || value === undefined || value === '') return fallback
+  if (typeof value === 'string') {
+    const text = value.trim()
+    if (!text) return fallback
+    try {
+      return JSON.parse(text)
+    } catch (e) {
+      return text
+    }
+  }
+  return value
+}
+
+export function prettyJson(value) {
+  if (value === null || value === undefined || value === '') return '--'
+  if (typeof value === 'string') {
+    try {
+      return JSON.stringify(JSON.parse(value), null, 2)
+    } catch (e) {
+      return value
+    }
+  }
+  try {
+    return JSON.stringify(value, null, 2)
+  } catch (e) {
+    return String(value)
+  }
+}
+
+export function safeText(value, fallback) {
+  if (value === null || value === undefined || value === '') return fallback || '--'
+  return String(value)
+}
+
+export function connectivityResult(result) {
+  const data = result || {}
+  const success = normalizeBoolean(data.success, false)
+  return {
+    success: success,
+    message: data.message || (success ? '连通性正常' : '连通性测试失败'),
+    testedAt: data.testedAt || ''
+  }
+}
+
+// ==================== 运维总览 ====================
+
+function pickFirst(obj, keys, fallback) {
+  if (!obj || typeof obj !== 'object') return fallback
+  for (let i = 0; i < keys.length; i += 1) {
+    const value = obj[keys[i]]
+    if (value !== undefined && value !== null && value !== '') return value
+  }
+  return fallback
+}
+
+export function normalizeOpsOverview(response) {
+  const raw = unwrapApiData(response)
+  const data = raw && typeof raw === 'object' ? raw : {}
+  const platformConnection = pickFirst(data, [
+    'platformConnection', 'platformConnectionStatus', 'platformStatus',
+    'connectedPlatforms', 'platformConnectedCount', 'platformOnlineCount',
+    'connectedCount'
+  ], null)
+  const backlog = pickFirst(data, [
+    'reportBacklog', 'backlog', 'backlogCount', 'pendingReportCount',
+    'pendingMessages', 'uplinkBacklog'
+  ], 0)
+  const failureRate = pickFirst(data, [
+    'failureRate', 'reportFailureRate', 'failedRate', 'errorRate'
+  ], 0)
+  const offlineVehicles = pickFirst(data, [
+    'offlineVehicles', 'offlineVehicleCount', 'vehicleOfflineCount', 'offlineCount'
+  ], 0)
+  const certExpiring = pickFirst(data, [
+    'certExpiring', 'certExpiringCount', 'certificateExpiringCount',
+    'expiringCertificateCount', 'certExpireCount'
+  ], 0)
+  const resendTasks = pickFirst(data, [
+    'resendTasks', 'resendTaskCount', 'resendTaskStats', 'pendingResendTasks',
+    'resendStats'
+  ], 0)
+  let connectionText
+  if (platformConnection === null || platformConnection === undefined) {
+    connectionText = '--'
+  } else if (typeof platformConnection === 'boolean') {
+    connectionText = platformConnection ? '正常' : '异常'
+  } else if (typeof platformConnection === 'object') {
+    const online = pickFirst(platformConnection, ['online', 'onlineCount', 'connected', 'normal'], 0)
+    const total = pickFirst(platformConnection, ['total', 'totalCount', 'count'], '')
+    connectionText = total !== '' ? (online + '/' + total) : String(online)
+  } else {
+    connectionText = String(platformConnection)
+  }
+  const rateNumber = typeof failureRate === 'number' ? failureRate : Number(failureRate)
+  const rateText = isNaN(rateNumber)
+    ? String(failureRate)
+    : (rateNumber > 1 ? rateNumber.toFixed(2) + '%' : (rateNumber * 100).toFixed(2) + '%')
+  let resendText
+  if (resendTasks && typeof resendTasks === 'object') {
+    const total = pickFirst(resendTasks, ['total', 'totalCount', 'count'], 0)
+    const failed = pickFirst(resendTasks, ['failed', 'failedCount'], 0)
+    const pending = pickFirst(resendTasks, ['pending', 'pendingCount', 'running'], 0)
+    resendText = '总 ' + total + ' / 失败 ' + failed + ' / 进行中 ' + pending
+  } else {
+    resendText = String(resendTasks)
+  }
+  return {
+    platformConnection: connectionText,
+    backlog: typeof backlog === 'number' ? backlog : Number(backlog) || backlog,
+    failureRate: rateText,
+    offlineVehicles: typeof offlineVehicles === 'number' ? offlineVehicles : Number(offlineVehicles) || offlineVehicles,
+    certExpiring: typeof certExpiring === 'number' ? certExpiring : Number(certExpiring) || certExpiring,
+    resendTasks: resendText,
+    raw: data
+  }
+}

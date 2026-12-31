@@ -1,0 +1,627 @@
+<template>
+  <div class="app-container rsms-page">
+    <!-- 页面权限（菜单下发）：iov:rsms:vehicle:list -->
+    <div class="overview-section">
+      <div class="overview-header">
+        <span class="overview-title">{{ $t('rsms.vehicle.overviewTitle') }}</span>
+        <el-button type="text" icon="el-icon-refresh" size="mini" @click="getOverview">{{ $t('rsms.common.retry') }}</el-button>
+      </div>
+      <el-alert v-if="overviewError" :title="overviewError" type="warning" show-icon :closable="false" class="rsms-error" />
+      <el-row :gutter="12" v-loading="overviewLoading" class="overview-cards">
+        <el-col :xs="12" :sm="8" :md="4" v-for="card in overviewCards" :key="card.key">
+          <el-card shadow="hover" class="overview-card">
+            <div class="overview-label">{{ card.label }}</div>
+            <div class="overview-value" :class="card.className">{{ card.value }}</div>
+          </el-card>
+        </el-col>
+      </el-row>
+    </div>
+
+    <el-form ref="queryForm" :model="queryParams" size="small" :inline="true" v-show="showSearch">
+      <el-form-item :label="$t('rsms.vehicle.vin')" prop="vin">
+        <el-input v-model="queryParams.vin" :placeholder="$t('rsms.vehicle.vinPlaceholder')" clearable style="width: 180px" @keyup.enter.native="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="$t('rsms.vehicle.modelCode')" prop="modelCode">
+        <el-input v-model="queryParams.modelCode" :placeholder="$t('rsms.vehicle.modelPlaceholder')" clearable style="width: 140px" @keyup.enter.native="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="$t('rsms.vehicle.terminalId')" prop="terminalId">
+        <el-input v-model="queryParams.terminalId" :placeholder="$t('rsms.vehicle.terminalPlaceholder')" clearable style="width: 150px" @keyup.enter.native="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="$t('rsms.vehicle.regionCode')" prop="regionCode">
+        <el-input v-model="queryParams.regionCode" placeholder="如 310000" clearable style="width: 120px" />
+      </el-form-item>
+      <el-form-item :label="$t('rsms.vehicle.accessStatus')" prop="accessStatus">
+        <el-select v-model="queryParams.accessStatus" :placeholder="$t('rsms.common.selectPlaceholder')" clearable style="width: 130px">
+          <el-option v-for="item in accessStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
+        </el-select>
+      </el-form-item>
+      <el-form-item :label="$t('rsms.vehicle.reportStatus')" prop="reportStatus">
+        <el-select v-model="queryParams.reportStatus" :placeholder="$t('rsms.common.selectPlaceholder')" clearable style="width: 130px">
+          <el-option v-for="item in reportStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
+        </el-select>
+      </el-form-item>
+      <el-form-item>
+        <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">{{ $t('rsms.common.search') }}</el-button>
+        <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">{{ $t('rsms.common.reset') }}</el-button>
+      </el-form-item>
+    </el-form>
+
+    <el-row :gutter="10" class="mb8">
+      <el-col :span="1.5">
+        <el-button
+          type="primary"
+          plain
+          icon="el-icon-plus"
+          size="mini"
+          @click="handleAdd"
+          v-hasPermi="['iov:rsms:vehicle:add']"
+        >{{ $t('rsms.common.add') }}</el-button>
+      </el-col>
+      <el-col :span="1.5">
+        <el-button
+          type="warning"
+          plain
+          icon="el-icon-download"
+          size="mini"
+          :loading="exportLoading"
+          @click="handleExport"
+          v-hasPermi="['iov:rsms:vehicle:export']"
+        >{{ $t('rsms.common.export') }}</el-button>
+      </el-col>
+      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" />
+    </el-row>
+
+    <el-alert v-if="loadError" :title="loadError" type="error" show-icon :closable="false" class="rsms-error">
+      <el-button type="text" @click="getList">{{ $t('rsms.common.retry') }}</el-button>
+    </el-alert>
+
+    <el-table v-loading="loading" :data="list" :empty-text="$t('rsms.common.noData')" border>
+      <el-table-column :label="$t('rsms.vehicle.vin')" prop="vin" min-width="170" fixed="left" show-overflow-tooltip />
+      <el-table-column :label="$t('rsms.vehicle.modelCode')" prop="modelCode" width="110" align="center" />
+      <el-table-column :label="$t('rsms.vehicle.terminalId')" prop="terminalId" width="140" show-overflow-tooltip />
+      <el-table-column :label="$t('rsms.vehicle.regionCode')" prop="regionCode" width="100" align="center" />
+      <el-table-column :label="$t('rsms.vehicle.protocolVersion')" prop="protocolVersion" width="150" align="center">
+        <template slot-scope="scope">{{ protocolVersionLabel(scope.row.protocolVersion) }}</template>
+      </el-table-column>
+      <el-table-column :label="$t('rsms.vehicle.accessStatus')" width="110" align="center">
+        <template slot-scope="scope">
+          <el-tag :type="accessStatusTagType(scope.row.accessStatus)" size="mini">{{ accessStatusLabel(scope.row.accessStatus) }}</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column :label="$t('rsms.vehicle.reportStatus')" width="110" align="center">
+        <template slot-scope="scope">
+          <el-tag :type="reportStatusTagType(scope.row.reportStatus)" size="mini">{{ reportStatusLabel(scope.row.reportStatus) }}</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column :label="$t('rsms.vehicle.lastReceiveTime')" width="160" align="center">
+        <template slot-scope="scope">{{ formatTime(scope.row.lastReceiveTime) }}</template>
+      </el-table-column>
+      <el-table-column :label="$t('rsms.vehicle.anomalyReason')" prop="anomalyReason" min-width="160" show-overflow-tooltip>
+        <template slot-scope="scope">{{ safeText(scope.row.anomalyReason) }}</template>
+      </el-table-column>
+      <el-table-column :label="$t('rsms.common.actions')" width="180" align="center" fixed="right">
+        <template slot-scope="scope">
+          <el-button
+            size="mini"
+            type="text"
+            icon="el-icon-view"
+            @click="handleDetail(scope.row)"
+            v-hasPermi="['iov:rsms:vehicle:query']"
+          >{{ $t('rsms.common.detail') }}</el-button>
+          <el-button
+            size="mini"
+            type="text"
+            icon="el-icon-edit"
+            @click="handleEdit(scope.row)"
+            v-hasPermi="['iov:rsms:vehicle:edit']"
+          >{{ $t('rsms.common.edit') }}</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+
+    <pagination
+      v-show="total > 0"
+      :total="total"
+      :page.sync="queryParams.pageNum"
+      :limit.sync="queryParams.pageSize"
+      @pagination="getList"
+    />
+
+    <!-- 车辆详情抽屉 -->
+    <detail-drawer :visible.sync="detailOpen" :title="$t('rsms.vehicle.detailTitle')" size="640px">
+      <div v-loading="detailLoading" class="drawer-body">
+        <el-alert v-if="detailError" :title="detailError" type="error" show-icon :closable="false">
+          <el-button type="text" @click="loadVehicleDetail(currentVin)">{{ $t('rsms.common.retry') }}</el-button>
+        </el-alert>
+        <template v-else>
+          <div class="section-title">{{ $t('rsms.vehicle.basicInfo') }}</div>
+          <el-descriptions :column="1" border size="small">
+            <el-descriptions-item :label="$t('rsms.vehicle.vin')">{{ safeText(detail.vin || currentVin) }}</el-descriptions-item>
+            <el-descriptions-item :label="$t('rsms.vehicle.modelCode')">{{ safeText(detail.modelCode) }}</el-descriptions-item>
+            <el-descriptions-item :label="$t('rsms.vehicle.powerType')">{{ safeText(detail.powerType) }}</el-descriptions-item>
+            <el-descriptions-item :label="$t('rsms.vehicle.terminalId')">{{ safeText(detail.terminalId) }}</el-descriptions-item>
+            <el-descriptions-item :label="$t('rsms.vehicle.enterpriseCode')">{{ safeText(detail.enterpriseCode) }}</el-descriptions-item>
+            <el-descriptions-item :label="$t('rsms.vehicle.regionCode')">{{ safeText(detail.regionCode) }}</el-descriptions-item>
+          </el-descriptions>
+
+          <div class="section-title">{{ $t('rsms.vehicle.accessInfo') }}</div>
+          <el-descriptions :column="1" border size="small">
+            <el-descriptions-item :label="$t('rsms.vehicle.protocolVersion')">{{ protocolVersionLabel(detail.protocolVersion) }}</el-descriptions-item>
+            <el-descriptions-item :label="$t('rsms.vehicle.accessStatus')">{{ accessStatusLabel(detail.accessStatus) }}</el-descriptions-item>
+            <el-descriptions-item :label="$t('rsms.vehicle.effectiveFrom')">{{ formatTime(detail.effectiveFrom) }}</el-descriptions-item>
+            <el-descriptions-item :label="$t('rsms.vehicle.anomalyReason')">{{ safeText(detail.anomalyReason) }}</el-descriptions-item>
+          </el-descriptions>
+
+          <div class="section-title">{{ $t('rsms.vehicle.targetInfo') }}</div>
+          <el-table :data="targetAssociations" size="mini" border :empty-text="$t('rsms.vehicle.noTarget')">
+            <el-table-column label="目标平台" min-width="140">
+              <template slot-scope="scope">{{ targetLabel(scope.row) }}</template>
+            </el-table-column>
+            <el-table-column label="协议版本" width="140" align="center">
+              <template slot-scope="scope">{{ protocolVersionLabel(scope.row.protocolVersion) }}</template>
+            </el-table-column>
+            <el-table-column label="状态" width="100" align="center">
+              <template slot-scope="scope">{{ accessStatusLabel(scope.row.accessStatus || scope.row.status) }}</template>
+            </el-table-column>
+            <el-table-column label="生效时间" width="150" align="center">
+              <template slot-scope="scope">{{ formatTime(scope.row.effectiveFrom) }}</template>
+            </el-table-column>
+          </el-table>
+
+          <div class="section-title">{{ $t('rsms.vehicle.recentInfo') }}</div>
+          <el-descriptions :column="1" border size="small">
+            <el-descriptions-item :label="$t('rsms.vehicle.lastSamplingTime')">{{ formatTime(detail.lastSamplingTime) }}</el-descriptions-item>
+            <el-descriptions-item :label="$t('rsms.vehicle.lastReceiveTime')">{{ formatTime(detail.lastReceiveTime) }}</el-descriptions-item>
+            <el-descriptions-item :label="$t('rsms.vehicle.lastForwardTime')">{{ formatTime(detail.lastForwardTime) }}</el-descriptions-item>
+            <el-descriptions-item :label="$t('rsms.vehicle.lastAckTime')">{{ formatTime(detail.lastAckTime) }}</el-descriptions-item>
+          </el-descriptions>
+
+          <div class="section-title">{{ $t('rsms.vehicle.historyTitle') }}</div>
+          <el-table :data="accessHistory" size="mini" border :empty-text="$t('rsms.common.noData')">
+            <el-table-column label="协议版本" width="140" align="center">
+              <template slot-scope="scope">{{ protocolVersionLabel(scope.row.protocolVersion) }}</template>
+            </el-table-column>
+            <el-table-column label="准入状态" width="100" align="center">
+              <template slot-scope="scope">{{ accessStatusLabel(scope.row.accessStatus || scope.row.status) }}</template>
+            </el-table-column>
+            <el-table-column label="生效时间" width="150" align="center">
+              <template slot-scope="scope">{{ formatTime(scope.row.effectiveFrom) }}</template>
+            </el-table-column>
+            <el-table-column label="创建时间" min-width="150" align="center">
+              <template slot-scope="scope">{{ formatTime(scope.row.createTime) }}</template>
+            </el-table-column>
+          </el-table>
+          <el-table :data="targetHistory" size="mini" border :empty-text="$t('rsms.common.noData')" style="margin-top: 8px">
+            <el-table-column label="目标平台" min-width="140">
+              <template slot-scope="scope">{{ targetLabel(scope.row) }}</template>
+            </el-table-column>
+            <el-table-column label="操作" width="100" align="center">
+              <template slot-scope="scope">{{ safeText(scope.row.action || scope.row.operation) }}</template>
+            </el-table-column>
+            <el-table-column label="生效时间" min-width="150" align="center">
+              <template slot-scope="scope">{{ formatTime(scope.row.effectiveFrom || scope.row.createTime) }}</template>
+            </el-table-column>
+          </el-table>
+        </template>
+      </div>
+    </detail-drawer>
+
+    <!-- 新增/编辑准入弹窗 -->
+    <el-dialog :title="formTitle" :visible.sync="open" width="680px" append-to-body :close-on-click-modal="false" @close="cancel">
+      <el-form ref="form" :model="form" :rules="rules" label-width="120px" size="small">
+        <el-form-item :label="$t('rsms.vehicle.vin')" prop="vin">
+          <el-input v-model="form.vin" :disabled="Boolean(form.id)" :placeholder="$t('rsms.vehicle.vinPlaceholder')" maxlength="17" />
+        </el-form-item>
+        <el-form-item :label="$t('rsms.vehicle.modelCode')" prop="modelCode">
+          <el-input v-model="form.modelCode" :placeholder="$t('rsms.vehicle.modelPlaceholder')" maxlength="64" />
+        </el-form-item>
+        <el-form-item :label="$t('rsms.vehicle.powerType')" prop="powerType">
+          <el-input v-model="form.powerType" placeholder="BEV / PHEV / FCEV" maxlength="32" />
+        </el-form-item>
+        <el-form-item :label="$t('rsms.vehicle.terminalId')" prop="terminalId">
+          <el-input v-model="form.terminalId" :placeholder="$t('rsms.vehicle.terminalPlaceholder')" maxlength="64" />
+        </el-form-item>
+        <el-form-item :label="$t('rsms.vehicle.enterpriseCode')" prop="enterpriseCode">
+          <el-input v-model="form.enterpriseCode" maxlength="64" />
+        </el-form-item>
+        <el-form-item :label="$t('rsms.vehicle.regionCode')" prop="regionCode">
+          <el-input v-model="form.regionCode" maxlength="32" />
+        </el-form-item>
+        <el-form-item :label="$t('rsms.vehicle.protocolVersion')" prop="protocolVersion">
+          <el-select v-model="form.protocolVersion" style="width: 100%">
+            <el-option v-for="item in protocolVersionOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="$t('rsms.vehicle.accessStatus')" prop="accessStatus">
+          <el-select v-model="form.accessStatus" style="width: 100%">
+            <el-option v-for="item in accessStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="$t('rsms.vehicle.effectiveFrom')" prop="effectiveFrom">
+          <el-date-picker
+            v-model="form.effectiveFrom"
+            type="datetime"
+            value-format="yyyy-MM-dd HH:mm:ss"
+            style="width: 100%"
+            placeholder="请选择生效时间"
+          />
+        </el-form-item>
+        <el-form-item :label="$t('rsms.vehicle.targetIds')" prop="targetIds">
+          <el-input v-model="form.targetIds" type="textarea" :rows="2" :placeholder="$t('rsms.vehicle.targetPlaceholder')" />
+        </el-form-item>
+      </el-form>
+      <div slot="footer" class="dialog-footer">
+        <el-button size="small" @click="cancel">{{ $t('rsms.common.cancel') }}</el-button>
+        <el-button type="primary" size="small" :loading="submitLoading" @click="submitForm">{{ $t('rsms.common.save') }}</el-button>
+      </div>
+    </el-dialog>
+  </div>
+</template>
+
+<script>
+// 页面权限（菜单下发）：iov:rsms:vehicle:list
+// 按钮权限：iov:rsms:vehicle:query / add / edit / export
+import { saveAs } from 'file-saver'
+import {
+  listVehicles,
+  getVehicle,
+  addVehicle,
+  updateVehicle,
+  getVehicleHistory,
+  exportVehicles,
+  getOpsOverview
+} from '@/api/iov/rsms'
+import {
+  VEHICLE_ACCESS_STATUS_OPTIONS,
+  REPORT_STATUS_OPTIONS,
+  PROTOCOL_VERSION_OPTIONS,
+  VEHICLE_EXPORT_COLUMNS,
+  normalizePageResponse,
+  normalizeListResponse,
+  unwrapApiData,
+  cleanQueryParams,
+  buildVehiclePayload,
+  validateVehicleForm,
+  normalizeOpsOverview,
+  normalizeIdList,
+  accessStatusLabel,
+  accessStatusTagType,
+  reportStatusLabel,
+  reportStatusTagType,
+  protocolVersionLabel,
+  toCsv,
+  csvFileName,
+  safeText
+} from '@/utils/iov/rsms'
+
+function defaultForm() {
+  return {
+    id: undefined,
+    vin: '',
+    modelCode: '',
+    powerType: '',
+    terminalId: '',
+    enterpriseCode: '',
+    regionCode: '',
+    protocolVersion: '2025',
+    accessStatus: 'PENDING',
+    effectiveFrom: '',
+    targetIds: ''
+  }
+}
+
+export default {
+  name: 'RsmsVehicle',
+  data() {
+    return {
+      loading: false,
+      detailLoading: false,
+      submitLoading: false,
+      exportLoading: false,
+      overviewLoading: false,
+      overviewError: '',
+      overview: {},
+      showSearch: true,
+      loadError: '',
+      total: 0,
+      list: [],
+      accessStatusOptions: VEHICLE_ACCESS_STATUS_OPTIONS,
+      reportStatusOptions: REPORT_STATUS_OPTIONS,
+      protocolVersionOptions: PROTOCOL_VERSION_OPTIONS,
+      queryParams: {
+        pageNum: 1,
+        pageSize: 20,
+        vin: undefined,
+        modelCode: undefined,
+        terminalId: undefined,
+        regionCode: undefined,
+        accessStatus: undefined,
+        reportStatus: undefined
+      },
+      detailOpen: false,
+      detailError: '',
+      detail: {},
+      history: {},
+      currentVin: '',
+      open: false,
+      formTitle: '',
+      form: defaultForm(),
+      rules: {
+        vin: [{ required: true, message: '请输入 VIN', trigger: 'blur' }],
+        modelCode: [{ required: true, message: '请输入车型编码', trigger: 'blur' }],
+        protocolVersion: [{ required: true, message: '请选择协议版本', trigger: 'change' }],
+        accessStatus: [{ required: true, message: '请选择准入状态', trigger: 'change' }],
+        effectiveFrom: [{ required: true, message: '请选择生效时间', trigger: 'change' }]
+      }
+    }
+  },
+  computed: {
+    overviewCards() {
+      const data = normalizeOpsOverview(this.overview)
+      return [
+        { key: 'platformConnection', label: this.$t('rsms.vehicle.platformConnection'), value: data.platformConnection },
+        { key: 'backlog', label: this.$t('rsms.vehicle.backlog'), value: data.backlog, className: Number(data.backlog) > 0 ? 'warn' : '' },
+        { key: 'failureRate', label: this.$t('rsms.vehicle.failureRate'), value: data.failureRate },
+        { key: 'offlineVehicles', label: this.$t('rsms.vehicle.offlineVehicles'), value: data.offlineVehicles, className: Number(data.offlineVehicles) > 0 ? 'danger' : '' },
+        { key: 'certExpiring', label: this.$t('rsms.vehicle.certExpiring'), value: data.certExpiring, className: Number(data.certExpiring) > 0 ? 'warn' : '' },
+        { key: 'resendTasks', label: this.$t('rsms.vehicle.resendTasks'), value: data.resendTasks }
+      ]
+    },
+    targetAssociations() {
+      const detail = this.detail || {}
+      return detail.targets || detail.targetAssociations || detail.vehicleTargets || []
+    },
+    accessHistory() {
+      const history = this.history || {}
+      const detail = this.detail || {}
+      return history.accessHistory || history.accesses || detail.accessHistory || []
+    },
+    targetHistory() {
+      const history = this.history || {}
+      const detail = this.detail || {}
+      return history.targetHistory || history.targets || detail.targetHistory || []
+    }
+  },
+  created() {
+    this.getOverview()
+    this.getList()
+  },
+  methods: {
+    accessStatusLabel,
+    accessStatusTagType,
+    reportStatusLabel,
+    reportStatusTagType,
+    protocolVersionLabel,
+    safeText,
+    formatTime(value) {
+      if (!value) return '--'
+      const formatted = this.parseTime(value, '{y}-{m}-{d} {h}:{i}:{s}')
+      return formatted || String(value)
+    },
+    targetLabel(row) {
+      if (!row) return '--'
+      if (typeof row === 'string' || typeof row === 'number') return String(row)
+      return row.targetName || row.name || row.targetId || row.id || '--'
+    },
+    buildQuery() {
+      return cleanQueryParams(this.queryParams)
+    },
+    buildFilterQuery() {
+      const query = Object.assign({}, this.queryParams)
+      delete query.pageNum
+      delete query.pageSize
+      return cleanQueryParams(query)
+    },
+    getOverview() {
+      this.overviewLoading = true
+      this.overviewError = ''
+      getOpsOverview().then(response => {
+        this.overview = unwrapApiData(response) || {}
+      }).catch(err => {
+        this.overview = {}
+        this.overviewError = (err && err.message) || this.$t('rsms.common.loadFailed')
+      }).finally(() => {
+        this.overviewLoading = false
+      })
+    },
+    getList() {
+      this.loading = true
+      this.loadError = ''
+      listVehicles(this.buildQuery()).then(response => {
+        const page = normalizePageResponse(response)
+        this.list = page.records
+        this.total = page.total
+      }).catch(err => {
+        this.list = []
+        this.total = 0
+        this.loadError = (err && err.message) || this.$t('rsms.common.loadFailed')
+      }).finally(() => {
+        this.loading = false
+      })
+    },
+    handleQuery() {
+      this.queryParams.pageNum = 1
+      this.getList()
+    },
+    resetQuery() {
+      this.resetForm('queryForm')
+      this.queryParams.vin = undefined
+      this.queryParams.modelCode = undefined
+      this.queryParams.terminalId = undefined
+      this.queryParams.regionCode = undefined
+      this.queryParams.accessStatus = undefined
+      this.queryParams.reportStatus = undefined
+      this.handleQuery()
+    },
+    loadVehicleDetail(vin) {
+      if (!vin) return
+      this.currentVin = vin
+      this.detailLoading = true
+      this.detailError = ''
+      Promise.all([
+        getVehicle(vin),
+        getVehicleHistory(vin).catch(() => null)
+      ]).then(([detailRes, historyRes]) => {
+        this.detail = unwrapApiData(detailRes) || {}
+        this.history = unwrapApiData(historyRes) || {}
+      }).catch(err => {
+        this.detail = {}
+        this.history = {}
+        this.detailError = (err && err.message) || this.$t('rsms.common.loadFailed')
+      }).finally(() => {
+        this.detailLoading = false
+      })
+    },
+    handleDetail(row) {
+      this.detailOpen = true
+      this.detail = {}
+      this.history = {}
+      this.loadVehicleDetail(row.vin)
+    },
+    handleAdd() {
+      this.form = defaultForm()
+      this.formTitle = this.$t('rsms.vehicle.addTitle')
+      this.open = true
+      this.$nextTick(() => {
+        if (this.$refs.form) this.$refs.form.clearValidate()
+      })
+    },
+    handleEdit(row) {
+      this.form = defaultForm()
+      this.form.id = row.vin
+      this.form.vin = row.vin
+      this.form.modelCode = row.modelCode || ''
+      this.form.powerType = row.powerType || ''
+      this.form.terminalId = row.terminalId || ''
+      this.form.enterpriseCode = row.enterpriseCode || ''
+      this.form.regionCode = row.regionCode || ''
+      this.form.protocolVersion = row.protocolVersion || '2025'
+      this.form.accessStatus = row.accessStatus || 'PENDING'
+      this.form.effectiveFrom = row.effectiveFrom ? (this.parseTime(row.effectiveFrom, '{y}-{m}-{d} {h}:{i}:{s}') || '') : ''
+      this.form.targetIds = normalizeIdList(row.targetIds).join(',')
+      this.formTitle = this.$t('rsms.vehicle.editTitle')
+      this.open = true
+      this.submitLoading = true
+      getVehicle(row.vin).then(response => {
+        const data = unwrapApiData(response) || {}
+        this.form.modelCode = data.modelCode || this.form.modelCode
+        this.form.powerType = data.powerType || this.form.powerType
+        this.form.terminalId = data.terminalId || this.form.terminalId
+        this.form.enterpriseCode = data.enterpriseCode || this.form.enterpriseCode
+        this.form.regionCode = data.regionCode || this.form.regionCode
+        this.form.protocolVersion = data.protocolVersion || this.form.protocolVersion
+        this.form.accessStatus = data.accessStatus || this.form.accessStatus
+        this.form.effectiveFrom = data.effectiveFrom ? (this.parseTime(data.effectiveFrom, '{y}-{m}-{d} {h}:{i}:{s}') || this.form.effectiveFrom) : this.form.effectiveFrom
+        const targets = data.targetIds || (data.targets || []).map(item => {
+          return typeof item === 'object' ? (item.targetId || item.id) : item
+        })
+        this.form.targetIds = normalizeIdList(targets).join(',')
+      }).catch(() => {}).finally(() => {
+        this.submitLoading = false
+      })
+      this.$nextTick(() => {
+        if (this.$refs.form) this.$refs.form.clearValidate()
+      })
+    },
+    cancel() {
+      this.open = false
+      this.form = defaultForm()
+    },
+    submitForm() {
+      if (!this.$refs.form) return
+      this.$refs.form.validate(valid => {
+        if (!valid) return
+        const error = validateVehicleForm(this.form)
+        if (error) {
+          this.$modal.msgError(error)
+          return
+        }
+        const payload = buildVehiclePayload(this.form)
+        this.submitLoading = true
+        const request = this.form.id
+          ? updateVehicle(this.form.vin, payload)
+          : addVehicle(payload)
+        request.then(() => {
+          this.$modal.msgSuccess(this.$t('rsms.common.operationSuccess'))
+          this.open = false
+          this.getList()
+          this.getOverview()
+        }).catch(() => {}).finally(() => {
+          this.submitLoading = false
+        })
+      })
+    },
+    handleExport() {
+      this.exportLoading = true
+      exportVehicles(this.buildFilterQuery()).then(response => {
+        const rows = normalizeListResponse(response)
+        if (!rows.length) {
+          this.$modal.msgWarning(this.$t('rsms.common.exportEmpty'))
+          return
+        }
+        const csv = toCsv(VEHICLE_EXPORT_COLUMNS, rows)
+        saveAs(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), csvFileName('rsms_vehicles'))
+        this.$modal.msgSuccess(this.$t('rsms.common.exportSuccess'))
+      }).catch(() => {}).finally(() => {
+        this.exportLoading = false
+      })
+    }
+  }
+}
+</script>
+
+<style scoped>
+.overview-section {
+  margin-bottom: 16px;
+}
+.overview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.overview-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #0f172a;
+}
+.overview-cards {
+  min-height: 40px;
+}
+.overview-card {
+  margin-bottom: 8px;
+}
+.overview-label {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 18px;
+}
+.overview-value {
+  font-size: 20px;
+  font-weight: 600;
+  color: #0f172a;
+  margin-top: 6px;
+  word-break: break-all;
+}
+.overview-value.warn {
+  color: #d97706;
+}
+.overview-value.danger {
+  color: #dc2626;
+}
+.rsms-error {
+  margin-bottom: 12px;
+}
+.drawer-body {
+  padding: 8px 0 24px;
+}
+.section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+  margin: 16px 0 8px;
+}
+.section-title:first-child {
+  margin-top: 0;
+}
+</style>
