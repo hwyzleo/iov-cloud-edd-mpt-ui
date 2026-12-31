@@ -33,6 +33,7 @@ const {
   cleanQueryParams,
   applyTimeRange,
   toWallClockIso,
+  toInstantIso,
   credentialDisplay,
   usernameDisplay,
   maskSensitiveValue,
@@ -267,16 +268,51 @@ test('查询参数清洗：移除空值但保留 false 与 0', () => {
   assert.deepEqual(cleaned, { pageNum: 1, pageSize: 20, enabled: false, level: 0 })
 })
 
-test('时间范围转换保留墙钟语义：yyyy-MM-dd HH:mm:ss -> yyyy-MM-ddTHH:mm:ss', () => {
+test('时间转换：toWallClockIso 保留墙钟语义，applyTimeRange 输出 ISO Instant', () => {
   assert.equal(toWallClockIso('2026-12-31 10:20:30'), '2026-12-31T10:20:30')
   assert.equal(toWallClockIso('2026-12-31 10:20'), '2026-12-31T10:20:00')
+
+  const expectedStart = new Date(2026, 11, 1, 0, 0, 0).toISOString()
+  const expectedEnd = new Date(2026, 11, 31, 23, 59, 59).toISOString()
   const query = {}
   applyTimeRange(query, ['2026-12-01 00:00:00', '2026-12-31 23:59:59'], 'occurStart', 'occurEnd')
-  assert.equal(query.occurStart, '2026-12-01T00:00:00')
-  assert.equal(query.occurEnd, '2026-12-31T23:59:59')
+  assert.equal(query.occurStart, expectedStart)
+  assert.equal(query.occurEnd, expectedEnd)
+  assert.ok(query.occurStart.endsWith('Z'))
+  assert.ok(query.occurEnd.endsWith('Z'))
   applyTimeRange(query, [], 'occurStart', 'occurEnd')
   assert.equal(query.occurStart, undefined)
   assert.equal(query.occurEnd, undefined)
+})
+
+test('toInstantIso：无时区按浏览器本地时间转 UTC，带时区规范为 ISO Instant，空值/非法输入容错', () => {
+  assert.equal(toInstantIso(null), undefined)
+  assert.equal(toInstantIso(undefined), undefined)
+  assert.equal(toInstantIso(''), undefined)
+  assert.equal(toInstantIso('   '), undefined)
+
+  const expectedFull = new Date(2026, 11, 31, 22, 20, 11)
+  ;['2026-12-31 22:20:11', '2026-12-31T22:20:11'].forEach(input => {
+    const result = toInstantIso(input)
+    assert.ok(result.endsWith('Z'), input + ' 应输出带 Z 的 ISO Instant')
+    assert.equal(new Date(result).getTime(), expectedFull.getTime())
+  })
+  const expectedMinute = new Date(2026, 11, 31, 22, 20, 0)
+  ;['2026-12-31 22:20', '2026-12-31T22:20'].forEach(input => {
+    const result = toInstantIso(input)
+    assert.ok(result.endsWith('Z'), input + ' 应输出带 Z 的 ISO Instant')
+    assert.equal(new Date(result).getTime(), expectedMinute.getTime())
+  })
+
+  assert.equal(toInstantIso('2026-12-31T22:20:11Z'), '2026-12-31T22:20:11Z')
+  assert.equal(toInstantIso('2026-12-31T22:20:11.123Z'), '2026-12-31T22:20:11.123Z')
+  assert.equal(toInstantIso('2026-12-31T22:20:11+08:00'), '2026-12-31T22:20:11+08:00')
+  assert.equal(new Date(toInstantIso('2026-12-31T22:20:11+08:00')).toISOString(), '2026-12-31T14:20:11.000Z')
+  assert.equal(toInstantIso('2026-12-31T22:20Z'), '2026-12-31T22:20:00Z')
+
+  assert.deepEqual(toInstantIso(['2026-12-31 22:20:11', null]), [expectedFull.toISOString(), undefined])
+  assert.equal(toInstantIso('not-a-time'), 'not-a-time')
+  assert.equal(toInstantIso('2026-02-30 10:00:00'), '2026-02-30 10:00:00')
 })
 
 // ==================== 凭据脱敏 ====================
@@ -360,7 +396,9 @@ test('服务端平台 payload：新语义字段、只写凭据、编辑留空不
   assert.equal(addPayload.connectionParams, '{"timeout":30}')
   assert.equal(addPayload.networkParams, '{"mode":"tcp"}')
   assert.equal(addPayload.securityParams, '{"tls":true}')
-  assert.equal(addPayload.certExpireTime, '2027-01-01T00:00:00')
+  assert.equal(addPayload.certExpireTime, new Date(2027, 0, 1, 0, 0, 0).toISOString())
+  assert.ok(addPayload.certExpireTime.endsWith('Z'))
+  assert.equal(new Date(addPayload.certExpireTime).getTime(), new Date(2027, 0, 1, 0, 0, 0).getTime())
   assert.equal(addPayload.rowVersion, 3)
   ;['credentialConfigured', 'credentialMasked', 'credentialConfigured', 'regionCode', 'platformType'].forEach(key => {
     assert.equal(Object.prototype.hasOwnProperty.call(addPayload, key), false, '不得提交 ' + key)
@@ -549,7 +587,9 @@ test('车辆 payload 与校验：VIN 17 位、clientPlatformIds、兼容 targetI
   })
   assert.equal(payload.vin, 'LFVW1234567890123')
   assert.deepEqual(payload.clientPlatformIds, ['1', '2'])
-  assert.equal(payload.effectiveFrom, '2026-12-31T00:00:00')
+  assert.equal(payload.effectiveFrom, new Date(2026, 11, 31, 0, 0, 0).toISOString())
+  assert.ok(payload.effectiveFrom.endsWith('Z'))
+  assert.equal(new Date(payload.effectiveFrom).getTime(), new Date(2026, 11, 31, 0, 0, 0).getTime())
   assert.equal(Object.prototype.hasOwnProperty.call(payload, 'targetIds'), false)
 
   const compatPayload = buildVehiclePayload({
@@ -656,12 +696,16 @@ test('消息补报 payload：vin/timeRange/targetIds/reason 严格映射并校�
   })
   assert.deepEqual(payload, {
     vin: 'LFVW1234567890123',
-    startTime: '2026-12-01T00:00:00',
-    endTime: '2026-12-01T01:00:00',
+    startTime: new Date(2026, 11, 1, 0, 0, 0).toISOString(),
+    endTime: new Date(2026, 11, 1, 1, 0, 0).toISOString(),
     reason: '链路异常补发',
     messageIds: ['M1', 'M2'],
     targetIds: ['1', '2']
   })
+  assert.ok(payload.startTime.endsWith('Z'))
+  assert.ok(payload.endTime.endsWith('Z'))
+  assert.equal(new Date(payload.startTime).getTime(), new Date(2026, 11, 1, 0, 0, 0).getTime())
+  assert.equal(new Date(payload.endTime).getTime(), new Date(2026, 11, 1, 1, 0, 0).getTime())
   const minimal = buildResendPayload({
     vin: 'VIN1',
     startTime: '2026-12-01 00:00:00',

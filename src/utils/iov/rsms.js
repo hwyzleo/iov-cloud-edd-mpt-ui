@@ -361,13 +361,51 @@ export function toWallClockIso(value) {
 }
 
 /**
+ * 时间值转为后端 Instant 可解析的 ISO-8601 绝对时刻（UTC，带 Z）。
+ * - 空值返回 undefined；
+ * - 已带时区（Z / ±HH:MM）的值规范为带 T 的 ISO 形式；
+ * - 无时区的墙钟字符串按浏览器本地时间解释后转 UTC ISO；
+ * - 非法输入保留原字符串或返回 undefined，避免抛异常。
+ */
+export function toInstantIso(value) {
+  if (value === null || value === undefined || value === '') return undefined
+  if (Array.isArray(value)) {
+    return value.map(item => toInstantIso(item))
+  }
+  const text = String(value).trim()
+  if (!text) return undefined
+  const zoned = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z|[+-]\d{2}:\d{2})$/i.exec(text)
+  if (zoned) {
+    const time = zoned[2].length === 5 ? zoned[2] + ':00' : zoned[2]
+    const zone = zoned[3].toUpperCase() === 'Z' ? 'Z' : zoned[3]
+    return zoned[1] + 'T' + time + zone
+  }
+  const local = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(text)
+  if (!local) return text
+  const year = Number(local[1])
+  const month = Number(local[2])
+  const day = Number(local[3])
+  const hour = Number(local[4])
+  const minute = Number(local[5])
+  const second = local[6] === undefined ? 0 : Number(local[6])
+  const date = new Date(year, month - 1, day, hour, minute, second)
+  if (isNaN(date.getTime()) ||
+      date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day ||
+      date.getHours() !== hour || date.getMinutes() !== minute || date.getSeconds() !== second) {
+    return text
+  }
+  return date.toISOString()
+}
+
+/**
  * 将 el-date-picker 的 [start, end] 范围写入 query 的 startKey/endKey。
+ * 后端查询参数按 java.time.Instant 解析，统一输出 ISO-8601 Instant。
  */
 export function applyTimeRange(query, range, startKey, endKey) {
   if (!query) return query
   if (Array.isArray(range) && range.length === 2) {
-    query[startKey] = toWallClockIso(range[0])
-    query[endKey] = toWallClockIso(range[1])
+    query[startKey] = toInstantIso(range[0])
+    query[endKey] = toInstantIso(range[1])
   } else {
     query[startKey] = undefined
     query[endKey] = undefined
@@ -902,7 +940,7 @@ export function buildServerPlatformPayload(form, isEdit) {
   }
   const port = normalizeNumberValue(source.port)
   if (port !== undefined) payload.port = port
-  if (source.certExpireTime) payload.certExpireTime = toWallClockIso(source.certExpireTime)
+  if (source.certExpireTime) payload.certExpireTime = toInstantIso(source.certExpireTime)
   if (source.rowVersion !== undefined && source.rowVersion !== null && source.rowVersion !== '') {
     payload.rowVersion = normalizeNumberValue(source.rowVersion)
   }
@@ -1093,7 +1131,7 @@ export function buildVehiclePayload(form) {
     regionCode: trimText(source.regionCode),
     protocolVersion: source.protocolVersion,
     accessStatus: source.accessStatus,
-    effectiveFrom: toWallClockIso(source.effectiveFrom),
+    effectiveFrom: toInstantIso(source.effectiveFrom),
     clientPlatformIds: pickVehicleTargetIds(source)
   }
   if (source.rowVersion !== undefined && source.rowVersion !== null && source.rowVersion !== '') {
@@ -1127,8 +1165,8 @@ export function buildResendPayload(form) {
     startTime = source.timeRange[0]
     endTime = source.timeRange[1]
   }
-  startTime = toWallClockIso(startTime)
-  endTime = toWallClockIso(endTime)
+  startTime = toInstantIso(startTime)
+  endTime = toInstantIso(endTime)
   if (!startTime || !endTime) throw new Error('请选择补报时间范围')
   const reason = trimText(source.reason)
   if (!reason) throw new Error('请输入补报原因')
