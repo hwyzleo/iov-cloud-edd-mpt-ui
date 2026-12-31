@@ -97,8 +97,8 @@
       <el-table-column :label="$t('rsms.message.samplingTime')" width="160" align="center">
         <template slot-scope="scope">{{ formatTime(scope.row.samplingTime) }}</template>
       </el-table-column>
-      <el-table-column :label="$t('rsms.message.targetId')" width="120" align="center">
-        <template slot-scope="scope">{{ safeText(scope.row.targetId) }}</template>
+      <el-table-column :label="$t('rsms.message.targetId')" min-width="170" show-overflow-tooltip>
+        <template slot-scope="scope">{{ targetLabel(scope.row) }}</template>
       </el-table-column>
       <el-table-column :label="$t('rsms.message.deliveryStatus')" width="110" align="center">
         <template slot-scope="scope">
@@ -186,8 +186,8 @@
 
           <div class="section-title">{{ $t('rsms.message.deliveryRecords') }}</div>
           <el-table :data="deliveryRecords" size="mini" border :empty-text="$t('rsms.common.noData')">
-            <el-table-column label="目标平台" min-width="120">
-              <template slot-scope="scope">{{ safeText(scope.row.targetId || scope.row.targetName) }}</template>
+            <el-table-column label="目标客户端平台" min-width="170" show-overflow-tooltip>
+              <template slot-scope="scope">{{ targetLabel(scope.row) }}</template>
             </el-table-column>
             <el-table-column label="跳次" width="70" align="center">
               <template slot-scope="scope">{{ safeText(scope.row.hop || scope.row.attempt, '-') }}</template>
@@ -248,7 +248,9 @@
         />
         <el-table :data="resendResultItems" size="mini" border style="margin-top: 8px">
           <el-table-column label="消息ID" prop="messageId" min-width="140" show-overflow-tooltip />
-          <el-table-column label="目标平台" prop="targetId" width="120" />
+          <el-table-column label="目标客户端平台" width="170" show-overflow-tooltip>
+            <template slot-scope="scope">{{ targetLabel(scope.row) }}</template>
+          </el-table-column>
           <el-table-column :label="$t('rsms.message.resendResult')" width="120" align="center">
             <template slot-scope="scope">
               <el-tag :type="resendItemResultTagType(scope.row.result || scope.row.status)" size="mini">
@@ -334,7 +336,9 @@
           <div class="section-title">{{ $t('rsms.message.resendItems') }}</div>
           <el-table :data="resendDetailItems" size="mini" border :empty-text="$t('rsms.common.noData')">
             <el-table-column label="消息ID" prop="messageId" min-width="140" show-overflow-tooltip />
-            <el-table-column label="目标平台" prop="targetId" width="120" />
+            <el-table-column label="目标客户端平台" width="170" show-overflow-tooltip>
+              <template slot-scope="scope">{{ targetLabel(scope.row) }}</template>
+            </el-table-column>
             <el-table-column :label="$t('rsms.message.resendResult')" width="120" align="center">
               <template slot-scope="scope">
                 <el-tag :type="resendItemResultTagType(scope.row.result || scope.row.status)" size="mini">
@@ -387,6 +391,7 @@ import {
   resendStatusTagType,
   resendItemResultLabel,
   resendItemResultTagType,
+  targetDisplay,
   toCsv,
   csvFileName,
   safeText
@@ -534,6 +539,9 @@ export default {
     resendItemResultLabel,
     resendItemResultTagType,
     safeText,
+    targetLabel(row) {
+      return targetDisplay(row)
+    },
     formatTime(value) {
       if (!value) return '--'
       const formatted = this.parseTime(value, '{y}-{m}-{d} {h}:{i}:{s}')

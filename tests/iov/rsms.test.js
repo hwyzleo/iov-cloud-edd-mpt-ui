@@ -7,15 +7,24 @@ const babel = require('@babel/core')
 const ROOT = path.resolve(__dirname, '../..')
 const read = (...segments) => fs.readFileSync(path.resolve(ROOT, ...segments), 'utf8')
 
+function loadEsModule(filePath, customRequire) {
+  const transpiled = babel.transformFileSync(filePath, {
+    babelrc: false,
+    configFile: false,
+    plugins: ['@babel/plugin-transform-modules-commonjs']
+  })
+  const module = { exports: {} }
+  // eslint-disable-next-line no-new-func
+  new Function('module', 'exports', 'require', transpiled.code)(
+    module,
+    module.exports,
+    customRequire || require
+  )
+  return module.exports
+}
+
 const helperPath = path.resolve(ROOT, 'src/utils/iov/rsms.js')
-const transpiled = babel.transformFileSync(helperPath, {
-  babelrc: false,
-  configFile: false,
-  plugins: ['@babel/plugin-transform-modules-commonjs']
-})
-const helperModule = { exports: {}}
-// eslint-disable-next-line no-new-func
-new Function('module', 'exports', 'require', transpiled.code)(helperModule, helperModule.exports, require)
+const helperModule = loadEsModule(helperPath)
 
 const {
   unwrapApiData,
@@ -28,8 +37,18 @@ const {
   usernameDisplay,
   maskSensitiveValue,
   isCredentialConfigured,
+  encryptKeyDisplay,
+  isEncryptKeyConfigured,
+  accountPasswordDisplay,
+  isAccountPasswordConfigured,
   buildServerPlatformPayload,
   buildClientPlatformPayload,
+  buildClientPlatformAccountPayload,
+  validateClientPlatformAccountForm,
+  buildClientPlatformCommandPayload,
+  validateClientPlatformCommandForm,
+  validateServerPlatformForm,
+  validateClientPlatformForm,
   validatePlatformForm,
   buildVehiclePayload,
   validateVehicleForm,
@@ -38,6 +57,7 @@ const {
   buildAlarmHandlePayload,
   validateAlarmHandleForm,
   buildReportPayload,
+  buildReportItemPayload,
   validateReportForm,
   toCsv,
   csvFileName,
@@ -57,8 +77,22 @@ const {
   fieldSourceLabel,
   normalizeOpsOverview,
   connectivityResult,
-  normalizeIdList
-} = helperModule.exports
+  normalizeIdList,
+  serverPlatformTypeLabel,
+  serverPlatformTypeTagType,
+  runStateLabel,
+  runStateTagType,
+  encryptTypeLabel,
+  encryptTypeTagType,
+  sessionStateLabel,
+  sessionStateTagType,
+  commandStatusLabel,
+  commandStatusTagType,
+  commandTypeLabel,
+  loginResultLabel,
+  loginResultTagType,
+  targetDisplay
+} = helperModule
 
 const apiSource = read('src/api/iov/rsms.js')
 
@@ -68,14 +102,26 @@ test('API 模块：统一前缀 /iov-rsms/api/mpt/rsms/v1 且所有端点路径�
   assert.match(apiSource, /RSMS_BASE_URL = '\/iov-rsms\/api\/mpt\/rsms\/v1'/)
   const paths = [
     "'/server-platforms'",
+    "'/server-platforms/options'",
     "'/server-platforms/' + id",
     "'/server-platforms/' + id + '/action/test'",
+    "'/server-platforms/' + id + '/status'",
     "'/client-platforms'",
     "'/client-platforms/' + id",
     "'/client-platforms/' + id + '/action/test'",
+    "'/client-platforms/' + id + '/action/enable'",
+    "'/client-platforms/' + id + '/action/disable'",
+    "'/client-platforms/' + id + '/accounts'",
+    "'/client-platforms/' + id + '/accounts/' + accountId",
+    "'/client-platforms/' + id + '/login-history'",
+    "'/client-platforms/' + id + '/session'",
+    "'/client-platforms/' + id + '/commands'",
     "'/vehicles'",
     "'/vehicles/' + vin",
     "'/vehicles/' + vin + '/history'",
+    "'/vehicles/' + vin + '/latest-state'",
+    "'/vehicles/' + vin + '/trajectory'",
+    "'/vehicles/' + vin + '/energy'",
     "'/vehicles/export'",
     "'/messages'",
     "'/messages/' + id",
@@ -98,12 +144,15 @@ test('API 模块：统一前缀 /iov-rsms/api/mpt/rsms/v1 且所有端点路径�
 
 test('API 模块：HTTP 方法、参数与请求体严格符合共享契约', () => {
   const expectedFunctions = [
-    'listServerPlatforms', 'getServerPlatform', 'addServerPlatform', 'updateServerPlatform',
-    'deleteServerPlatform', 'testServerPlatform',
+    'listServerPlatforms', 'listServerPlatformOptions', 'getServerPlatform', 'addServerPlatform',
+    'updateServerPlatform', 'deleteServerPlatform', 'testServerPlatform', 'getServerPlatformStatus',
     'listClientPlatforms', 'getClientPlatform', 'addClientPlatform', 'updateClientPlatform',
-    'deleteClientPlatform', 'testClientPlatform',
+    'deleteClientPlatform', 'testClientPlatform', 'enableClientPlatform', 'disableClientPlatform',
+    'listClientPlatformAccounts', 'addClientPlatformAccount', 'updateClientPlatformAccount',
+    'deleteClientPlatformAccount', 'listClientPlatformLoginHistory', 'getClientPlatformSession',
+    'listClientPlatformCommands', 'createClientPlatformCommand',
     'listVehicles', 'getVehicle', 'addVehicle', 'updateVehicle', 'getVehicleHistory',
-    'exportVehicles',
+    'getVehicleLatestState', 'getVehicleTrajectory', 'getVehicleEnergy', 'exportVehicles',
     'listMessages', 'getMessage', 'exportMessages',
     'addResendTask', 'listResendTasks', 'getResendTask',
     'listAlarms', 'getAlarm', 'handleAlarm', 'exportAlarms',
@@ -113,15 +162,24 @@ test('API 模块：HTTP 方法、参数与请求体严格符合共享契约', ()
   expectedFunctions.forEach(name => {
     assert.match(apiSource, new RegExp('export function ' + name + '\\('))
   })
-  // 列表类统一 GET + params
-  ;['listServerPlatforms', 'listClientPlatforms', 'listVehicles', 'listMessages',
-    'listResendTasks', 'listAlarms', 'listReports', 'exportVehicles', 'exportMessages',
-    'exportAlarms', 'exportReports'].forEach(name => {
+  // 列表类统一 GET + params（options/session/status 为 GET 无参数）
+  ;['listServerPlatforms', 'listServerPlatformOptions', 'getServerPlatformStatus',
+    'listClientPlatforms', 'listClientPlatformAccounts', 'listClientPlatformLoginHistory',
+    'getClientPlatformSession', 'listClientPlatformCommands',
+    'listVehicles', 'getVehicleLatestState', 'getVehicleTrajectory', 'getVehicleEnergy',
+    'listMessages', 'listResendTasks', 'listAlarms', 'listReports',
+    'exportVehicles', 'exportMessages', 'exportAlarms', 'exportReports'].forEach(name => {
     const start = apiSource.indexOf('export function ' + name + '(')
     const end = apiSource.indexOf('\n}', start)
     const fn = apiSource.slice(start, end)
     assert.match(fn, /method: 'get'/, name + ' 必须为 GET')
-    if (name.startsWith('list') || name.startsWith('export')) {
+    const paramGetEndpoints = [
+      'listServerPlatforms', 'listClientPlatforms', 'listClientPlatformLoginHistory',
+      'listClientPlatformCommands', 'listVehicles', 'listMessages', 'listResendTasks',
+      'listAlarms', 'listReports', 'exportVehicles', 'exportMessages', 'exportAlarms',
+      'exportReports', 'getVehicleTrajectory', 'getVehicleEnergy'
+    ]
+    if (paramGetEndpoints.includes(name)) {
       assert.match(fn, /params:/, name + ' 必须携带 params')
     }
   })
@@ -135,6 +193,12 @@ test('API 模块：HTTP 方法、参数与请求体严格符合共享契约', ()
     ['updateClientPlatform', "method: 'put'", /data: data/],
     ['deleteClientPlatform', "method: 'delete'", null],
     ['testClientPlatform', "method: 'post'", null],
+    ['enableClientPlatform', "method: 'post'", null],
+    ['disableClientPlatform', "method: 'post'", null],
+    ['addClientPlatformAccount', "method: 'post'", /data: data/],
+    ['updateClientPlatformAccount', "method: 'put'", /data: data/],
+    ['deleteClientPlatformAccount', "method: 'delete'", null],
+    ['createClientPlatformCommand', "method: 'post'", /data: data/],
     ['addVehicle', "method: 'post'", /data: data/],
     ['updateVehicle', "method: 'put'", /data: data/],
     ['addResendTask', "method: 'post'", /data: data/],
@@ -153,6 +217,10 @@ test('API 模块：HTTP 方法、参数与请求体严格符合共享契约', ()
   assert.ok(apiSource.includes("'/alarms/' + id + '/action/handle'"))
   assert.ok(apiSource.includes("'/server-platforms/' + id + '/action/test'"))
   assert.ok(apiSource.includes("'/client-platforms/' + id + '/action/test'"))
+  assert.ok(apiSource.includes("'/server-platforms/' + id + '/status'"))
+  assert.ok(apiSource.includes("'/client-platforms/' + id + '/login-history'"))
+  assert.ok(apiSource.includes("'/client-platforms/' + id + '/session'"))
+  assert.ok(apiSource.includes("'/vehicles/' + vin + '/latest-state'"))
 })
 
 // ==================== 响应/分页兼容 ====================
@@ -230,93 +298,243 @@ test('凭据脱敏：只展示 credentialConfigured 或脱敏值，绝不回显�
   assert.equal(usernameDisplay({ usernameMasked: 'op****om' }), 'op****om')
 })
 
-test('平台表单 payload：凭据可写但编辑留空不覆盖，不提交 credentialConfigured', () => {
-  const addPayload = buildServerPlatformPayload({
-    name: ' 国家平台 ',
-    code: 'NAT-01',
-    regionCode: '310000',
-    protocolVersion: '2025',
-    endpointUrl: 'https://example.gov.cn/rsms',
-    credentialRef: 'ref-001',
-    vehicleScope: '[{"vin":"V1"}]',
-    messageMapping: '{"0x02":"realtime"}',
-    enabled: true,
-    accessStatus: 'APPROVED',
-    credentialConfigured: true
-  }, false)
-  assert.equal(addPayload.name, '国家平台')
-  assert.equal(addPayload.credentialRef, 'ref-001')
-  assert.equal(addPayload.vehicleScope[0].vin, 'V1')
-  assert.equal(addPayload.messageMapping['0x02'], 'realtime')
-  assert.equal(Object.prototype.hasOwnProperty.call(addPayload, 'credentialConfigured'), false)
-  assert.equal(Object.prototype.hasOwnProperty.call(addPayload, 'platformType'), false)
-  assert.equal(Object.prototype.hasOwnProperty.call(addPayload, 'username'), false)
+test('客户端平台密钥与账号密码只写脱敏：仅展示配置状态/脱敏值', () => {
+  const keyRow = { encryptKey: 'plain-aes-key-001', encryptKeyConfigured: true, encryptKeyMasked: 'pl****01' }
+  assert.equal(isEncryptKeyConfigured(keyRow), true)
+  assert.equal(encryptKeyDisplay(keyRow), 'pl****01')
+  assert.equal(encryptKeyDisplay(keyRow).includes('plain-aes-key-001'), false)
 
-  const editPayload = buildServerPlatformPayload({
-    name: '国家平台',
-    code: 'NAT-01',
-    regionCode: '310000',
-    protocolVersion: '2025',
-    endpointUrl: 'https://example.gov.cn/rsms',
-    credentialRef: '',
-    vehicleScope: '',
-    messageMapping: {},
-    enabled: false,
-    accessStatus: 'APPROVED'
-  }, true)
-  assert.equal(Object.prototype.hasOwnProperty.call(editPayload, 'credentialRef'), false, '编辑留空不得提交 credentialRef')
-  assert.equal(editPayload.enabled, false)
-  assert.deepEqual(editPayload.vehicleScope, [])
+  const configuredOnly = { encryptKey: 'plain-aes-key-002', encryptKeyConfigured: true }
+  const keyDisplay = encryptKeyDisplay(configuredOnly)
+  assert.equal(keyDisplay.includes('plain-aes-key-002'), false)
+  assert.ok(keyDisplay.includes('已配置'))
+  assert.equal(isEncryptKeyConfigured({ encryptKeyConfigured: false }), false)
+  assert.equal(encryptKeyDisplay({}), '未配置')
+
+  const account = { username: 'u1', password: 'plain-password-001', passwordConfigured: true }
+  assert.equal(isAccountPasswordConfigured(account), true)
+  assert.equal(accountPasswordDisplay(account).includes('plain-password-001'), false)
+  assert.ok(accountPasswordDisplay(account).includes('已配置'))
+  assert.equal(accountPasswordDisplay({ passwordMasked: 'pa****01' }), 'pa****01')
+  assert.equal(accountPasswordDisplay({ passwordConfigured: false }), '未配置')
 })
 
-test('客户端平台 payload：platformType/username 可写，编辑留空不覆盖，表单校验区分', () => {
-  const addPayload = buildClientPlatformPayload({
-    name: '地方平台',
-    code: 'LOC-01',
-    platformType: 'LOCAL',
-    regionCode: '330100',
-    protocolVersion: '2016',
-    endpointUrl: 'https://local.example.gov.cn',
-    username: 'client-user',
-    credentialRef: 'ref-9',
-    vehicleScope: '全部车辆',
-    messageMapping: {},
+test('服务端平台 payload：新语义字段、只写凭据、编辑留空不覆盖', () => {
+  const addPayload = buildServerPlatformPayload({
+    code: ' NPS-01 ',
+    name: ' 国家监管平台 ',
+    type: '1',
+    url: ' https://example.gov.cn/rsms ',
+    port: '8443',
+    protocol: '2025',
+    readWriteSync: true,
+    heartbeat: true,
+    description: ' 国家平台 ',
     enabled: true,
-    accessStatus: 'PENDING'
+    accessStatus: 'APPROVED',
+    credentialRef: ' ref-001 ',
+    credentialValue: 'secret-token-001',
+    connectionParams: '{"timeout":30}',
+    networkParams: '{"mode":"tcp"}',
+    securityParams: '{"tls":true}',
+    certExpireTime: '2027-01-01 00:00:00',
+    rowVersion: 3,
+    credentialConfigured: true,
+    credentialMasked: 'se****01',
+    regionCode: 'legacy-not-sent',
+    platformType: 'SERVER'
   }, false)
-  assert.equal(addPayload.platformType, 'LOCAL')
-  assert.equal(addPayload.username, 'client-user')
-  assert.equal(addPayload.credentialRef, 'ref-9')
-  assert.equal(validatePlatformForm({
-    name: '地方平台', code: 'LOC-01', platformType: 'LOCAL', protocolVersion: '2025',
-    endpointUrl: 'https://x', username: 'u'
-  }, { client: true, isEdit: false }), '')
-  assert.match(validatePlatformForm({ name: '', code: 'x' }, { client: false }), /平台名称/)
-  assert.match(validatePlatformForm({
-    name: 'n', code: 'c', protocolVersion: '2025', endpointUrl: 'https://x'
-  }, { client: true, isEdit: false }), /平台类型|用户名/)
+  assert.equal(addPayload.code, 'NPS-01')
+  assert.equal(addPayload.name, '国家监管平台')
+  assert.equal(addPayload.type, '1')
+  assert.equal(addPayload.url, 'https://example.gov.cn/rsms')
+  assert.equal(addPayload.port, 8443)
+  assert.equal(addPayload.protocol, '2025')
+  assert.equal(addPayload.readWriteSync, true)
+  assert.equal(addPayload.heartbeat, true)
+  assert.equal(addPayload.description, '国家平台')
+  assert.equal(addPayload.enabled, true)
+  assert.equal(addPayload.accessStatus, 'APPROVED')
+  assert.equal(addPayload.credentialRef, 'ref-001')
+  assert.equal(addPayload.credentialValue, 'secret-token-001')
+  assert.equal(addPayload.connectionParams, '{"timeout":30}')
+  assert.equal(addPayload.networkParams, '{"mode":"tcp"}')
+  assert.equal(addPayload.securityParams, '{"tls":true}')
+  assert.equal(addPayload.certExpireTime, '2027-01-01T00:00:00')
+  assert.equal(addPayload.rowVersion, 3)
+  ;['credentialConfigured', 'credentialMasked', 'credentialConfigured', 'regionCode', 'platformType'].forEach(key => {
+    assert.equal(Object.prototype.hasOwnProperty.call(addPayload, key), false, '不得提交 ' + key)
+  })
+
+  const editPayload = buildServerPlatformPayload({
+    code: 'NPS-01',
+    name: '国家监管平台',
+    type: 2,
+    url: 'https://local.example.gov.cn',
+    port: 80,
+    protocol: '2016',
+    readWriteSync: false,
+    heartbeat: false,
+    description: '',
+    enabled: false,
+    accessStatus: 'SUSPENDED',
+    credentialRef: '',
+    credentialValue: '',
+    connectionParams: '',
+    networkParams: '',
+    securityParams: '',
+    rowVersion: 5,
+    credentialConfigured: true
+  }, true)
+  assert.equal(Object.prototype.hasOwnProperty.call(editPayload, 'credentialRef'), false, '编辑留空不得提交 credentialRef')
+  assert.equal(Object.prototype.hasOwnProperty.call(editPayload, 'credentialValue'), false, '编辑留空不得提交 credentialValue')
+  assert.equal(editPayload.connectionParams, '')
+  assert.equal(editPayload.enabled, false)
+  assert.equal(editPayload.type, '2')
+  assert.equal(editPayload.rowVersion, 5)
+})
+
+test('服务端平台校验：code/name/type/url/port/protocol 必填且端口合法', () => {
+  const valid = {
+    code: 'NPS-01', name: '国家平台', type: 1, url: 'https://example.gov.cn', port: 8080, protocol: '2025'
+  }
+  assert.equal(validateServerPlatformForm(valid), '')
+  assert.match(validateServerPlatformForm({ ...valid, name: '' }), /平台名称/)
+  assert.match(validateServerPlatformForm({ ...valid, code: '' }), /平台编码/)
+  assert.match(validateServerPlatformForm({ ...valid, type: 9 }), /平台类型/)
+  assert.match(validateServerPlatformForm({ ...valid, url: '' }), /平台地址/)
+  assert.match(validateServerPlatformForm({ ...valid, port: 70000 }), /端口/)
+  assert.match(validateServerPlatformForm({ ...valid, protocol: '' }), /协议/)
+  assert.equal(validatePlatformForm(valid, { client: false }), '')
+})
+
+test('客户端平台 payload：绑定服务端平台、加密方式、密钥只写、编辑留空不覆盖', () => {
+  const addPayload = buildClientPlatformPayload({
+    serverPlatformCode: ' NPS-01 ',
+    uniqueCode: ' UNIQ-001 ',
+    collectFrequency: '10',
+    reportFrequency: 30,
+    encryptType: '3',
+    encryptKey: 'aes-secret-key-001',
+    enable: true,
+    hostname: ' host-1 ',
+    description: ' 企业实例 ',
+    vehicleScope: '[{"vin":"V1"}]',
+    messageMapping: '{"adapter":"TCP"}',
+    accessStatus: 'APPROVED',
+    encryptKeyConfigured: true,
+    encryptKeyMasked: 'ae****01',
+    encryptTypeName: 'AES'
+  }, false)
+  assert.equal(addPayload.serverPlatformCode, 'NPS-01')
+  assert.equal(addPayload.uniqueCode, 'UNIQ-001')
+  assert.equal(addPayload.collectFrequency, 10)
+  assert.equal(addPayload.reportFrequency, 30)
+  assert.equal(addPayload.encryptType, 3)
+  assert.equal(addPayload.encryptKey, 'aes-secret-key-001')
+  assert.equal(addPayload.enable, true)
+  assert.equal(addPayload.hostname, 'host-1')
+  assert.equal(addPayload.description, '企业实例')
+  assert.equal(addPayload.vehicleScope, '[{"vin":"V1"}]')
+  assert.equal(addPayload.messageMapping, '{"adapter":"TCP"}')
+  assert.equal(addPayload.accessStatus, 'APPROVED')
+  ;['encryptKeyConfigured', 'encryptKeyMasked', 'encryptTypeName'].forEach(key => {
+    assert.equal(Object.prototype.hasOwnProperty.call(addPayload, key), false, '不得提交 ' + key)
+  })
 
   const editPayload = buildClientPlatformPayload({
-    name: '地方平台',
-    code: 'LOC-01',
-    platformType: 'NATIONAL',
-    regionCode: '330100',
-    protocolVersion: '2025',
-    endpointUrl: 'https://local.example.gov.cn',
-    username: '',
-    credentialRef: '',
+    serverPlatformCode: 'NPS-01',
+    uniqueCode: 'UNIQ-001',
+    collectFrequency: 10,
+    reportFrequency: 30,
+    encryptType: 5,
+    encryptKey: '',
+    enable: false,
+    hostname: 'host-1',
+    description: '',
     vehicleScope: '',
     messageMapping: {},
-    enabled: true,
-    accessStatus: 'APPROVED'
+    accessStatus: 'SUSPENDED',
+    rowVersion: 7,
+    encryptKeyConfigured: true
   }, true)
-  assert.equal(Object.prototype.hasOwnProperty.call(editPayload, 'credentialRef'), false)
-  assert.equal(Object.prototype.hasOwnProperty.call(editPayload, 'username'), false)
+  assert.equal(Object.prototype.hasOwnProperty.call(editPayload, 'encryptKey'), false, '编辑留空不得提交 encryptKey')
+  assert.equal(Object.prototype.hasOwnProperty.call(editPayload, 'encryptKeyConfigured'), false)
+  assert.equal(editPayload.enable, false)
+  assert.equal(editPayload.encryptType, 5)
+  assert.equal(editPayload.rowVersion, 7)
+  assert.equal(editPayload.vehicleScope, '[]')
+  assert.equal(editPayload.messageMapping, '{}')
+})
+
+test('客户端平台校验：服务端平台、企业唯一识别码、频率、加密方式', () => {
+  const valid = {
+    serverPlatformCode: 'NPS-01', uniqueCode: 'UNIQ-001', collectFrequency: 10, reportFrequency: 30, encryptType: 1
+  }
+  assert.equal(validateClientPlatformForm(valid), '')
+  assert.match(validateClientPlatformForm({ ...valid, serverPlatformCode: '' }), /服务端平台/)
+  assert.match(validateClientPlatformForm({ ...valid, uniqueCode: '' }), /唯一识别码/)
+  assert.match(validateClientPlatformForm({ ...valid, collectFrequency: -1 }), /采集频率/)
+  assert.match(validateClientPlatformForm({ ...valid, reportFrequency: 'abc' }), /上报频率/)
+  assert.match(validateClientPlatformForm({ ...valid, encryptType: 6 }), /加密方式/)
+  assert.equal(validatePlatformForm(valid, { client: true }), '')
+})
+
+test('客户端平台账号与命令 payload/校验：密码与参数只写且可留空', () => {
+  const addAccount = buildClientPlatformAccountPayload({
+    username: ' operator ',
+    password: ' plain-password ',
+    useLimit: '2',
+    enable: false,
+    sort: '5',
+    description: ' 账号说明 ',
+    passwordConfigured: true,
+    passwordMasked: 'pl****rd'
+  }, false)
+  assert.deepEqual(addAccount, {
+    username: 'operator',
+    password: 'plain-password',
+    useLimit: 2,
+    enable: false,
+    sort: 5,
+    description: '账号说明'
+  })
+  const editAccount = buildClientPlatformAccountPayload({
+    username: 'operator',
+    password: '',
+    useLimit: 0,
+    enable: true,
+    sort: 99,
+    description: '',
+    rowVersion: 2,
+    passwordConfigured: true
+  }, true)
+  assert.equal(Object.prototype.hasOwnProperty.call(editAccount, 'password'), false)
+  assert.equal(Object.prototype.hasOwnProperty.call(editAccount, 'passwordConfigured'), false)
+  assert.equal(editAccount.rowVersion, 2)
+  assert.equal(validateClientPlatformAccountForm({ username: 'operator', password: 'x' }, false), '')
+  assert.match(validateClientPlatformAccountForm({ username: '', password: 'x' }, false), /用户名/)
+  assert.match(validateClientPlatformAccountForm({ username: 'operator', password: '' }, false), /密码/)
+  assert.equal(validateClientPlatformAccountForm({ username: 'operator', password: '' }, true), '')
+
+  assert.deepEqual(buildClientPlatformCommandPayload({
+    cmdType: 'SYNC_VEHICLE',
+    payload: '{"vin":"V1"}',
+    traceId: ' trace-1 '
+  }), {
+    cmdType: 'SYNC_VEHICLE',
+    payload: '{"vin":"V1"}',
+    traceId: 'trace-1'
+  })
+  assert.deepEqual(buildClientPlatformCommandPayload({ cmdType: 'LOGIN' }), { cmdType: 'LOGIN' })
+  assert.throws(() => buildClientPlatformCommandPayload({ cmdType: '' }), /命令类型/)
+  assert.match(validateClientPlatformCommandForm({ cmdType: '' }), /命令类型/)
+  assert.equal(validateClientPlatformCommandForm({ cmdType: 'LOGOUT' }), '')
 })
 
 // ==================== 车辆/补报/报警/报告 helper ====================
 
-test('车辆 payload 与校验：VIN 17 位、targetIds 归一化、生效时间', () => {
+test('车辆 payload 与校验：VIN 17 位、clientPlatformIds、兼容 targetIds、生效时间', () => {
   const payload = buildVehiclePayload({
     vin: ' lfvw1234567890123 ',
     modelCode: 'M1',
@@ -327,23 +545,35 @@ test('车辆 payload 与校验：VIN 17 位、targetIds 归一化、生效时间
     protocolVersion: '2025',
     accessStatus: 'APPROVED',
     effectiveFrom: '2026-12-31 00:00:00',
-    targetIds: 'T-1, T-2'
+    clientPlatformIds: '1, 2'
   })
   assert.equal(payload.vin, 'LFVW1234567890123')
-  assert.deepEqual(payload.targetIds, ['T-1', 'T-2'])
+  assert.deepEqual(payload.clientPlatformIds, [1, 2])
   assert.equal(payload.effectiveFrom, '2026-12-31T00:00:00')
+  assert.equal(Object.prototype.hasOwnProperty.call(payload, 'targetIds'), false)
+
+  const compatPayload = buildVehiclePayload({
+    vin: 'LFVW1234567890123',
+    modelCode: 'M1',
+    protocolVersion: '2025',
+    accessStatus: 'APPROVED',
+    effectiveFrom: '2026-12-31 00:00:00',
+    targetIds: '3,4'
+  })
+  assert.deepEqual(compatPayload.clientPlatformIds, [3, 4])
+
   assert.equal(validateVehicleForm({
     vin: 'LFVW1234567890123', modelCode: 'M1', protocolVersion: '2025',
-    accessStatus: 'APPROVED', effectiveFrom: '2026-12-31 00:00:00', targetIds: ['T-1']
+    accessStatus: 'APPROVED', effectiveFrom: '2026-12-31 00:00:00', clientPlatformIds: [1]
   }), '')
   assert.match(validateVehicleForm({
     vin: 'SHORT', modelCode: 'M1', protocolVersion: '2025',
-    accessStatus: 'APPROVED', effectiveFrom: '2026-12-31 00:00:00', targetIds: ['T-1']
+    accessStatus: 'APPROVED', effectiveFrom: '2026-12-31 00:00:00', clientPlatformIds: [1]
   }), /17/)
   assert.match(validateVehicleForm({
     vin: 'LFVW1234567890123', modelCode: 'M1', protocolVersion: '2025',
-    accessStatus: 'APPROVED', effectiveFrom: '2026-12-31 00:00:00', targetIds: []
-  }), /目标平台/)
+    accessStatus: 'APPROVED', effectiveFrom: '2026-12-31 00:00:00', clientPlatformIds: []
+  }), /目标客户端平台/)
   assert.deepEqual(normalizeIdList(' a, b，c\n'), ['a', 'b', 'c'])
 })
 
@@ -351,7 +581,7 @@ test('消息补报 payload：vin/timeRange/targetIds/reason 严格映射并校�
   const payload = buildResendPayload({
     vin: 'lfvw1234567890123',
     timeRange: ['2026-12-01 00:00:00', '2026-12-01 01:00:00'],
-    targetIds: 'T1,T2',
+    targetIds: '1,2',
     messageIds: 'M1, M2',
     reason: ' 链路异常补发 '
   })
@@ -361,7 +591,7 @@ test('消息补报 payload：vin/timeRange/targetIds/reason 严格映射并校�
     endTime: '2026-12-01T01:00:00',
     reason: '链路异常补发',
     messageIds: ['M1', 'M2'],
-    targetIds: ['T1', 'T2']
+    targetIds: ['1', '2']
   })
   const minimal = buildResendPayload({
     vin: 'VIN1',
@@ -391,7 +621,7 @@ test('报警处理 payload：{handled,note} 且校验备注，补报结果文案
   assert.equal(resendStatusLabel('PARTIAL'), '部分成功')
 })
 
-test('检测报告 payload 与校验：INTERNAL/PLATFORM_JOINT/THIRD_PARTY 明确区分', () => {
+test('检测报告 payload 与校验：INTERNAL/PLATFORM_JOINT/THIRD_PARTY 明确区分，支持 items 子项', () => {
   const payload = buildReportPayload({
     standardVersion: '2025',
     testObject: 'T-Box',
@@ -408,16 +638,58 @@ test('检测报告 payload 与校验：INTERNAL/PLATFORM_JOINT/THIRD_PARTY 明�
     standardVersion: '2025',
     testObject: 'T-Box',
     modelCode: 'M1',
-    environment: { temp: 25 },
-    cases: [{ id: 'C1', result: 'PASS' }],
+    environment: '{"temp":25}',
+    cases: '[{"id":"C1","result":"PASS"}]',
     result: 'PASS',
-    evidence: [{ type: 'log' }],
-    defects: [],
+    evidence: '[{"type":"log"}]',
+    defects: '[]',
     reportFile: 'https://files.example/report.pdf',
     reportType: 'THIRD_PARTY'
   })
   assert.throws(() => buildReportPayload({ reportType: 'INTERNAL_FAKE' }), /报告类型/)
   assert.match(validateReportForm({ standardVersion: '2025', testObject: 'x', modelCode: 'm', reportType: 'INTERNAL', result: 'PASS' }), /^$/)
+
+  const withItems = buildReportPayload({
+    standardVersion: '2025',
+    testObject: 'T-Box',
+    modelCode: 'M1',
+    result: 'PASS',
+    reportType: 'PLATFORM_JOINT',
+    items: [{
+      itemCategory: ' DATA ',
+      itemType: 'realtime',
+      itemCode: '0x02',
+      totalDataCount: '10',
+      errorDataCount: '1',
+      totalVehicleCount: 2,
+      errorVehicleCount: '0',
+      description: ' 子项说明 '
+    }]
+  })
+  assert.deepEqual(withItems.items, [{
+    itemCategory: 'DATA',
+    itemType: 'realtime',
+    itemCode: '0x02',
+    totalDataCount: 10,
+    errorDataCount: 1,
+    totalVehicleCount: 2,
+    errorVehicleCount: 0,
+    description: '子项说明'
+  }])
+  assert.deepEqual(buildReportItemPayload({}), {
+    itemCategory: '',
+    itemType: '',
+    itemCode: '',
+    totalDataCount: null,
+    errorDataCount: null,
+    totalVehicleCount: null,
+    errorVehicleCount: null,
+    description: ''
+  })
+  const emptyItems = buildReportPayload({
+    standardVersion: '2025', testObject: 'x', modelCode: 'm', result: 'PASS', reportType: 'INTERNAL', items: []
+  })
+  assert.deepEqual(emptyItems.items, [])
 
   assert.equal(reportTypeLabel('INTERNAL'), '内部测试')
   assert.equal(reportTypeLabel('PLATFORM_JOINT'), '平台联合测试')
@@ -450,24 +722,26 @@ test('导出 CSV helper：BOM、表头、转义与必要列完整', () => {
   assert.match(csvFileName('rsms_vehicles'), /^rsms_vehicles_\d{14}\.csv$/)
 
   const vehicleKeys = VEHICLE_EXPORT_COLUMNS.map(c => c.key)
-  ;['vin', 'modelCode', 'protocolVersion', 'accessStatus', 'reportStatus', 'anomalyReason'].forEach(k => {
+  ;['vin', 'modelCode', 'protocolVersion', 'accessStatus', 'reportStatus', 'anomalyReason', 'targetIds'].forEach(k => {
     assert.ok(vehicleKeys.includes(k), '车辆导出缺少列 ' + k)
   })
   const messageKeys = MESSAGE_EXPORT_COLUMNS.map(c => c.key)
-  ;['id', 'vin', 'messageType', 'protocolVersion', 'samplingTime', 'deliveryStatus', 'errorCode'].forEach(k => {
+  ;['id', 'vin', 'messageType', 'protocolVersion', 'samplingTime', 'deliveryStatus', 'errorCode',
+    'targetId', 'clientPlatformCode', 'uniqueCode', 'serverPlatformCode'].forEach(k => {
     assert.ok(messageKeys.includes(k), '消息导出缺少列 ' + k)
   })
   const alarmKeys = ALARM_EXPORT_COLUMNS.map(c => c.key)
-  ;['id', 'vin', 'level', 'alarmType', 'occurTime', 'clearTime', 'deliveryStatus', 'handled'].forEach(k => {
+  ;['id', 'vin', 'level', 'alarmType', 'occurTime', 'clearTime', 'deliveryStatus', 'handled',
+    'targetId', 'clientPlatformCode', 'uniqueCode', 'serverPlatformCode'].forEach(k => {
     assert.ok(alarmKeys.includes(k), '报警导出缺少列 ' + k)
   })
   const reportKeys = REPORT_EXPORT_COLUMNS.map(c => c.key)
-  ;['id', 'standardVersion', 'testObject', 'modelCode', 'reportType', 'result'].forEach(k => {
+  ;['id', 'standardVersion', 'testObject', 'modelCode', 'reportType', 'result', 'itemCount'].forEach(k => {
     assert.ok(reportKeys.includes(k), '报告导出缺少列 ' + k)
   })
 })
 
-test('枚举文案与标签色：消息/发送/报警/字段来源/运维总览', () => {
+test('枚举文案与标签色：消息/发送/报警/字段来源/平台类型/运行状态/加密/会话/命令/目标展示/运维总览', () => {
   assert.equal(messageTypeLabel('0x02'), '实时信息上报 0x02')
   assert.equal(messageTypeLabel('3'), '补发信息上报 0x03')
   assert.equal(messageTypeLabel('HEARTBEAT'), '心跳 0x07')
@@ -478,6 +752,38 @@ test('枚举文案与标签色：消息/发送/报警/字段来源/运维总览'
   assert.equal(alarmLevelLabel('LEVEL_4'), '四级报警')
   assert.equal(fieldSourceLabel('RAW'), '原始值')
   assert.equal(fieldSourceLabel('DERIVED'), '业务衍生值')
+
+  assert.equal(serverPlatformTypeLabel(1), '国标')
+  assert.equal(serverPlatformTypeLabel('2'), '地标')
+  assert.equal(serverPlatformTypeLabel(3), '企标')
+  assert.equal(serverPlatformTypeTagType(1), 'primary')
+  assert.equal(runStateLabel('ONLINE'), '在线')
+  assert.equal(runStateLabel('DISCONNECTED'), '断开')
+  assert.equal(runStateTagType('ONLINE'), 'success')
+  assert.equal(encryptTypeLabel(1), '不加密')
+  assert.equal(encryptTypeLabel(2), 'RSA')
+  assert.equal(encryptTypeLabel(3), 'AES')
+  assert.equal(encryptTypeLabel(4), 'SM2')
+  assert.equal(encryptTypeLabel(5), 'SM4')
+  assert.equal(encryptTypeTagType(5), 'warning')
+  assert.equal(sessionStateLabel('LOGGED_IN'), '已登录')
+  assert.equal(sessionStateTagType('FAILED'), 'danger')
+  assert.equal(commandStatusLabel('ACKED'), '已确认')
+  assert.equal(commandStatusTagType('FAILED'), 'danger')
+  assert.equal(commandTypeLabel('SYNC_VEHICLE'), '同步车辆')
+  assert.equal(commandTypeLabel('SYNC_PLATFORM'), '同步平台')
+  assert.equal(loginResultLabel(1), '成功')
+  assert.equal(loginResultLabel(0), '失败')
+  assert.equal(loginResultTagType(0), 'danger')
+
+  assert.equal(targetDisplay('42'), '42')
+  assert.equal(targetDisplay({ targetId: '5' }), '5')
+  const target = { clientPlatformId: 7, clientPlatformCode: 'CP-7', uniqueCode: 'UNIQ-7', serverPlatformCode: 'SP-7' }
+  const targetText = targetDisplay(target)
+  assert.ok(targetText.includes('UNIQ-7'))
+  assert.ok(targetText.includes('CP-7'))
+  assert.ok(targetText.includes('SP-7'))
+  assert.ok(targetDisplay({ clientPlatformId: 8, uniqueCode: 'U8', serverPlatformCode: 'SP8' }).includes('SP8'))
 
   const overview = normalizeOpsOverview({
     code: 200,
@@ -497,11 +803,12 @@ test('枚举文案与标签色：消息/发送/报警/字段来源/运维总览'
   assert.equal(overview.offlineVehicles, 4)
   assert.equal(overview.certExpiring, 1)
   assert.match(overview.resendTasks, /总 5/)
-  assert.deepEqual(connectivityResult({ success: false, message: '超时', testedAt: '2026-12-31T10:00:00' }), {
-    success: false,
-    message: '超时',
-    testedAt: '2026-12-31T10:00:00'
-  })
+  const conn = connectivityResult({ success: false, message: '超时', testedAt: '2026-12-31T10:00:00' })
+  assert.equal(conn.success, false)
+  assert.equal(conn.message, '超时')
+  assert.equal(conn.diagnostic, '超时')
+  assert.equal(conn.testedAt, '2026-12-31T10:00:00')
+  assert.equal(connectivityResult({ success: true, message: 'ok', diagnostic: 'TCP 可达' }).diagnostic, 'TCP 可达')
 })
 
 // ==================== 六类页面静态检查 ====================
@@ -581,47 +888,81 @@ test('六类按钮权限码精确：v-hasPermi 使用契约同名权限且无跨
   })
 })
 
-test('服务端/客户端平台页面：筛选、表单、凭据不回显、连通性测试结果展示', () => {
+test('服务端平台页面：监管平台配置列/筛选/表单/只写凭据/运行状态/连通性测试', () => {
   const server = read('src/views/iov/rsms/serverPlatform/index.vue')
-  ;['keyword', 'regionCode', 'enabled', 'accessStatus', 'protocolVersion', 'endpointUrl',
-    'credentialRef', 'vehicleScope', 'messageMapping', 'name', 'code'].forEach(field => {
+  ;['keyword', 'type', 'enabled', 'accessStatus',
+    'code', 'name', 'url', 'port', 'protocol', 'readWriteSync', 'heartbeat',
+    'runState', 'connectionCount', 'lastTest', 'credentialRef', 'credentialValue',
+    'connectionParams', 'networkParams', 'securityParams', 'certExpireTime',
+    'description', 'rowVersion', 'accessStatus'].forEach(field => {
     assert.ok(server.includes(field), '服务端平台缺少字段 ' + field)
   })
   assert.ok(server.includes('credentialDisplay'))
+  assert.ok(server.includes('currentCredential'))
   assert.ok(server.includes('buildServerPlatformPayload'))
+  assert.ok(server.includes('validateServerPlatformForm'))
   assert.ok(server.includes('testServerPlatform'))
+  assert.ok(server.includes('getServerPlatformStatus'))
   assert.ok(server.includes('connectivityResult'))
   assert.ok(server.includes('testDialog'))
+  assert.ok(server.includes('statusOpen'))
+  assert.ok(server.includes('diagnostic'))
   assert.ok(server.includes('handleDelete'))
   assert.ok(server.includes('$modal.confirm'))
-  assert.ok(server.includes('credentialConfigured') || server.includes('currentCredential'))
-
-  const client = read('src/views/iov/rsms/clientPlatform/index.vue')
-  ;['platformType', 'username', 'credentialRef', 'platformTypeOptions', 'usernameDisplay'].forEach(s => {
-    assert.ok(client.includes(s), '客户端平台缺少 ' + s)
-  })
-  assert.ok(client.includes("'NATIONAL'") || client.includes('PLATFORM_TYPE_OPTIONS'))
-  assert.ok(client.includes('buildClientPlatformPayload'))
-  assert.ok(client.includes('testClientPlatform'))
-  assert.ok(client.includes('credentialDisplay'))
-  assert.ok(client.includes('handleDelete'))
+  assert.ok(server.includes('SERVER_PLATFORM_TYPE_OPTIONS'))
+  assert.ok(server.includes("type=\"password\""))
+  // 不再使用旧语义字段
+  assert.equal(server.includes('endpointUrl'), false)
+  assert.equal(server.includes('regionCode'), false)
+  assert.equal(server.includes('protocolVersion'), false)
 })
 
-test('上报车辆页面：运维总览卡片、筛选、详情/历史、准入编辑与 CSV 导出', () => {
+test('客户端平台页面：绑定服务端平台/唯一识别码/加密/启停/账号/登录历史/会话命令', () => {
+  const client = read('src/views/iov/rsms/clientPlatform/index.vue')
+  ;['keyword', 'serverPlatformCode', 'uniqueCode', 'enable', 'accessStatus',
+    'serverPlatformName', 'collectFrequency', 'reportFrequency', 'encryptType',
+    'encryptKey', 'encryptKeyPlaceholder', 'encryptKeyDisplay', 'currentEncryptKey',
+    'hostname', 'description', 'sessionState', 'accountCount', 'lastTest',
+    'rowVersion', 'serverPlatformOptions', 'listServerPlatformOptions',
+    'buildClientPlatformPayload', 'validateClientPlatformForm',
+    'enableClientPlatform', 'disableClientPlatform', 'testClientPlatform',
+    'listClientPlatformAccounts', 'addClientPlatformAccount', 'updateClientPlatformAccount',
+    'deleteClientPlatformAccount', 'accountPasswordDisplay', 'currentAccountPassword',
+    'listClientPlatformLoginHistory', 'loginHistoryOpen', 'loginHistoryQuery',
+    'getClientPlatformSession', 'sessionOpen', 'sessionData', 'listClientPlatformCommands',
+    'createClientPlatformCommand', 'commandTypeOptions', 'buildClientPlatformCommandPayload',
+    'validateClientPlatformCommandForm', 'commandForm', 'sessionTitle', 'accountsTitle',
+    'loginResultLabel', 'commandStatusLabel', 'sessionStateLabel', 'connectivityResult',
+    'handleDelete', '$modal.confirm'].forEach(s => {
+    assert.ok(client.includes(s), '客户端平台缺少 ' + s)
+  })
+  assert.ok(client.includes('ENCRYPT_TYPE_OPTIONS'))
+  assert.ok(client.includes('COMMAND_TYPE_OPTIONS'))
+  assert.ok(client.includes("type=\"password\""))
+  assert.ok(client.includes('v-hasPermi="[\'iov:rsms:clientPlatform:add\']"'))
+  assert.ok(client.includes('v-hasPermi="[\'iov:rsms:clientPlatform:edit\']"'))
+  assert.ok(client.includes('v-hasPermi="[\'iov:rsms:clientPlatform:delete\']"'))
+})
+
+test('上报车辆页面：客户端平台实例目标关联、详情 targets、latest-state/trajectory/energy、运维总览与导出', () => {
   const source = read('src/views/iov/rsms/vehicle/index.vue')
   ;['getOpsOverview', 'normalizeOpsOverview', 'overviewCards', 'platformConnection', 'backlog',
     'failureRate', 'offlineVehicles', 'certExpiring', 'resendTasks',
     'vin', 'modelCode', 'terminalId', 'regionCode', 'accessStatus', 'reportStatus',
-    'getVehicle(', 'getVehicleHistory(', 'targetIds', 'protocolVersion', 'effectiveFrom',
+    'getVehicle(', 'getVehicleHistory(', 'targetIds', 'clientPlatformIds', 'clientPlatformId',
+    'clientPlatformCode', 'uniqueCode', 'serverPlatformCode', 'serverPlatformName',
+    'listClientPlatforms', 'clientPlatformOptions', 'targetDisplay', 'protocolVersion', 'effectiveFrom',
+    'getVehicleLatestState', 'getVehicleTrajectory', 'getVehicleEnergy',
+    'latestState', 'trajectoryData', 'energyData', 'dataTimeRange',
     'exportVehicles', 'toCsv', 'VEHICLE_EXPORT_COLUMNS', 'saveAs', 'csvFileName',
     'lastSamplingTime', 'lastReceiveTime', 'lastForwardTime', 'lastAckTime', 'anomalyReason'].forEach(s => {
     assert.ok(source.includes(s), '上报车辆页面缺少 ' + s)
   })
-  assert.ok(source.includes('historyTitle') || source.includes('historyTitle'))
+  assert.ok(source.includes('historyTitle'))
   assert.ok(source.includes('accessHistory') && source.includes('targetHistory'))
 })
 
-test('国标消息历史页面：全筛选、原始报文/解析字段 raw-derived、逐跳记录、补报与任务列表/详情、导出', () => {
+test('国标消息历史页面：全筛选、原始报文/解析字段 raw-derived、逐跳记录、补报与任务列表/详情、目标展示、导出', () => {
   const source = read('src/views/iov/rsms/message/index.vue')
   ;['vin', 'messageType', 'protocolVersion', 'samplingTimeStart', 'samplingTimeEnd', 'targetId',
     'deliveryStatus', 'errorCode', 'keyword',
@@ -629,6 +970,7 @@ test('国标消息历史页面：全筛选、原始报文/解析字段 raw-deriv
     'fieldSourceTagType', 'deliveryRecords',
     'buildResendPayload', 'validateResendForm', 'addResendTask', 'listResendTasks', 'getResendTask',
     'resendForm', 'resendResultItems', 'resendDetailItems', 'resendItemResultLabel',
+    'targetDisplay', 'targetLabel',
     'exportMessages', 'MESSAGE_EXPORT_COLUMNS', 'toCsv'].forEach(s => {
     assert.ok(source.includes(s), '消息页面缺少 ' + s)
   })
@@ -637,12 +979,13 @@ test('国标消息历史页面：全筛选、原始报文/解析字段 raw-deriv
   assert.ok(source.includes('samplingTimeStart') && source.includes('samplingTimeEnd'))
 })
 
-test('国标报警历史页面：全筛选、详情数据/关联报文/转发确认/处理记录、标记处理与导出', () => {
+test('国标报警历史页面：全筛选、详情数据/关联报文/转发确认/处理记录、目标展示、标记处理与导出', () => {
   const source = read('src/views/iov/rsms/alarm/index.vue')
   ;['vin', 'level', 'alarmType', 'occurStart', 'occurEnd', 'clearStart', 'clearEnd',
     'deliveryStatus', 'handled', 'getAlarm(', 'beforeData', 'afterData', 'relatedMessages',
     'forwardAck', 'handleRecords', 'buildAlarmHandlePayload', 'validateAlarmHandleForm',
-    'handleAlarm(', 'exportAlarms', 'ALARM_EXPORT_COLUMNS', 'toCsv'].forEach(s => {
+    'handleAlarm(', 'exportAlarms', 'ALARM_EXPORT_COLUMNS', 'toCsv',
+    'targetDisplay', 'targetLabel'].forEach(s => {
     assert.ok(source.includes(s), '报警页面缺少 ' + s)
   })
   assert.ok(source.includes('applyTimeRange'))
@@ -650,10 +993,13 @@ test('国标报警历史页面：全筛选、详情数据/关联报文/转发确
   assert.ok(source.includes('不改变原始报警事实'))
 })
 
-test('国标检测报告页面：筛选、表单字段、报告类型区分与内部测试提示、删除/导出', () => {
+test('国标检测报告页面：筛选、表单字段、报告类型区分、items 子项编辑/展示、删除/导出', () => {
   const source = read('src/views/iov/rsms/report/index.vue')
   ;['standardVersion', 'testObject', 'modelCode', 'reportType', 'result', 'keyword',
     'environment', 'cases', 'evidence', 'defects', 'reportFile',
+    'items', 'itemCount', 'itemCategory', 'itemType', 'itemCode',
+    'totalDataCount', 'errorDataCount', 'totalVehicleCount', 'errorVehicleCount',
+    'addReportItem', 'removeReportItem', 'detailItems',
     'buildReportPayload', 'validateReportForm', 'reportTypeLabel', 'reportTypeDescription',
     'isAuthorityCertifiedPass', 'deleteReport', 'exportReports', 'REPORT_EXPORT_COLUMNS', 'toCsv'].forEach(s => {
     assert.ok(source.includes(s), '报告页面缺少 ' + s)
@@ -664,7 +1010,24 @@ test('国标检测报告页面：筛选、表单字段、报告类型区分与�
   assert.ok(source.includes('THIRD_PARTY'))
 })
 
-test('i18n：rsms 命名空间在中英文语言包对称存在', () => {
+// ==================== i18n ====================
+
+function flattenKeys(obj, prefix) {
+  const keys = []
+  if (!obj || typeof obj !== 'object') return keys
+  Object.keys(obj).forEach(key => {
+    const value = obj[key]
+    const pathKey = prefix ? prefix + '.' + key : key
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      keys.push(...flattenKeys(value, pathKey))
+    } else {
+      keys.push(pathKey)
+    }
+  })
+  return keys.sort()
+}
+
+test('i18n：rsms 命名空间在中英文语言包对称存在且无空缺', () => {
   const zhSource = read('src/lang/zh.js')
   const enSource = read('src/lang/en.js')
   assert.ok(zhSource.includes('rsms: {'))
@@ -672,5 +1035,22 @@ test('i18n：rsms 命名空间在中英文语言包对称存在', () => {
   ;['serverPlatform', 'clientPlatform', 'vehicle', 'message', 'alarm', 'report'].forEach(key => {
     assert.ok(zhSource.includes(key + ': {'), 'zh 缺少 rsms.' + key)
     assert.ok(enSource.includes(key + ': {'), 'en 缺少 rsms.' + key)
+  })
+  const stubRequire = () => ({ __esModule: true, default: {} })
+  const zhModule = loadEsModule(path.resolve(ROOT, 'src/lang/zh.js'), stubRequire)
+  const enModule = loadEsModule(path.resolve(ROOT, 'src/lang/en.js'), stubRequire)
+  const zhRsms = (zhModule.default || zhModule).rsms
+  const enRsms = (enModule.default || enModule).rsms
+  assert.ok(zhRsms && enRsms, 'rsms 语言包应存在')
+  const zhKeys = flattenKeys(zhRsms, 'rsms')
+  const enKeys = flattenKeys(enRsms, 'rsms')
+  assert.deepEqual(zhKeys, enKeys, '中英文 rsms key 必须完全对称')
+  ;['rsms.serverPlatform.type', 'rsms.serverPlatform.runState', 'rsms.serverPlatform.connectionParams',
+    'rsms.clientPlatform.uniqueCode', 'rsms.clientPlatform.encryptType', 'rsms.clientPlatform.encryptKey',
+    'rsms.clientPlatform.accounts', 'rsms.clientPlatform.loginHistory', 'rsms.clientPlatform.sessionTitle',
+    'rsms.clientPlatform.cmdType', 'rsms.vehicle.clientPlatformIds', 'rsms.vehicle.latestState',
+    'rsms.alarm.target', 'rsms.report.items', 'rsms.report.itemCategory'].forEach(key => {
+    assert.ok(zhKeys.includes(key), 'zh 缺少 ' + key)
+    assert.ok(enKeys.includes(key), 'en 缺少 ' + key)
   })
 })

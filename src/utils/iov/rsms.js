@@ -30,6 +30,121 @@ export const PLATFORM_TYPE_OPTIONS = [
   { value: 'LOCAL', label: '地方平台' }
 ]
 
+// 服务端平台（监管平台）类型：1 国标 / 2 地标 / 3 企标
+export const SERVER_PLATFORM_TYPE_OPTIONS = [
+  { value: 1, label: '国标' },
+  { value: 2, label: '地标' },
+  { value: 3, label: '企标' }
+]
+
+export const SERVER_PLATFORM_TYPE_MAP = {
+  '1': { label: '国标', tagType: 'primary' },
+  '2': { label: '地标', tagType: 'info' },
+  '3': { label: '企标', tagType: 'warning' },
+  NATIONAL: { label: '国标', tagType: 'primary' },
+  LOCAL: { label: '地标', tagType: 'info' },
+  ENTERPRISE: { label: '企标', tagType: 'warning' }
+}
+
+// 服务端平台运行状态
+export const RUN_STATE_OPTIONS = [
+  { value: 'ONLINE', label: '在线' },
+  { value: 'OFFLINE', label: '离线' },
+  { value: 'DISCONNECTED', label: '断开' },
+  { value: 'UNKNOWN', label: '未知' }
+]
+
+export const RUN_STATE_MAP = {
+  ONLINE: { label: '在线', tagType: 'success' },
+  OFFLINE: { label: '离线', tagType: 'info' },
+  DISCONNECTED: { label: '断开', tagType: 'danger' },
+  UNKNOWN: { label: '未知', tagType: 'info' }
+}
+
+// 客户端平台加密方式：1 不加密 / 2 RSA / 3 AES / 4 SM2 / 5 SM4
+export const ENCRYPT_TYPE_OPTIONS = [
+  { value: 1, label: '不加密' },
+  { value: 2, label: 'RSA' },
+  { value: 3, label: 'AES' },
+  { value: 4, label: 'SM2' },
+  { value: 5, label: 'SM4' }
+]
+
+export const ENCRYPT_TYPE_MAP = {
+  '1': { label: '不加密', tagType: 'info' },
+  '2': { label: 'RSA', tagType: 'primary' },
+  '3': { label: 'AES', tagType: 'success' },
+  '4': { label: 'SM2', tagType: 'warning' },
+  '5': { label: 'SM4', tagType: 'warning' }
+}
+
+// 客户端平台会话状态
+export const SESSION_STATE_OPTIONS = [
+  { value: 'DISCONNECTED', label: '未连接' },
+  { value: 'CONNECTING', label: '连接中' },
+  { value: 'LOGGED_IN', label: '已登录' },
+  { value: 'LOGGED_OUT', label: '已登出' },
+  { value: 'FAILED', label: '失败' },
+  { value: 'UNKNOWN', label: '未知' }
+]
+
+export const SESSION_STATE_MAP = {
+  DISCONNECTED: { label: '未连接', tagType: 'info' },
+  CONNECTING: { label: '连接中', tagType: 'warning' },
+  LOGGED_IN: { label: '已登录', tagType: 'success' },
+  LOGGED_OUT: { label: '已登出', tagType: 'info' },
+  FAILED: { label: '失败', tagType: 'danger' },
+  UNKNOWN: { label: '未知', tagType: 'info' }
+}
+
+// 下行命令状态
+export const COMMAND_STATUS_OPTIONS = [
+  { value: 'PENDING', label: '待发送' },
+  { value: 'SENT', label: '已发送' },
+  { value: 'ACKED', label: '已确认' },
+  { value: 'FAILED', label: '失败' },
+  { value: 'UNKNOWN', label: '未知' }
+]
+
+export const COMMAND_STATUS_MAP = {
+  PENDING: { label: '待发送', tagType: 'info' },
+  SENT: { label: '已发送', tagType: 'primary' },
+  ACKED: { label: '已确认', tagType: 'success' },
+  FAILED: { label: '失败', tagType: 'danger' },
+  UNKNOWN: { label: '未知', tagType: 'info' }
+}
+
+// 下行命令类型
+export const COMMAND_TYPE_OPTIONS = [
+  { value: 'LOGIN', label: '登录' },
+  { value: 'LOGOUT', label: '登出' },
+  { value: 'QUERY', label: '查询' },
+  { value: 'SETTING', label: '设置' },
+  { value: 'CONTROL', label: '控制' },
+  { value: 'SYNC_PLATFORM', label: '同步平台' },
+  { value: 'SYNC_VEHICLE', label: '同步车辆' },
+  { value: 'HEARTBEAT', label: '心跳' }
+]
+
+export const COMMAND_TYPE_MAP = {
+  LOGIN: '登录',
+  LOGOUT: '登出',
+  QUERY: '查询',
+  SETTING: '设置',
+  CONTROL: '控制',
+  SYNC_PLATFORM: '同步平台',
+  SYNC_VEHICLE: '同步车辆',
+  HEARTBEAT: '心跳'
+}
+
+export const LOGIN_RESULT_MAP = {
+  '1': { label: '成功', tagType: 'success' },
+  '0': { label: '失败', tagType: 'danger' },
+  SUCCESS: { label: '成功', tagType: 'success' },
+  FAILED: { label: '失败', tagType: 'danger' },
+  FAILURE: { label: '失败', tagType: 'danger' }
+}
+
 export const PROTOCOL_VERSION_OPTIONS = [
   { value: '2016', label: 'GB/T 32960-2016' },
   { value: '2025', label: 'GB/T 32960-2025' }
@@ -272,6 +387,98 @@ function mapLabel(map, value, fallback) {
 export function platformTypeLabel(value) {
   return mapLabel(PLATFORM_TYPE_MAP, value)
 }
+
+export function serverPlatformTypeLabel(value) {
+  if (value === null || value === undefined || value === '') return '--'
+  return mapLabel(SERVER_PLATFORM_TYPE_MAP, value)
+}
+
+export function serverPlatformTypeTagType(value) {
+  if (value === null || value === undefined || value === '') return 'info'
+  return (SERVER_PLATFORM_TYPE_MAP[String(value)] || {}).tagType || 'info'
+}
+
+export function runStateLabel(value) {
+  if (value === null || value === undefined || value === '') return '--'
+  return mapLabel(RUN_STATE_MAP, value)
+}
+
+export function runStateTagType(value) {
+  return (RUN_STATE_MAP[String(value)] || {}).tagType || 'info'
+}
+
+export function encryptTypeLabel(value) {
+  if (value === null || value === undefined || value === '') return '--'
+  return mapLabel(ENCRYPT_TYPE_MAP, value)
+}
+
+export function encryptTypeTagType(value) {
+  return (ENCRYPT_TYPE_MAP[String(value)] || {}).tagType || 'info'
+}
+
+export function sessionStateLabel(value) {
+  if (value === null || value === undefined || value === '') return '--'
+  return mapLabel(SESSION_STATE_MAP, value)
+}
+
+export function sessionStateTagType(value) {
+  return (SESSION_STATE_MAP[String(value)] || {}).tagType || 'info'
+}
+
+export function commandStatusLabel(value) {
+  if (value === null || value === undefined || value === '') return '--'
+  return mapLabel(COMMAND_STATUS_MAP, value)
+}
+
+export function commandStatusTagType(value) {
+  return (COMMAND_STATUS_MAP[String(value)] || {}).tagType || 'info'
+}
+
+export function commandTypeLabel(value) {
+  if (value === null || value === undefined || value === '') return '--'
+  const key = String(value)
+  return COMMAND_TYPE_MAP[key] || key
+}
+
+export function loginResultLabel(value) {
+  if (value === null || value === undefined || value === '') return '--'
+  const key = String(value)
+  const item = LOGIN_RESULT_MAP[key] || LOGIN_RESULT_MAP[key.toUpperCase()]
+  return item ? item.label : key
+}
+
+export function loginResultTagType(value) {
+  if (value === null || value === undefined || value === '') return 'info'
+  const key = String(value)
+  const item = LOGIN_RESULT_MAP[key] || LOGIN_RESULT_MAP[key.toUpperCase()]
+  return item ? item.tagType : 'info'
+}
+
+/**
+ * 客户端平台实例（target）展示：优先 uniqueCode（企业唯一识别码），
+ * 附带 clientPlatformCode / serverPlatformCode，兼容旧 targetId。
+ */
+export function targetDisplay(target) {
+  if (target === null || target === undefined || target === '') return '--'
+  if (typeof target === 'string' || typeof target === 'number') return String(target)
+  const uniqueCode = trimText(target.uniqueCode)
+  const clientCode = trimText(target.clientPlatformCode || target.code)
+  const platformCode = trimText(target.serverPlatformCode)
+  const platformName = trimText(target.serverPlatformName)
+  const id = target.clientPlatformId !== undefined && target.clientPlatformId !== null
+    ? String(target.clientPlatformId)
+    : (target.targetId !== undefined && target.targetId !== null ? String(target.targetId) : '')
+  const main = uniqueCode || clientCode || id || trimText(target.targetName || target.name) || '--'
+  const extra = []
+  if (uniqueCode && clientCode && clientCode !== uniqueCode) extra.push(clientCode)
+  if (platformCode) extra.push(platformCode)
+  else if (platformName) extra.push(platformName)
+  if (extra.length > 0) return main + ' (' + extra.join(' / ') + ')'
+  return main
+}
+
+export const platformTargetDisplay = targetDisplay
+export const targetLabel = targetDisplay
 
 export const PLATFORM_TYPE_MAP = {
   NATIONAL: { label: '国标平台', tagType: 'primary' },
@@ -576,6 +783,47 @@ export function credentialDisplay(row) {
   return '未配置'
 }
 
+function normalizeBooleanishFlag(value) {
+  if (typeof value === 'boolean') return value
+  if (value === 'true' || value === 1 || value === '1') return true
+  if (value === 'false' || value === 0 || value === '0') return false
+  return undefined
+}
+
+/**
+ * 客户端平台密钥配置状态：只读 encryptKeyConfigured/encryptKeyMasked，绝不回显 encryptKey 明文。
+ */
+export function isEncryptKeyConfigured(row) {
+  if (!row) return false
+  const flag = normalizeBooleanishFlag(row.encryptKeyConfigured)
+  if (flag !== undefined) return flag
+  return Boolean(row.encryptKeyMasked)
+}
+
+export function encryptKeyDisplay(row) {
+  if (!row) return '未配置'
+  if (row.encryptKeyMasked) return maskSensitiveValue(row.encryptKeyMasked)
+  if (isEncryptKeyConfigured(row)) return '已配置（已脱敏）'
+  return '未配置'
+}
+
+/**
+ * 客户端平台账号密码配置状态：只读 passwordConfigured/passwordMasked，绝不回显 password 明文。
+ */
+export function isAccountPasswordConfigured(account) {
+  if (!account) return false
+  const flag = normalizeBooleanishFlag(account.passwordConfigured)
+  if (flag !== undefined) return flag
+  return Boolean(account.passwordMasked || account.password)
+}
+
+export function accountPasswordDisplay(account) {
+  if (!account) return '未配置'
+  if (account.passwordMasked) return maskSensitiveValue(account.passwordMasked)
+  if (isAccountPasswordConfigured(account)) return '已配置（已脱敏）'
+  return '未配置'
+}
+
 export function usernameDisplay(row) {
   if (!row) return '--'
   const masked = row.usernameMasked
@@ -590,55 +838,224 @@ export function usernameDisplay(row) {
  * 平台表单 -> 提交 payload。
  * 编辑时 credentialRef 留空不提交，避免覆盖既有凭据；从不提交响应侧的 credentialConfigured。
  */
-export function buildPlatformPayload(form, options) {
+function normalizeNumberValue(value) {
+  if (value === null || value === undefined || value === '') return undefined
+  if (typeof value === 'number') return value
+  const text = String(value).trim()
+  if (text === '') return undefined
+  const num = Number(text)
+  return isNaN(num) ? text : num
+}
+
+function normalizeIntegerOrNull(value) {
+  if (value === null || value === undefined || value === '') return null
+  const num = Number(value)
+  return isNaN(num) ? null : num
+}
+
+function assignIfPresent(payload, key, value) {
+  if (value !== undefined && value !== null && value !== '') payload[key] = value
+}
+
+// 后端 JSON 文本字段（TEXT/DTO String）：统一提交字符串，不提交对象
+function normalizeStringParam(value, fallback) {
+  const fallbackText = fallback === undefined ? '' : String(fallback)
+  if (value === null || value === undefined) return fallbackText
+  if (typeof value === 'string') {
+    const text = value.trim()
+    return text === '' ? fallbackText : text
+  }
+  try {
+    return JSON.stringify(value)
+  } catch (e) {
+    return String(value)
+  }
+}
+
+function assignStringIfPresent(payload, key, value, fallback) {
+  if (value === null || value === undefined) return
+  const text = normalizeStringParam(value, fallback)
+  if (text === '') return
+  payload[key] = text
+}
+
+/**
+ * 服务端平台（监管平台配置）表单 -> 提交 payload。
+ * - type: 1 国标 / 2 地标 / 3 企标；
+ * - credentialRef / credentialValue 只写，编辑留空不覆盖；
+ * - 从不提交 credentialConfigured / credentialMasked 等响应侧字段。
+ */
+export function buildServerPlatformPayload(form, isEdit) {
   const source = form || {}
-  const opts = options || {}
+  const opts = { isEdit: Boolean(isEdit) }
   const payload = {
-    name: trimText(source.name),
     code: trimText(source.code),
-    regionCode: trimText(source.regionCode),
-    protocolVersion: source.protocolVersion,
-    endpointUrl: trimText(source.endpointUrl),
-    vehicleScope: normalizeMaybeJson(source.vehicleScope, []),
-    messageMapping: normalizeMaybeJson(source.messageMapping, {}),
+    name: trimText(source.name),
+    type: source.type === null || source.type === undefined || source.type === '' ? undefined : String(source.type).trim(),
+    url: trimText(source.url),
+    protocol: trimText(source.protocol),
+    readWriteSync: normalizeBoolean(source.readWriteSync, false),
+    heartbeat: normalizeBoolean(source.heartbeat, false),
+    description: trimText(source.description),
     enabled: normalizeBoolean(source.enabled, true),
     accessStatus: source.accessStatus
   }
+  const port = normalizeNumberValue(source.port)
+  if (port !== undefined) payload.port = port
+  if (source.certExpireTime) payload.certExpireTime = toWallClockIso(source.certExpireTime)
+  if (source.rowVersion !== undefined && source.rowVersion !== null && source.rowVersion !== '') {
+    payload.rowVersion = normalizeNumberValue(source.rowVersion)
+  }
+  if (source.connectionParams !== undefined) {
+    payload.connectionParams = normalizeStringParam(source.connectionParams)
+  }
+  if (source.networkParams !== undefined) {
+    payload.networkParams = normalizeStringParam(source.networkParams)
+  }
+  if (source.securityParams !== undefined) {
+    payload.securityParams = normalizeStringParam(source.securityParams)
+  }
   const credentialRef = trimText(source.credentialRef)
   if (credentialRef !== '' || !opts.isEdit) {
-    payload.credentialRef = credentialRef
+    if (credentialRef !== '') payload.credentialRef = credentialRef
   }
-  if (opts.platformType) {
-    payload.platformType = opts.platformType
-    const username = trimText(source.username)
-    if (username !== '' || !opts.isEdit) {
-      payload.username = username
-    }
+  const credentialValue = source.credentialValue === null || source.credentialValue === undefined
+    ? ''
+    : String(source.credentialValue)
+  if (credentialValue.trim() !== '') payload.credentialValue = credentialValue.trim()
+  return payload
+}
+
+/**
+ * 客户端平台（企业侧客户端实例）表单 -> 提交 payload。
+ * - encryptKey 只写，编辑留空保持原值；不提交 encryptKeyConfigured/encryptKeyMasked；
+ * - enable 为启停字段（兼容旧 enabled 输入）。
+ */
+export function buildClientPlatformPayload(form, isEdit) {
+  const source = form || {}
+  const opts = { isEdit: Boolean(isEdit) }
+  const enableRaw = source.enable !== undefined && source.enable !== null ? source.enable : source.enabled
+  const payload = {
+    serverPlatformCode: trimText(source.serverPlatformCode),
+    uniqueCode: trimText(source.uniqueCode),
+    collectFrequency: normalizeNumberValue(source.collectFrequency),
+    reportFrequency: normalizeNumberValue(source.reportFrequency),
+    encryptType: normalizeNumberValue(source.encryptType),
+    enable: normalizeBoolean(enableRaw, true),
+    hostname: trimText(source.hostname),
+    description: trimText(source.description),
+    vehicleScope: normalizeStringParam(source.vehicleScope, '[]'),
+    messageMapping: normalizeStringParam(source.messageMapping, '{}'),
+    accessStatus: source.accessStatus
+  }
+  if (payload.collectFrequency === undefined) delete payload.collectFrequency
+  if (payload.reportFrequency === undefined) delete payload.reportFrequency
+  if (payload.encryptType === undefined) delete payload.encryptType
+  if (source.rowVersion !== undefined && source.rowVersion !== null && source.rowVersion !== '') {
+    payload.rowVersion = normalizeNumberValue(source.rowVersion)
+  }
+  const encryptKey = source.encryptKey === null || source.encryptKey === undefined
+    ? ''
+    : String(source.encryptKey)
+  if (encryptKey.trim() !== '') payload.encryptKey = encryptKey.trim()
+  // 编辑时留空不提交 encryptKey；添加时为空也不提交。响应侧状态字段绝不提交。
+  if (opts.isEdit) delete payload.encryptKeyConfigured
+  return payload
+}
+
+export function validateServerPlatformForm(form) {
+  const source = form || {}
+  if (!trimText(source.name)) return '请输入平台名称'
+  if (!trimText(source.code)) return '请输入平台编码'
+  const type = normalizeNumberValue(source.type)
+  if (type !== 1 && type !== 2 && type !== 3) return '请选择平台类型（1 国标/2 地标/3 企标）'
+  if (!trimText(source.url)) return '请输入平台地址'
+  const port = normalizeNumberValue(source.port)
+  if (port === undefined || typeof port !== 'number' || port <= 0 || port > 65535 || Math.floor(port) !== port) {
+    return '请输入有效端口（1-65535）'
+  }
+  if (!trimText(source.protocol)) return '请输入协议'
+  return ''
+}
+
+export function validateClientPlatformForm(form) {
+  const source = form || {}
+  if (!trimText(source.serverPlatformCode)) return '请选择服务端平台'
+  if (!trimText(source.uniqueCode)) return '请输入企业唯一识别码'
+  const collect = normalizeNumberValue(source.collectFrequency)
+  if (collect !== undefined && (typeof collect !== 'number' || collect < 0)) return '请输入有效的采集频率'
+  const report = normalizeNumberValue(source.reportFrequency)
+  if (report !== undefined && (typeof report !== 'number' || report < 0)) return '请输入有效的上报频率'
+  const encryptType = normalizeNumberValue(source.encryptType)
+  if (encryptType !== 1 && encryptType !== 2 && encryptType !== 3 && encryptType !== 4 && encryptType !== 5) {
+    return '请选择加密方式（1~5）'
+  }
+  return ''
+}
+
+/**
+ * 客户端平台账号表单 -> 提交 payload。
+ * password 只写：编辑留空不提交；绝不提交 passwordConfigured/passwordMasked。
+ */
+export function buildClientPlatformAccountPayload(form, isEdit) {
+  const source = form || {}
+  const enableRaw = source.enable !== undefined && source.enable !== null ? source.enable : source.enabled
+  const payload = {
+    username: trimText(source.username),
+    useLimit: normalizeNumberValue(source.useLimit) === undefined ? 0 : normalizeNumberValue(source.useLimit),
+    enable: normalizeBoolean(enableRaw, true),
+    sort: normalizeNumberValue(source.sort) === undefined ? 99 : normalizeNumberValue(source.sort),
+    description: trimText(source.description)
+  }
+  const password = source.password === null || source.password === undefined ? '' : String(source.password)
+  if (password.trim() !== '') payload.password = password.trim()
+  if (source.rowVersion !== undefined && source.rowVersion !== null && source.rowVersion !== '') {
+    payload.rowVersion = normalizeNumberValue(source.rowVersion)
   }
   return payload
 }
 
-export function buildServerPlatformPayload(form, isEdit) {
-  return buildPlatformPayload(form, { isEdit: Boolean(isEdit) })
+export function validateClientPlatformAccountForm(form, isEdit) {
+  const source = form || {}
+  if (!trimText(source.username)) return '请输入账号用户名'
+  if (!isEdit && !trimText(source.password)) return '请输入密码'
+  return ''
 }
 
-export function buildClientPlatformPayload(form, isEdit) {
-  return buildPlatformPayload(form, {
-    isEdit: Boolean(isEdit),
-    platformType: form && form.platformType ? form.platformType : 'NATIONAL'
-  })
+/**
+ * 客户端平台下行命令表单 -> 提交 payload：{ cmdType, payload?, traceId? }。
+ */
+export function buildClientPlatformCommandPayload(form) {
+  const source = form || {}
+  const cmdType = trimText(source.cmdType)
+  if (!cmdType) throw new Error('请选择命令类型')
+  const payload = { cmdType: cmdType }
+  assignStringIfPresent(payload, 'payload', source.payload)
+  const traceId = trimText(source.traceId)
+  if (traceId) payload.traceId = traceId
+  return payload
+}
+
+export function validateClientPlatformCommandForm(form) {
+  try {
+    buildClientPlatformCommandPayload(form)
+    return ''
+  } catch (e) {
+    return e.message
+  }
+}
+
+// 兼容旧调用：按语义分发
+function buildPlatformPayload(form, options) {
+  const opts = options || {}
+  if (opts.client) return buildClientPlatformPayload(form, opts.isEdit)
+  return buildServerPlatformPayload(form, opts.isEdit)
 }
 
 export function validatePlatformForm(form, options) {
-  const source = form || {}
   const opts = options || {}
-  if (!trimText(source.name)) return '请输入平台名称'
-  if (!trimText(source.code)) return '请输入平台编码'
-  if (opts.client && !trimText(source.platformType)) return '请选择平台类型'
-  if (!trimText(source.protocolVersion)) return '请选择协议版本'
-  if (!trimText(source.endpointUrl)) return '请输入接入地址'
-  if (opts.client && !opts.isEdit && !trimText(source.username)) return '请输入用户名'
-  return ''
+  if (opts.client) return validateClientPlatformForm(form)
+  return validateServerPlatformForm(form)
 }
 
 // ==================== 上报车辆 ====================
@@ -656,6 +1073,21 @@ export function normalizeIdList(value) {
   return [value]
 }
 
+function normalizeClientPlatformIds(value) {
+  return normalizeIdList(value).map(item => {
+    if (typeof item === 'number') return item
+    const text = String(item).trim()
+    if (/^\d+$/.test(text)) return Number(text)
+    return text
+  })
+}
+
+function pickVehicleTargetIds(source) {
+  const primary = normalizeClientPlatformIds(source.clientPlatformIds)
+  if (primary.length > 0) return primary
+  return normalizeClientPlatformIds(source.targetIds)
+}
+
 export function buildVehiclePayload(form) {
   const source = form || {}
   const payload = {
@@ -668,7 +1100,10 @@ export function buildVehiclePayload(form) {
     protocolVersion: source.protocolVersion,
     accessStatus: source.accessStatus,
     effectiveFrom: toWallClockIso(source.effectiveFrom),
-    targetIds: normalizeIdList(source.targetIds)
+    clientPlatformIds: pickVehicleTargetIds(source)
+  }
+  if (source.rowVersion !== undefined && source.rowVersion !== null && source.rowVersion !== '') {
+    payload.rowVersion = normalizeNumberValue(source.rowVersion)
   }
   return payload
 }
@@ -681,8 +1116,8 @@ export function validateVehicleForm(form) {
   if (!trimText(source.protocolVersion)) return '请选择协议版本'
   if (!trimText(source.accessStatus)) return '请选择准入状态'
   if (!trimText(source.effectiveFrom)) return '请选择生效时间'
-  const targets = normalizeIdList(source.targetIds)
-  if (targets.length === 0) return '请至少选择一个目标平台'
+  const targets = pickVehicleTargetIds(source)
+  if (targets.length === 0) return '请至少选择一个目标客户端平台'
   return ''
 }
 
@@ -752,24 +1187,42 @@ export function validateAlarmHandleForm(form) {
 
 // ==================== 检测报告 ====================
 
+export function buildReportItemPayload(item) {
+  const source = item || {}
+  return {
+    itemCategory: trimText(source.itemCategory),
+    itemType: trimText(source.itemType),
+    itemCode: trimText(source.itemCode),
+    totalDataCount: normalizeIntegerOrNull(source.totalDataCount),
+    errorDataCount: normalizeIntegerOrNull(source.errorDataCount),
+    totalVehicleCount: normalizeIntegerOrNull(source.totalVehicleCount),
+    errorVehicleCount: normalizeIntegerOrNull(source.errorVehicleCount),
+    description: trimText(source.description)
+  }
+}
+
 export function buildReportPayload(form) {
   const source = form || {}
   const reportType = trimText(source.reportType)
   if (REPORT_TYPE_MAP[reportType] === undefined) {
     throw new Error('请选择有效的报告类型（INTERNAL/PLATFORM_JOINT/THIRD_PARTY）')
   }
-  return {
+  const payload = {
     standardVersion: trimText(source.standardVersion),
     testObject: trimText(source.testObject),
     modelCode: trimText(source.modelCode),
-    environment: normalizeMaybeJson(source.environment, {}),
-    cases: normalizeMaybeJson(source.cases, []),
+    environment: normalizeStringParam(source.environment, '{}'),
+    cases: normalizeStringParam(source.cases, '[]'),
     result: trimText(source.result),
-    evidence: normalizeMaybeJson(source.evidence, []),
-    defects: normalizeMaybeJson(source.defects, []),
+    evidence: normalizeStringParam(source.evidence, '[]'),
+    defects: normalizeStringParam(source.defects, '[]'),
     reportFile: trimText(source.reportFile),
     reportType: reportType
   }
+  if (Array.isArray(source.items)) {
+    payload.items = source.items.map(buildReportItemPayload)
+  }
+  return payload
 }
 
 export function validateReportForm(form) {
@@ -796,7 +1249,7 @@ export const VEHICLE_EXPORT_COLUMNS = [
   { key: 'accessStatus', label: '准入状态' },
   { key: 'reportStatus', label: '上报状态' },
   { key: 'effectiveFrom', label: '生效时间' },
-  { key: 'targetIds', label: '目标平台' },
+  { key: 'targetIds', label: '目标客户端平台' },
   { key: 'lastSamplingTime', label: '最近采样时间' },
   { key: 'lastReceiveTime', label: '最近接收时间' },
   { key: 'lastForwardTime', label: '最近转发时间' },
@@ -811,7 +1264,10 @@ export const MESSAGE_EXPORT_COLUMNS = [
   { key: 'protocolVersion', label: '协议版本' },
   { key: 'samplingTime', label: '采样时间' },
   { key: 'receiveTime', label: '接收时间' },
-  { key: 'targetId', label: '目标平台' },
+  { key: 'targetId', label: '目标客户端平台ID' },
+  { key: 'clientPlatformCode', label: '客户端平台编码' },
+  { key: 'uniqueCode', label: '企业唯一识别码' },
+  { key: 'serverPlatformCode', label: '服务端平台编码' },
   { key: 'deliveryStatus', label: '发送状态' },
   { key: 'errorCode', label: '错误码' },
   { key: 'errorMessage', label: '错误信息' }
@@ -824,6 +1280,10 @@ export const ALARM_EXPORT_COLUMNS = [
   { key: 'alarmType', label: '报警类型' },
   { key: 'occurTime', label: '发生时间' },
   { key: 'clearTime', label: '解除时间' },
+  { key: 'targetId', label: '目标客户端平台ID' },
+  { key: 'clientPlatformCode', label: '客户端平台编码' },
+  { key: 'uniqueCode', label: '企业唯一识别码' },
+  { key: 'serverPlatformCode', label: '服务端平台编码' },
   { key: 'deliveryStatus', label: '转发状态' },
   { key: 'handled', label: '是否已处理' },
   { key: 'note', label: '处理说明' }
@@ -841,6 +1301,7 @@ export const REPORT_EXPORT_COLUMNS = [
   { key: 'evidence', label: '证据材料' },
   { key: 'defects', label: '缺陷记录' },
   { key: 'reportFile', label: '报告文件' },
+  { key: 'itemCount', label: '报告子项数' },
   { key: 'createTime', label: '创建时间' }
 ]
 
@@ -935,9 +1396,11 @@ export function safeText(value, fallback) {
 export function connectivityResult(result) {
   const data = result || {}
   const success = normalizeBoolean(data.success, false)
+  const message = data.message || (success ? '连通性正常' : '连通性测试失败')
   return {
     success: success,
-    message: data.message || (success ? '连通性正常' : '连通性测试失败'),
+    message: message,
+    diagnostic: data.diagnostic || data.diagnostics || message,
     testedAt: data.testedAt || ''
   }
 }

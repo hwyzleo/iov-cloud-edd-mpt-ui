@@ -84,6 +84,9 @@
           <span v-else>--</span>
         </template>
       </el-table-column>
+      <el-table-column :label="$t('rsms.report.itemCount')" width="100" align="center">
+        <template slot-scope="scope">{{ safeText(scope.row.itemCount, '0') }}</template>
+      </el-table-column>
       <el-table-column :label="$t('rsms.common.createTime')" width="160" align="center">
         <template slot-scope="scope">{{ formatTime(scope.row.createTime) }}</template>
       </el-table-column>
@@ -164,6 +167,17 @@
             <el-descriptions-item :label="$t('rsms.report.reportFile')">{{ safeText(detail.reportFile) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.common.createTime')">{{ formatTime(detail.createTime) }}</el-descriptions-item>
           </el-descriptions>
+          <div class="section-title">{{ $t('rsms.report.items') }}</div>
+          <el-table :data="detailItems" size="mini" border :empty-text="$t('rsms.common.noData')">
+            <el-table-column :label="$t('rsms.report.itemCategory')" prop="itemCategory" min-width="110" show-overflow-tooltip />
+            <el-table-column :label="$t('rsms.report.itemType')" prop="itemType" min-width="110" show-overflow-tooltip />
+            <el-table-column :label="$t('rsms.report.itemCode')" prop="itemCode" min-width="120" show-overflow-tooltip />
+            <el-table-column :label="$t('rsms.report.totalDataCount')" prop="totalDataCount" width="100" align="center" />
+            <el-table-column :label="$t('rsms.report.errorDataCount')" prop="errorDataCount" width="100" align="center" />
+            <el-table-column :label="$t('rsms.report.totalVehicleCount')" prop="totalVehicleCount" width="100" align="center" />
+            <el-table-column :label="$t('rsms.report.errorVehicleCount')" prop="errorVehicleCount" width="100" align="center" />
+            <el-table-column :label="$t('rsms.report.description')" prop="description" min-width="150" show-overflow-tooltip />
+          </el-table>
         </template>
       </div>
     </detail-drawer>
@@ -215,6 +229,56 @@
         </el-form-item>
         <el-form-item :label="$t('rsms.report.reportFile')" prop="reportFile">
           <el-input v-model="form.reportFile" :placeholder="$t('rsms.report.reportFilePlaceholder')" maxlength="512" />
+        </el-form-item>
+        <el-form-item :label="$t('rsms.report.items')">
+          <el-table :data="form.items" size="mini" border :empty-text="$t('rsms.common.noData')">
+            <el-table-column :label="$t('rsms.report.itemCategory')" min-width="100">
+              <template slot-scope="scope">
+                <el-input v-model="scope.row.itemCategory" size="mini" />
+              </template>
+            </el-table-column>
+            <el-table-column :label="$t('rsms.report.itemType')" min-width="100">
+              <template slot-scope="scope">
+                <el-input v-model="scope.row.itemType" size="mini" />
+              </template>
+            </el-table-column>
+            <el-table-column :label="$t('rsms.report.itemCode')" min-width="110">
+              <template slot-scope="scope">
+                <el-input v-model="scope.row.itemCode" size="mini" />
+              </template>
+            </el-table-column>
+            <el-table-column :label="$t('rsms.report.totalDataCount')" width="100">
+              <template slot-scope="scope">
+                <el-input v-model="scope.row.totalDataCount" size="mini" type="number" />
+              </template>
+            </el-table-column>
+            <el-table-column :label="$t('rsms.report.errorDataCount')" width="100">
+              <template slot-scope="scope">
+                <el-input v-model="scope.row.errorDataCount" size="mini" type="number" />
+              </template>
+            </el-table-column>
+            <el-table-column :label="$t('rsms.report.totalVehicleCount')" width="100">
+              <template slot-scope="scope">
+                <el-input v-model="scope.row.totalVehicleCount" size="mini" type="number" />
+              </template>
+            </el-table-column>
+            <el-table-column :label="$t('rsms.report.errorVehicleCount')" width="100">
+              <template slot-scope="scope">
+                <el-input v-model="scope.row.errorVehicleCount" size="mini" type="number" />
+              </template>
+            </el-table-column>
+            <el-table-column :label="$t('rsms.report.description')" min-width="120">
+              <template slot-scope="scope">
+                <el-input v-model="scope.row.description" size="mini" />
+              </template>
+            </el-table-column>
+            <el-table-column :label="$t('rsms.common.actions')" width="70" align="center">
+              <template slot-scope="scope">
+                <el-button size="mini" type="text" @click="removeReportItem(scope.$index)">{{ $t('rsms.common.delete') }}</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+          <el-button type="primary" plain size="mini" icon="el-icon-plus" class="add-item-btn" @click="addReportItem">{{ $t('rsms.report.addItem') }}</el-button>
         </el-form-item>
       </el-form>
       <div slot="footer" class="dialog-footer">
@@ -275,7 +339,8 @@ function defaultForm() {
     cases: '',
     evidence: '',
     defects: '',
-    reportFile: ''
+    reportFile: '',
+    items: []
   }
 }
 
@@ -322,6 +387,12 @@ export default {
         reportType: [{ required: true, message: '请选择报告类型', trigger: 'change' }],
         result: [{ required: true, message: '请选择检测结果', trigger: 'change' }]
       }
+    }
+  },
+  computed: {
+    detailItems() {
+      const detail = this.detail || {}
+      return detail.items || detail.reportItems || []
     }
   },
   created() {
@@ -410,6 +481,23 @@ export default {
       this.form.evidence = isJsonObjectOrArray(data.evidence) ? JSON.stringify(data.evidence, null, 2) : (data.evidence || '')
       this.form.defects = isJsonObjectOrArray(data.defects) ? JSON.stringify(data.defects, null, 2) : (data.defects || '')
       this.form.reportFile = data.reportFile || ''
+      const items = data.items || data.reportItems || []
+      this.form.items = Array.isArray(items) ? items.map(item => Object.assign({}, item)) : []
+    },
+    addReportItem() {
+      this.form.items.push({
+        itemCategory: '',
+        itemType: '',
+        itemCode: '',
+        totalDataCount: 0,
+        errorDataCount: 0,
+        totalVehicleCount: 0,
+        errorVehicleCount: 0,
+        description: ''
+      })
+    },
+    removeReportItem(index) {
+      this.form.items.splice(index, 1)
     },
     handleAdd() {
       this.form = defaultForm()
@@ -543,5 +631,14 @@ export default {
 }
 .internal-alert {
   margin-top: 6px;
+}
+.section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+  margin: 16px 0 8px;
+}
+.add-item-btn {
+  margin-top: 8px;
 }
 </style>

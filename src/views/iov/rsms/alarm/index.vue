@@ -87,6 +87,9 @@
       <el-table-column :label="$t('rsms.alarm.clearTime')" width="160" align="center">
         <template slot-scope="scope">{{ formatTime(scope.row.clearTime) }}</template>
       </el-table-column>
+      <el-table-column :label="$t('rsms.alarm.target')" min-width="170" show-overflow-tooltip>
+        <template slot-scope="scope">{{ targetLabel(scope.row) }}</template>
+      </el-table-column>
       <el-table-column :label="$t('rsms.alarm.deliveryStatus')" width="110" align="center">
         <template slot-scope="scope">
           <el-tag :type="deliveryStatusTagType(scope.row.deliveryStatus)" size="mini">{{ deliveryStatusLabel(scope.row.deliveryStatus) }}</el-tag>
@@ -162,6 +165,7 @@
 
           <div class="section-title">{{ $t('rsms.alarm.forwardAck') }}</div>
           <el-descriptions :column="1" border size="small">
+            <el-descriptions-item :label="$t('rsms.alarm.target')">{{ targetLabel(detail) }}</el-descriptions-item>
             <el-descriptions-item label="转发状态">{{ deliveryStatusLabel(detail.forwardStatus || detail.deliveryStatus) }}</el-descriptions-item>
             <el-descriptions-item label="确认时间">{{ formatTime(detail.ackTime || detail.confirmTime) }}</el-descriptions-item>
             <el-descriptions-item label="应答信息">{{ safeText(detail.ackMessage || detail.forwardAck) }}</el-descriptions-item>
@@ -233,6 +237,7 @@ import {
   deliveryStatusTagType,
   handledLabel,
   messageTypeLabel,
+  targetDisplay,
   toCsv,
   csvFileName,
   normalizeBoolean,
@@ -309,6 +314,9 @@ export default {
     messageTypeLabel,
     prettyJson,
     safeText,
+    targetLabel(row) {
+      return targetDisplay(row)
+    },
     isHandled(value) {
       return normalizeBoolean(value, false)
     },

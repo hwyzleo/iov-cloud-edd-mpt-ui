@@ -1,8 +1,12 @@
 import request from '@/utils/request'
 
 /**
- * IOV-RSMS 国地标监管后台管理 API（IOV-RSMS-CR-001 / EDD-MPT-CR-014）
+ * IOV-RSMS 国地标监管后台管理 API（IOV-RSMS-CR-001/002 / EDD-MPT-CR-014）
  * 统一前缀：/iov-rsms/api/mpt/rsms/v1
+ * 正确语义：
+ * - 服务端平台（server-platform）= 国标/地标/企标监管平台配置（数据接收方）；
+ * - 客户端平台（client-platform）= 企业侧接入客户端实例（数据发送方，绑定 serverPlatformCode）；
+ * - 车辆/消息/报警/补报 target 指向客户端平台实例（numeric id 字符串兼容 targetId）。
  * 统一响应信封：{ code, message, data }；分页 data 约定 records/total（页面通过
  * src/utils/iov/rsms.js 的 normalizePageResponse 兼容 items/list/rows 等形态）。
  */
@@ -14,7 +18,7 @@ function base() {
 
 // ==================== 服务端平台 /server-platforms ====================
 
-// 分页查询服务端平台：pageNum,pageSize,keyword,regionCode,enabled,accessStatus
+// 分页查询服务端平台：pageNum,pageSize,keyword,type,enabled,accessStatus
 export function listServerPlatforms(query) {
   return request({
     url: base() + '/server-platforms',
@@ -22,6 +26,17 @@ export function listServerPlatforms(query) {
     params: query
   })
 }
+
+// 服务端平台下拉选项：GET /server-platforms/options
+export function listServerPlatformOptions() {
+  return request({
+    url: base() + '/server-platforms/options',
+    method: 'get'
+  })
+}
+
+// 别名
+export const getServerPlatformOptions = listServerPlatformOptions
 
 // 服务端平台详情
 export function getServerPlatform(id) {
@@ -49,7 +64,7 @@ export function updateServerPlatform(id, data) {
   })
 }
 
-// 删除服务端平台
+// 删除服务端平台（逻辑删除）
 export function deleteServerPlatform(id) {
   return request({
     url: base() + '/server-platforms/' + id,
@@ -57,7 +72,7 @@ export function deleteServerPlatform(id) {
   })
 }
 
-// 服务端平台连通性测试，返回 { success, message, testedAt }
+// 服务端平台连通性测试，返回 { success, message, testedAt } 并回写 lastTest*
 export function testServerPlatform(id) {
   return request({
     url: base() + '/server-platforms/' + id + '/action/test',
@@ -65,9 +80,17 @@ export function testServerPlatform(id) {
   })
 }
 
+// 服务端平台运行状态：runState/connectionCount/lastTest*/diagnostics
+export function getServerPlatformStatus(id) {
+  return request({
+    url: base() + '/server-platforms/' + id + '/status',
+    method: 'get'
+  })
+}
+
 // ==================== 客户端平台 /client-platforms ====================
 
-// 分页查询客户端平台：在上述筛选基础上增加 platformType（NATIONAL/LOCAL）
+// 分页查询客户端平台：pageNum,pageSize,keyword,serverPlatformCode,uniqueCode,enable,accessStatus
 export function listClientPlatforms(query) {
   return request({
     url: base() + '/client-platforms',
@@ -118,6 +141,95 @@ export function testClientPlatform(id) {
   })
 }
 
+// 启用客户端平台，返回最新详情
+export function enableClientPlatform(id) {
+  return request({
+    url: base() + '/client-platforms/' + id + '/action/enable',
+    method: 'post'
+  })
+}
+
+// 停用客户端平台，返回最新详情
+export function disableClientPlatform(id) {
+  return request({
+    url: base() + '/client-platforms/' + id + '/action/disable',
+    method: 'post'
+  })
+}
+
+// ---- 客户端平台账号 ----
+
+// 账号列表
+export function listClientPlatformAccounts(id) {
+  return request({
+    url: base() + '/client-platforms/' + id + '/accounts',
+    method: 'get'
+  })
+}
+
+// 新增账号：{username,password,useLimit,enable,sort,description}
+export function addClientPlatformAccount(id, data) {
+  return request({
+    url: base() + '/client-platforms/' + id + '/accounts',
+    method: 'post',
+    data: data
+  })
+}
+
+// 修改账号（password 为空保持原值）
+export function updateClientPlatformAccount(id, accountId, data) {
+  return request({
+    url: base() + '/client-platforms/' + id + '/accounts/' + accountId,
+    method: 'put',
+    data: data
+  })
+}
+
+// 删除账号
+export function deleteClientPlatformAccount(id, accountId) {
+  return request({
+    url: base() + '/client-platforms/' + id + '/accounts/' + accountId,
+    method: 'delete'
+  })
+}
+
+// ---- 登录历史 / 会话 / 命令 ----
+
+// 登录历史：pageNum,pageSize
+export function listClientPlatformLoginHistory(id, query) {
+  return request({
+    url: base() + '/client-platforms/' + id + '/login-history',
+    method: 'get',
+    params: query
+  })
+}
+
+// 会话状态（含 commands）
+export function getClientPlatformSession(id) {
+  return request({
+    url: base() + '/client-platforms/' + id + '/session',
+    method: 'get'
+  })
+}
+
+// 命令列表：pageNum,pageSize
+export function listClientPlatformCommands(id, query) {
+  return request({
+    url: base() + '/client-platforms/' + id + '/commands',
+    method: 'get',
+    params: query
+  })
+}
+
+// 下发/排队命令：{cmdType,payload?,traceId?}
+export function createClientPlatformCommand(id, data) {
+  return request({
+    url: base() + '/client-platforms/' + id + '/commands',
+    method: 'post',
+    data: data
+  })
+}
+
 // ==================== 上报车辆 /vehicles ====================
 
 // 分页查询上报车辆：pageNum,pageSize,vin,modelCode,terminalId,regionCode,accessStatus,reportStatus
@@ -129,7 +241,7 @@ export function listVehicles(query) {
   })
 }
 
-// 车辆详情：基础+准入+目标关联+最近采样/接收/转发/确认时间+异常原因+准入/目标历史
+// 车辆详情：基础+准入+目标关联（客户端平台实例）+最近时间+异常原因+历史
 export function getVehicle(vin) {
   return request({
     url: base() + '/vehicles/' + vin,
@@ -137,7 +249,7 @@ export function getVehicle(vin) {
   })
 }
 
-// 新增/登记车辆准入
+// 新增/登记车辆准入（clientPlatformIds 兼容 targetIds）
 export function addVehicle(data) {
   return request({
     url: base() + '/vehicles',
@@ -159,6 +271,32 @@ export function updateVehicle(vin, data) {
 export function getVehicleHistory(vin, query) {
   return request({
     url: base() + '/vehicles/' + vin + '/history',
+    method: 'get',
+    params: query
+  })
+}
+
+// 最新状态（RS-C04，权限 iov:rsms:vehicle:query）
+export function getVehicleLatestState(vin) {
+  return request({
+    url: base() + '/vehicles/' + vin + '/latest-state',
+    method: 'get'
+  })
+}
+
+// 时间范围轨迹（RS-C04，权限 iov:rsms:vehicle:query）
+export function getVehicleTrajectory(vin, query) {
+  return request({
+    url: base() + '/vehicles/' + vin + '/trajectory',
+    method: 'get',
+    params: query
+  })
+}
+
+// 时间范围能源数据（RS-C04，权限 iov:rsms:vehicle:query）
+export function getVehicleEnergy(vin, query) {
+  return request({
+    url: base() + '/vehicles/' + vin + '/energy',
     method: 'get',
     params: query
   })
@@ -279,7 +417,7 @@ export function listReports(query) {
   })
 }
 
-// 检测报告详情
+// 检测报告详情（含 items 子项）
 export function getReport(id) {
   return request({
     url: base() + '/reports/' + id,
@@ -287,7 +425,7 @@ export function getReport(id) {
   })
 }
 
-// 新增检测报告（perm add）
+// 新增检测报告（perm add，body 支持 items 数组）
 export function addReport(data) {
   return request({
     url: base() + '/reports',
@@ -296,7 +434,7 @@ export function addReport(data) {
   })
 }
 
-// 修改检测报告（perm edit）
+// 修改检测报告（perm edit，body 支持 items 数组）
 export function updateReport(id, data) {
   return request({
     url: base() + '/reports/' + id,
@@ -336,3 +474,8 @@ export function getOpsOverview() {
 // 别名，便于调用方使用语义化名称
 export const createResendTask = addResendTask
 export const getRsmsOpsOverview = getOpsOverview
+export const getClientPlatformAccounts = listClientPlatformAccounts
+export const createClientPlatformAccount = addClientPlatformAccount
+export const getClientPlatformLoginHistory = listClientPlatformLoginHistory
+export const getClientPlatformCommands = listClientPlatformCommands
+export const sendClientPlatformCommand = createClientPlatformCommand

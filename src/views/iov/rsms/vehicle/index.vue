@@ -93,6 +93,9 @@
           <el-tag :type="reportStatusTagType(scope.row.reportStatus)" size="mini">{{ reportStatusLabel(scope.row.reportStatus) }}</el-tag>
         </template>
       </el-table-column>
+      <el-table-column :label="$t('rsms.vehicle.clientPlatformIds')" min-width="190" show-overflow-tooltip>
+        <template slot-scope="scope">{{ clientPlatformsText(scope.row) }}</template>
+      </el-table-column>
       <el-table-column :label="$t('rsms.vehicle.lastReceiveTime')" width="160" align="center">
         <template slot-scope="scope">{{ formatTime(scope.row.lastReceiveTime) }}</template>
       </el-table-column>
@@ -154,8 +157,17 @@
 
           <div class="section-title">{{ $t('rsms.vehicle.targetInfo') }}</div>
           <el-table :data="targetAssociations" size="mini" border :empty-text="$t('rsms.vehicle.noTarget')">
-            <el-table-column label="目标平台" min-width="140">
-              <template slot-scope="scope">{{ targetLabel(scope.row) }}</template>
+            <el-table-column :label="$t('rsms.vehicle.clientPlatformId')" width="110" align="center">
+              <template slot-scope="scope">{{ safeText(scope.row.clientPlatformId || scope.row.targetId || scope.row.id) }}</template>
+            </el-table-column>
+            <el-table-column :label="$t('rsms.vehicle.clientPlatformCode')" min-width="130" show-overflow-tooltip>
+              <template slot-scope="scope">{{ safeText(scope.row.clientPlatformCode || scope.row.code) }}</template>
+            </el-table-column>
+            <el-table-column :label="$t('rsms.vehicle.uniqueCode')" min-width="140" show-overflow-tooltip>
+              <template slot-scope="scope">{{ safeText(scope.row.uniqueCode) }}</template>
+            </el-table-column>
+            <el-table-column :label="$t('rsms.vehicle.serverPlatformCode')" min-width="140" show-overflow-tooltip>
+              <template slot-scope="scope">{{ safeText(scope.row.serverPlatformCode) }} / {{ safeText(scope.row.serverPlatformName) }}</template>
             </el-table-column>
             <el-table-column label="协议版本" width="140" align="center">
               <template slot-scope="scope">{{ protocolVersionLabel(scope.row.protocolVersion) }}</template>
@@ -167,6 +179,36 @@
               <template slot-scope="scope">{{ formatTime(scope.row.effectiveFrom) }}</template>
             </el-table-column>
           </el-table>
+
+          <div class="section-title">{{ $t('rsms.vehicle.regulatoryData') }}</div>
+          <div class="query-actions">
+            <el-button size="mini" :loading="dataQueryLoading" @click="handleLatestState">{{ $t('rsms.vehicle.latestState') }}</el-button>
+            <el-date-picker
+              v-model="dataTimeRange"
+              size="mini"
+              style="width: 330px"
+              value-format="yyyy-MM-dd HH:mm:ss"
+              :default-time="['00:00:00', '23:59:59']"
+              type="datetimerange"
+              range-separator="-"
+              :start-placeholder="$t('rsms.common.startTime')"
+              :end-placeholder="$t('rsms.common.endTime')"
+            />
+            <el-button size="mini" :loading="dataQueryLoading" @click="handleTrajectory">{{ $t('rsms.vehicle.trajectory') }}</el-button>
+            <el-button size="mini" :loading="dataQueryLoading" @click="handleEnergy">{{ $t('rsms.vehicle.energy') }}</el-button>
+          </div>
+          <el-alert v-if="dataQueryError" :title="dataQueryError" type="warning" show-icon :closable="false" class="rsms-error" />
+          <el-descriptions :column="1" border size="small" class="data-block">
+            <el-descriptions-item :label="$t('rsms.vehicle.latestState')">
+              <pre class="json-block">{{ prettyJson(latestState) }}</pre>
+            </el-descriptions-item>
+            <el-descriptions-item :label="$t('rsms.vehicle.trajectory')">
+              <pre class="json-block">{{ prettyJson(trajectoryData) }}</pre>
+            </el-descriptions-item>
+            <el-descriptions-item :label="$t('rsms.vehicle.energy')">
+              <pre class="json-block">{{ prettyJson(energyData) }}</pre>
+            </el-descriptions-item>
+          </el-descriptions>
 
           <div class="section-title">{{ $t('rsms.vehicle.recentInfo') }}</div>
           <el-descriptions :column="1" border size="small">
@@ -246,8 +288,22 @@
             placeholder="请选择生效时间"
           />
         </el-form-item>
-        <el-form-item :label="$t('rsms.vehicle.targetIds')" prop="targetIds">
-          <el-input v-model="form.targetIds" type="textarea" :rows="2" :placeholder="$t('rsms.vehicle.targetPlaceholder')" />
+        <el-form-item :label="$t('rsms.vehicle.clientPlatformIds')" prop="clientPlatformIds">
+          <el-select
+            v-model="form.clientPlatformIds"
+            multiple
+            filterable
+            style="width: 100%"
+            :placeholder="$t('rsms.vehicle.targetPlaceholder')"
+          >
+            <el-option
+              v-for="item in clientPlatformOptions"
+              :key="String(item.id)"
+              :label="clientPlatformOptionLabel(item)"
+              :value="item.id"
+            />
+          </el-select>
+          <div class="form-tip">{{ $t('rsms.vehicle.targetTip') }}</div>
         </el-form-item>
       </el-form>
       <div slot="footer" class="dialog-footer">
@@ -268,7 +324,11 @@ import {
   addVehicle,
   updateVehicle,
   getVehicleHistory,
+  getVehicleLatestState,
+  getVehicleTrajectory,
+  getVehicleEnergy,
   exportVehicles,
+  listClientPlatforms,
   getOpsOverview
 } from '@/api/iov/rsms'
 import {
@@ -284,6 +344,8 @@ import {
   validateVehicleForm,
   normalizeOpsOverview,
   normalizeIdList,
+  applyTimeRange,
+  targetDisplay,
   accessStatusLabel,
   accessStatusTagType,
   reportStatusLabel,
@@ -291,8 +353,18 @@ import {
   protocolVersionLabel,
   toCsv,
   csvFileName,
+  prettyJson,
   safeText
 } from '@/utils/iov/rsms'
+
+function toTargetIdList(value) {
+  return normalizeIdList(value).map(item => {
+    if (typeof item === 'number') return item
+    const text = String(item).trim()
+    if (/^\d+$/.test(text)) return Number(text)
+    return text
+  })
+}
 
 function defaultForm() {
   return {
@@ -306,7 +378,9 @@ function defaultForm() {
     protocolVersion: '2025',
     accessStatus: 'PENDING',
     effectiveFrom: '',
-    targetIds: ''
+    clientPlatformIds: [],
+    targetIds: '',
+    rowVersion: undefined
   }
 }
 
@@ -328,6 +402,13 @@ export default {
       accessStatusOptions: VEHICLE_ACCESS_STATUS_OPTIONS,
       reportStatusOptions: REPORT_STATUS_OPTIONS,
       protocolVersionOptions: PROTOCOL_VERSION_OPTIONS,
+      clientPlatformOptions: [],
+      latestState: null,
+      trajectoryData: null,
+      energyData: null,
+      dataTimeRange: [],
+      dataQueryLoading: false,
+      dataQueryError: '',
       queryParams: {
         pageNum: 1,
         pageSize: 20,
@@ -384,6 +465,7 @@ export default {
   },
   created() {
     this.getOverview()
+    this.loadClientPlatformOptions()
     this.getList()
   },
   methods: {
@@ -400,8 +482,85 @@ export default {
     },
     targetLabel(row) {
       if (!row) return '--'
-      if (typeof row === 'string' || typeof row === 'number') return String(row)
-      return row.targetName || row.name || row.targetId || row.id || '--'
+      if (typeof row === 'string' || typeof row === 'number') {
+        const matched = this.clientPlatformOptions.find(item => String(item.id) === String(row))
+        return matched ? targetDisplay(matched) : String(row)
+      }
+      return targetDisplay(row)
+    },
+    clientPlatformOptionLabel(item) {
+      if (!item) return ''
+      const unique = item.uniqueCode || item.clientPlatformCode || item.code || item.id
+      const platform = item.serverPlatformCode || item.serverPlatformName || ''
+      return platform ? unique + ' / ' + platform : String(unique)
+    },
+    clientPlatformsText(row) {
+      if (!row) return '--'
+      const targets = row.targets || row.targetAssociations || row.vehicleTargets
+      if (Array.isArray(targets) && targets.length > 0) {
+        return targets.map(item => this.targetLabel(item)).join('；')
+      }
+      if (row.clientPlatformCodes) return String(row.clientPlatformCodes)
+      if (row.uniqueCode || row.clientPlatformCode || row.clientPlatformId) return targetDisplay(row)
+      const ids = row.clientPlatformIds || row.targetIds
+      if (Array.isArray(ids) && ids.length > 0) {
+        return ids.map(id => this.targetLabel(id)).join('；')
+      }
+      return '--'
+    },
+    loadClientPlatformOptions() {
+      listClientPlatforms({ pageNum: 1, pageSize: 200 }).then(response => {
+        this.clientPlatformOptions = normalizePageResponse(response).records
+      }).catch(() => {
+        this.clientPlatformOptions = []
+      })
+    },
+    buildDataRangeQuery() {
+      const query = {}
+      applyTimeRange(query, this.dataTimeRange, 'startTime', 'endTime')
+      return cleanQueryParams(query)
+    },
+    handleLatestState() {
+      const vin = this.currentVin || this.detail.vin
+      if (!vin) return
+      this.dataQueryLoading = true
+      this.dataQueryError = ''
+      getVehicleLatestState(vin).then(response => {
+        this.latestState = unwrapApiData(response) || null
+      }).catch(err => {
+        this.latestState = null
+        this.dataQueryError = (err && err.message) || this.$t('rsms.common.loadFailed')
+      }).finally(() => {
+        this.dataQueryLoading = false
+      })
+    },
+    handleTrajectory() {
+      const vin = this.currentVin || this.detail.vin
+      if (!vin) return
+      this.dataQueryLoading = true
+      this.dataQueryError = ''
+      getVehicleTrajectory(vin, this.buildDataRangeQuery()).then(response => {
+        this.trajectoryData = unwrapApiData(response) || []
+      }).catch(err => {
+        this.trajectoryData = null
+        this.dataQueryError = (err && err.message) || this.$t('rsms.common.loadFailed')
+      }).finally(() => {
+        this.dataQueryLoading = false
+      })
+    },
+    handleEnergy() {
+      const vin = this.currentVin || this.detail.vin
+      if (!vin) return
+      this.dataQueryLoading = true
+      this.dataQueryError = ''
+      getVehicleEnergy(vin, this.buildDataRangeQuery()).then(response => {
+        this.energyData = unwrapApiData(response) || []
+      }).catch(err => {
+        this.energyData = null
+        this.dataQueryError = (err && err.message) || this.$t('rsms.common.loadFailed')
+      }).finally(() => {
+        this.dataQueryLoading = false
+      })
     },
     buildQuery() {
       return cleanQueryParams(this.queryParams)
@@ -476,6 +635,11 @@ export default {
       this.detailOpen = true
       this.detail = {}
       this.history = {}
+      this.latestState = null
+      this.trajectoryData = null
+      this.energyData = null
+      this.dataTimeRange = []
+      this.dataQueryError = ''
       this.loadVehicleDetail(row.vin)
     },
     handleAdd() {
@@ -498,9 +662,10 @@ export default {
       this.form.protocolVersion = row.protocolVersion || '2025'
       this.form.accessStatus = row.accessStatus || 'PENDING'
       this.form.effectiveFrom = row.effectiveFrom ? (this.parseTime(row.effectiveFrom, '{y}-{m}-{d} {h}:{i}:{s}') || '') : ''
-      this.form.targetIds = normalizeIdList(row.targetIds).join(',')
+      this.form.clientPlatformIds = toTargetIdList(row.clientPlatformIds || row.targetIds)
       this.formTitle = this.$t('rsms.vehicle.editTitle')
       this.open = true
+      if (this.clientPlatformOptions.length === 0) this.loadClientPlatformOptions()
       this.submitLoading = true
       getVehicle(row.vin).then(response => {
         const data = unwrapApiData(response) || {}
@@ -512,10 +677,14 @@ export default {
         this.form.protocolVersion = data.protocolVersion || this.form.protocolVersion
         this.form.accessStatus = data.accessStatus || this.form.accessStatus
         this.form.effectiveFrom = data.effectiveFrom ? (this.parseTime(data.effectiveFrom, '{y}-{m}-{d} {h}:{i}:{s}') || this.form.effectiveFrom) : this.form.effectiveFrom
-        const targets = data.targetIds || (data.targets || []).map(item => {
-          return typeof item === 'object' ? (item.targetId || item.id) : item
+        const targets = data.clientPlatformIds || data.targetIds || (data.targets || []).map(item => {
+          if (item && typeof item === 'object') {
+            return item.clientPlatformId !== undefined ? item.clientPlatformId : (item.targetId !== undefined ? item.targetId : item.id)
+          }
+          return item
         })
-        this.form.targetIds = normalizeIdList(targets).join(',')
+        this.form.clientPlatformIds = toTargetIdList(targets)
+        if (data.rowVersion !== undefined && data.rowVersion !== null) this.form.rowVersion = data.rowVersion
       }).catch(() => {}).finally(() => {
         this.submitLoading = false
       })
@@ -623,5 +792,29 @@ export default {
 }
 .section-title:first-child {
   margin-top: 0;
+}
+.query-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.data-block {
+  margin-top: 8px;
+}
+.json-block {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-size: 12px;
+  max-height: 160px;
+  overflow: auto;
+}
+.form-tip {
+  color: #909399;
+  font-size: 12px;
+  line-height: 20px;
+  margin-top: 4px;
 }
 </style>
