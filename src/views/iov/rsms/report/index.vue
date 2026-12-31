@@ -588,6 +588,7 @@ export default {
           return
         }
         const columns = REPORT_EXPORT_COLUMNS.map(col => {
+          if (col.key === 'standardVersion') return Object.assign({}, col, { formatter: protocolVersionLabel })
           if (col.key === 'reportType') return Object.assign({}, col, { formatter: reportTypeLabel })
           if (col.key === 'result') return Object.assign({}, col, { formatter: reportResultLabel })
           return col

@@ -783,7 +783,14 @@ export default {
           this.$modal.msgWarning(this.$t('rsms.common.exportEmpty'))
           return
         }
-        const csv = toCsv(VEHICLE_EXPORT_COLUMNS, rows)
+        const columns = VEHICLE_EXPORT_COLUMNS.map(col => {
+          if (col.key === 'powerType') return Object.assign({}, col, { formatter: value => formatPowerTypeLabel(value) })
+          if (col.key === 'protocolVersion') return Object.assign({}, col, { formatter: protocolVersionLabel })
+          if (col.key === 'accessStatus') return Object.assign({}, col, { formatter: accessStatusLabel })
+          if (col.key === 'reportStatus') return Object.assign({}, col, { formatter: reportStatusLabel })
+          return col
+        })
+        const csv = toCsv(columns, rows)
         saveAs(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), csvFileName('rsms_vehicles'))
         this.$modal.msgSuccess(this.$t('rsms.common.exportSuccess'))
       }).catch(() => {}).finally(() => {

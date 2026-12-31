@@ -11,7 +11,9 @@
         </el-select>
       </el-form-item>
       <el-form-item :label="$t('rsms.alarm.alarmType')" prop="alarmType">
-        <el-input v-model="queryParams.alarmType" placeholder="报警类型" clearable style="width: 140px" />
+        <el-select v-model="queryParams.alarmType" :placeholder="$t('rsms.common.selectPlaceholder')" clearable style="width: 170px">
+          <el-option v-for="item in alarmTypeOptions" :key="item.value" :label="item.label" :value="item.value" />
+        </el-select>
       </el-form-item>
       <el-form-item :label="$t('rsms.alarm.occurTime')">
         <el-date-picker
@@ -80,7 +82,11 @@
           <el-tag :type="alarmLevelTagType(scope.row.level)" size="mini">{{ alarmLevelLabel(scope.row.level) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('rsms.alarm.alarmType')" prop="alarmType" min-width="140" show-overflow-tooltip />
+      <el-table-column :label="$t('rsms.alarm.alarmType')" min-width="150" show-overflow-tooltip>
+        <template slot-scope="scope">
+          <el-tag :type="alarmTypeTagType(scope.row.alarmType)" size="mini">{{ alarmTypeLabel(scope.row.alarmType) }}</el-tag>
+        </template>
+      </el-table-column>
       <el-table-column :label="$t('rsms.alarm.occurTime')" width="160" align="center">
         <template slot-scope="scope">{{ formatTime(scope.row.occurTime) }}</template>
       </el-table-column>
@@ -140,7 +146,7 @@
             <el-descriptions-item label="报警ID">{{ safeText(detail.id || currentId) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.alarm.vin')">{{ safeText(detail.vin) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.alarm.level')">{{ alarmLevelLabel(detail.level) }}</el-descriptions-item>
-            <el-descriptions-item :label="$t('rsms.alarm.alarmType')">{{ safeText(detail.alarmType) }}</el-descriptions-item>
+            <el-descriptions-item :label="$t('rsms.alarm.alarmType')">{{ alarmTypeLabel(detail.alarmType) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.alarm.occurTime')">{{ formatTime(detail.occurTime) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.alarm.clearTime')">{{ formatTime(detail.clearTime) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.alarm.deliveryStatus')">{{ deliveryStatusLabel(detail.deliveryStatus) }}</el-descriptions-item>
@@ -221,6 +227,7 @@ import {
 } from '@/api/iov/rsms'
 import {
   ALARM_LEVEL_OPTIONS,
+  ALARM_TYPE_OPTIONS,
   DELIVERY_STATUS_OPTIONS,
   HANDLED_OPTIONS,
   ALARM_EXPORT_COLUMNS,
@@ -233,6 +240,8 @@ import {
   validateAlarmHandleForm,
   alarmLevelLabel,
   alarmLevelTagType,
+  alarmTypeLabel,
+  alarmTypeTagType,
   deliveryStatusLabel,
   deliveryStatusTagType,
   handledLabel,
@@ -270,6 +279,7 @@ export default {
       occurRange: [],
       clearRange: [],
       levelOptions: ALARM_LEVEL_OPTIONS,
+      alarmTypeOptions: ALARM_TYPE_OPTIONS,
       deliveryStatusOptions: DELIVERY_STATUS_OPTIONS,
       handledOptions: HANDLED_OPTIONS,
       queryParams: {
@@ -318,6 +328,8 @@ export default {
   methods: {
     alarmLevelLabel,
     alarmLevelTagType,
+    alarmTypeLabel,
+    alarmTypeTagType,
     deliveryStatusLabel,
     deliveryStatusTagType,
     handledLabel,
@@ -441,6 +453,7 @@ export default {
         }
         const columns = ALARM_EXPORT_COLUMNS.map(col => {
           if (col.key === 'level') return Object.assign({}, col, { formatter: alarmLevelLabel })
+          if (col.key === 'alarmType') return Object.assign({}, col, { formatter: alarmTypeLabel })
           if (col.key === 'deliveryStatus') return Object.assign({}, col, { formatter: deliveryStatusLabel })
           if (col.key === 'handled') return Object.assign({}, col, { formatter: handledLabel })
           return col

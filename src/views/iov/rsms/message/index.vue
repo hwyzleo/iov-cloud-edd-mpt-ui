@@ -179,7 +179,9 @@
 
           <div class="section-title">{{ $t('rsms.message.validationInfo') }}</div>
           <el-descriptions :column="1" border size="small">
-            <el-descriptions-item label="校验状态">{{ safeText(detail.validationStatus) }}</el-descriptions-item>
+            <el-descriptions-item label="校验状态">
+              <el-tag :type="validationStatusTagType(detail.validationStatus)" size="mini">{{ validationStatusLabel(detail.validationStatus) }}</el-tag>
+            </el-descriptions-item>
             <el-descriptions-item label="校验结果">{{ detail.checksumValid === undefined ? '--' : (detail.checksumValid ? '通过' : '失败') }}</el-descriptions-item>
             <el-descriptions-item label="异常信息">{{ safeText(detail.anomalyMessage || detail.anomaly || detail.errorMessage || detail.validationMessage) }}</el-descriptions-item>
           </el-descriptions>
@@ -289,7 +291,9 @@
       </el-form>
       <el-alert v-if="resendListError" :title="resendListError" type="error" show-icon :closable="false" class="rsms-error" />
       <el-table v-loading="resendListLoading" :data="resendList" :empty-text="$t('rsms.common.noData')" border size="mini">
-        <el-table-column label="任务ID" prop="id" width="140" show-overflow-tooltip />
+        <el-table-column label="任务ID" min-width="140" show-overflow-tooltip>
+          <template slot-scope="scope">{{ safeText(scope.row.taskId || scope.row.id) }}</template>
+        </el-table-column>
         <el-table-column :label="$t('rsms.message.vin')" prop="vin" width="160" show-overflow-tooltip />
         <el-table-column :label="$t('rsms.message.resendStatus')" width="110" align="center">
           <template slot-scope="scope">
@@ -326,7 +330,7 @@
         <el-alert v-if="resendDetailError" :title="resendDetailError" type="error" show-icon :closable="false" class="rsms-error" />
         <template v-else>
           <el-descriptions :column="2" border size="small">
-            <el-descriptions-item label="任务ID">{{ safeText(resendDetail.id) }}</el-descriptions-item>
+            <el-descriptions-item label="任务ID">{{ safeText(resendDetail.taskId || resendDetail.id) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.message.vin')">{{ safeText(resendDetail.vin) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.message.resendStatus')">{{ resendStatusLabel(resendDetail.status) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.common.reason')">{{ safeText(resendDetail.reason) }}</el-descriptions-item>
@@ -387,6 +391,8 @@ import {
   deliveryStatusTagType,
   fieldSourceLabel,
   fieldSourceTagType,
+  validationStatusLabel,
+  validationStatusTagType,
   resendStatusLabel,
   resendStatusTagType,
   resendItemResultLabel,
@@ -505,18 +511,21 @@ export default {
     resendResultSummary() {
       const result = this.resendResult || {}
       const items = this.resendResultItems
-      const success = result.successCount !== undefined ? result.successCount : items.filter(i => (i.result || i.status) === 'SUCCESS').length
-      const failed = result.failedCount !== undefined ? result.failedCount : items.filter(i => (i.result || i.status) === 'FAILED').length
-      const notAllowed = result.notAllowedCount !== undefined ? result.notAllowedCount : items.filter(i => ['NOT_ALLOWED', 'OUT_OF_RANGE'].indexOf(i.result || i.status) >= 0).length
-      const parts = ['成功 ' + success, '失败 ' + failed, '不可补范围 ' + notAllowed]
+      const statusOf = item => item && (item.result || item.status)
+      const success = result.successCount !== undefined ? result.successCount : items.filter(i => statusOf(i) === 'ACKED').length
+      const failed = result.failedCount !== undefined ? result.failedCount : items.filter(i => ['ACKED', 'SENT', 'UNKNOWN', 'NOT_RESENDABLE'].indexOf(statusOf(i)) < 0).length
+      const notResendable = result.notResendableCount !== undefined ? result.notResendableCount
+        : (result.notAllowedCount !== undefined ? result.notAllowedCount : items.filter(i => statusOf(i) === 'NOT_RESENDABLE').length)
+      const parts = ['成功 ' + success, '失败 ' + failed, '不可补范围 ' + notResendable]
       if (result.message) parts.unshift(result.message)
       return parts.join('；')
     },
     resendResultType() {
       const result = this.resendResult || {}
       const items = this.resendResultItems
-      const hasFailed = items.some(i => ['FAILED', 'NOT_ALLOWED', 'OUT_OF_RANGE'].indexOf(i.result || i.status) >= 0) ||
-        result.status === 'FAILED' || result.status === 'PARTIAL'
+      const statusOf = item => item && (item.result || item.status)
+      const hasFailed = items.some(i => statusOf(i) !== 'ACKED') ||
+        ['FAILED', 'PARTIAL_SUCCESS', 'NO_RESENDABLE', 'RUNNING', 'PENDING'].indexOf(result.status) >= 0
       return hasFailed ? 'warning' : 'success'
     },
     resendDetailItems() {
@@ -538,6 +547,8 @@ export default {
     resendStatusTagType,
     resendItemResultLabel,
     resendItemResultTagType,
+    validationStatusLabel,
+    validationStatusTagType,
     safeText,
     targetLabel(row) {
       return targetDisplay(row)
@@ -693,7 +704,7 @@ export default {
       this.resendDetailLoading = true
       this.resendDetailError = ''
       this.resendDetail = {}
-      getResendTask(row.id).then(response => {
+      getResendTask(row.id || row.taskId).then(response => {
         this.resendDetail = unwrapApiData(response) || {}
       }).catch(err => {
         this.resendDetailError = (err && err.message) || this.$t('rsms.common.loadFailed')
@@ -712,6 +723,9 @@ export default {
         const columns = MESSAGE_EXPORT_COLUMNS.map(col => {
           if (col.key === 'messageType') {
             return Object.assign({}, col, { formatter: messageTypeLabel })
+          }
+          if (col.key === 'protocolVersion') {
+            return Object.assign({}, col, { formatter: protocolVersionLabel })
           }
           if (col.key === 'deliveryStatus') {
             return Object.assign({}, col, { formatter: deliveryStatusLabel })

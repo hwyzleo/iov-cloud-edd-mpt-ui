@@ -240,10 +240,10 @@
           <el-input v-model="form.uniqueCode" maxlength="255" />
         </el-form-item>
         <el-form-item :label="$t('rsms.clientPlatform.collectFrequency')" prop="collectFrequency">
-          <el-input-number v-model="form.collectFrequency" :min="0" controls-position="right" style="width: 200px" />
+          <el-input-number v-model="form.collectFrequency" :min="1" :max="32767" controls-position="right" style="width: 200px" />
         </el-form-item>
         <el-form-item :label="$t('rsms.clientPlatform.reportFrequency')" prop="reportFrequency">
-          <el-input-number v-model="form.reportFrequency" :min="0" controls-position="right" style="width: 200px" />
+          <el-input-number v-model="form.reportFrequency" :min="1" :max="32767" controls-position="right" style="width: 200px" />
         </el-form-item>
         <el-form-item :label="$t('rsms.clientPlatform.encryptType')" prop="encryptType">
           <el-select v-model="form.encryptType" style="width: 100%">

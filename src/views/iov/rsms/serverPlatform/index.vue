@@ -69,7 +69,9 @@
       </el-table-column>
       <el-table-column :label="$t('rsms.serverPlatform.url')" prop="url" min-width="190" show-overflow-tooltip />
       <el-table-column :label="$t('rsms.serverPlatform.port')" prop="port" width="80" align="center" />
-      <el-table-column :label="$t('rsms.serverPlatform.protocol')" prop="protocol" width="120" align="center" />
+      <el-table-column :label="$t('rsms.serverPlatform.protocol')" width="150" align="center">
+        <template slot-scope="scope">{{ protocolLabel(scope.row.protocol) }}</template>
+      </el-table-column>
       <el-table-column :label="$t('rsms.serverPlatform.readWriteSync')" width="110" align="center">
         <template slot-scope="scope">
           <el-tag :type="isEnabled(scope.row.readWriteSync) ? 'success' : 'info'" size="mini">
@@ -173,7 +175,7 @@
           </el-descriptions-item>
           <el-descriptions-item :label="$t('rsms.serverPlatform.url')">{{ safeText(detail.url) }}</el-descriptions-item>
           <el-descriptions-item :label="$t('rsms.serverPlatform.port')">{{ safeText(detail.port) }}</el-descriptions-item>
-          <el-descriptions-item :label="$t('rsms.serverPlatform.protocol')">{{ safeText(detail.protocol) }}</el-descriptions-item>
+          <el-descriptions-item :label="$t('rsms.serverPlatform.protocol')">{{ protocolLabel(detail.protocol) }}</el-descriptions-item>
           <el-descriptions-item :label="$t('rsms.serverPlatform.readWriteSync')">{{ yesNoLabel(detail.readWriteSync) }}</el-descriptions-item>
           <el-descriptions-item :label="$t('rsms.serverPlatform.heartbeat')">{{ yesNoLabel(detail.heartbeat) }}</el-descriptions-item>
           <el-descriptions-item :label="$t('rsms.serverPlatform.description')">{{ safeText(detail.description) }}</el-descriptions-item>
@@ -243,7 +245,9 @@
           <el-input-number v-model="form.port" :min="1" :max="65535" controls-position="right" style="width: 200px" />
         </el-form-item>
         <el-form-item :label="$t('rsms.serverPlatform.protocol')" prop="protocol">
-          <el-input v-model="form.protocol" :placeholder="$t('rsms.serverPlatform.protocolPlaceholder')" maxlength="64" />
+          <el-select v-model="form.protocol" style="width: 100%">
+            <el-option v-for="item in protocolOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
         </el-form-item>
         <el-form-item :label="$t('rsms.serverPlatform.readWriteSync')" prop="readWriteSync">
           <el-switch v-model="form.readWriteSync" />
@@ -336,6 +340,8 @@ import {
   ENABLED_OPTIONS,
   ACCESS_STATUS_OPTIONS,
   SERVER_PLATFORM_TYPE_OPTIONS,
+  PROTOCOL_VERSION_OPTIONS,
+  normalizeProtocolVersion,
   normalizePageResponse,
   unwrapApiData,
   cleanQueryParams,
@@ -347,6 +353,7 @@ import {
   accessStatusTagType,
   serverPlatformTypeLabel,
   serverPlatformTypeTagType,
+  protocolLabel,
   runStateLabel,
   runStateTagType,
   connectivityResult,
@@ -404,6 +411,7 @@ export default {
       enabledOptions: ENABLED_OPTIONS,
       accessStatusOptions: ACCESS_STATUS_OPTIONS,
       typeOptions: SERVER_PLATFORM_TYPE_OPTIONS,
+      protocolOptions: PROTOCOL_VERSION_OPTIONS,
       queryParams: {
         pageNum: 1,
         pageSize: 20,
@@ -449,6 +457,7 @@ export default {
     enabledLabel,
     accessStatusLabel,
     accessStatusTagType,
+    protocolLabel,
     serverPlatformTypeLabel,
     serverPlatformTypeTagType,
     runStateLabel,
@@ -559,7 +568,7 @@ export default {
         this.form.type = data.type !== undefined && data.type !== null ? Number(data.type) : 1
         this.form.url = data.url || ''
         this.form.port = data.port !== undefined && data.port !== null ? Number(data.port) : 8080
-        this.form.protocol = data.protocol || ''
+        this.form.protocol = normalizeProtocolVersion(data.protocol || '2025')
         this.form.readWriteSync = normalizeBoolean(data.readWriteSync, false)
         this.form.heartbeat = normalizeBoolean(data.heartbeat, true)
         this.form.description = data.description || ''

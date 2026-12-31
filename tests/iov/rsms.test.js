@@ -57,6 +57,47 @@ const {
   normalizePowerTypeValue,
   isPowerTypeValid,
   powerTypeLabel,
+  ACCESS_STATUS_OPTIONS,
+  VEHICLE_ACCESS_STATUS_OPTIONS,
+  REPORT_STATUS_OPTIONS,
+  DELIVERY_STATUS_OPTIONS,
+  RESEND_STATUS_OPTIONS,
+  RESEND_ITEM_STATUS_OPTIONS,
+  COMMAND_TYPE_OPTIONS,
+  COMMAND_TYPE_MAP,
+  ALARM_TYPE_OPTIONS,
+  ALARM_TYPE_MAP,
+  VALIDATION_STATUS_OPTIONS,
+  REPORT_TYPE_OPTIONS,
+  REPORT_RESULT_OPTIONS,
+  ENCRYPT_TYPE_OPTIONS,
+  SESSION_STATE_OPTIONS,
+  COMMAND_STATUS_OPTIONS,
+  ALARM_LEVEL_OPTIONS,
+  HANDLED_OPTIONS,
+  ENABLED_OPTIONS,
+  PLATFORM_TYPE_OPTIONS,
+  PLATFORM_TYPE_MAP,
+  SERVER_PLATFORM_TYPE_OPTIONS,
+  SERVER_PLATFORM_TYPE_MAP,
+  MESSAGE_TYPE_OPTIONS,
+  PROTOCOL_VERSION_OPTIONS,
+  accessStatusLabel,
+  accessStatusTagType,
+  reportStatusLabel,
+  reportStatusTagType,
+  deliveryStatusTagType,
+  resendStatusTagType,
+  resendItemResultTagType,
+  alarmTypeLabel,
+  alarmTypeTagType,
+  validationStatusLabel,
+  validationStatusTagType,
+  platformTypeLabel,
+  normalizeProtocolVersion,
+  isProtocolVersionValid,
+  normalizeAccessStatusValue,
+  isAccessStatusValid,
   buildResendPayload,
   validateResendForm,
   buildAlarmHandlePayload,
@@ -865,11 +906,11 @@ test('报警处理 payload：{handled,note} 且校验备注，补报结果文案
   assert.deepEqual(buildAlarmHandlePayload({ handled: 'false', note: '误报' }), { handled: false, note: '误报' })
   assert.equal(validateAlarmHandleForm({ handled: true, note: '' }), '请输入处理说明')
   assert.equal(validateAlarmHandleForm({ handled: false, note: '已确认误报' }), '')
-  assert.equal(resendItemResultLabel('SUCCESS'), '成功')
+  assert.equal(resendItemResultLabel('ACKED'), '已确认')
   assert.equal(resendItemResultLabel('FAILED'), '失败')
-  assert.equal(resendItemResultLabel('NOT_ALLOWED'), '不可补范围')
-  assert.equal(resendItemResultLabel('OUT_OF_RANGE'), '不可补范围')
-  assert.equal(resendStatusLabel('PARTIAL'), '部分成功')
+  assert.equal(resendItemResultLabel('NOT_RESENDABLE'), '不可补范围')
+  assert.equal(resendStatusLabel('PARTIAL_SUCCESS'), '部分成功')
+  assert.equal(resendStatusLabel('COMPLETED'), '已完成')
 })
 
 test('检测报告 payload 与校验：INTERNAL/PLATFORM_JOINT/THIRD_PARTY 明确区分，支持 items 子项', () => {
@@ -1279,6 +1320,335 @@ test('国标检测报告页面：筛选、表单字段、报告类型区分、it
   assert.ok(source.includes('INTERNAL'))
   assert.ok(source.includes('PLATFORM_JOINT'))
   assert.ok(source.includes('THIRD_PARTY'))
+})
+
+// ==================== 后端枚举全量对齐 ====================
+
+test('枚举 OPTIONS 值与后端完全一致、无重复 value/label', () => {
+  const cases = [
+    ['ACCESS_STATUS', ACCESS_STATUS_OPTIONS, ['APPROVED', 'PENDING', 'REVOKED', 'SUSPENDED']],
+    ['VEHICLE_ACCESS_STATUS', VEHICLE_ACCESS_STATUS_OPTIONS, ['APPROVED', 'PENDING', 'REVOKED', 'SUSPENDED']],
+    ['REPORT_STATUS', REPORT_STATUS_OPTIONS, ['ABNORMAL', 'NEVER', 'OFFLINE', 'ONLINE']],
+    ['DELIVERY_STATUS', DELIVERY_STATUS_OPTIONS,
+      ['ACKED', 'FAILED', 'PENDING', 'REJECTED', 'SENDING', 'SENT', 'UNKNOWN']],
+    ['RESEND_STATUS', RESEND_STATUS_OPTIONS,
+      ['COMPLETED', 'FAILED', 'NO_RESENDABLE', 'PARTIAL_SUCCESS', 'PENDING', 'RUNNING']],
+    ['RESEND_ITEM_STATUS', RESEND_ITEM_STATUS_OPTIONS,
+      ['ACKED', 'FAILED', 'NOT_RESENDABLE', 'PENDING', 'REJECTED', 'SENT', 'UNKNOWN']],
+    ['COMMAND_TYPE', COMMAND_TYPE_OPTIONS,
+      ['ACTIVATION_ACK', 'CONTROL', 'HEARTBEAT', 'KEY_EXCHANGE', 'LOGIN', 'LOGOUT', 'QUERY', 'SETTING',
+        'SYNC_PLATFORM', 'SYNC_VEHICLE']],
+    ['ALARM_TYPE', ALARM_TYPE_OPTIONS,
+      ['FAULT_LIST', 'GENERAL_FLAG', 'HIGHEST_LEVEL', 'LOW_VOLTAGE_MONITORING', 'THERMAL_EVENT']],
+    ['REPORT_TYPE', REPORT_TYPE_OPTIONS, ['INTERNAL', 'PLATFORM_JOINT', 'THIRD_PARTY']],
+    ['REPORT_RESULT', REPORT_RESULT_OPTIONS, ['FAIL', 'PARTIAL', 'PASS', 'PENDING']],
+    ['POWER_TYPE', POWER_TYPE_OPTIONS,
+      ['FUEL_CELL', 'HYBRID', 'OTHER', 'PLUG_IN_HYBRID', 'PURE_ELECTRIC']],
+    ['PROTOCOL_VERSION', PROTOCOL_VERSION_OPTIONS, ['2016', '2025']],
+    ['ENCRYPT_TYPE', ENCRYPT_TYPE_OPTIONS, ['1', '2', '3', '4', '5']],
+    ['SESSION_STATE', SESSION_STATE_OPTIONS,
+      ['CONNECTING', 'DISCONNECTED', 'FAILED', 'LOGGED_IN', 'LOGGED_OUT', 'UNKNOWN']],
+    ['COMMAND_STATUS', COMMAND_STATUS_OPTIONS, ['ACKED', 'FAILED', 'PENDING', 'SENT', 'UNKNOWN']],
+    ['ALARM_LEVEL', ALARM_LEVEL_OPTIONS, ['1', '2', '3', '4']],
+    ['SERVER_PLATFORM_TYPE', SERVER_PLATFORM_TYPE_OPTIONS, ['1', '2', '3']],
+    ['PLATFORM_TYPE', PLATFORM_TYPE_OPTIONS, ['1', '2', '3']],
+    ['VALIDATION_STATUS', VALIDATION_STATUS_OPTIONS, ['INVALID', 'VALID', 'WARNING']],
+    ['ENABLED', ENABLED_OPTIONS, ['false', 'true']],
+    ['HANDLED', HANDLED_OPTIONS, ['false', 'true']],
+    ['MESSAGE_TYPE', MESSAGE_TYPE_OPTIONS,
+      ['0x01', '0x02', '0x03', '0x04', '0x05', '0x06', '0x07', '0x08', '0x09', '0x0A', '0x0B',
+        '0x80', '0x81', '0x82']]
+  ]
+  cases.forEach(([name, options, expectedValues]) => {
+    assert.ok(Array.isArray(options) && options.length > 0, name + ' 选项不能为空')
+    const values = options.map(item => String(item.value))
+    assert.deepEqual(values.slice().sort(), expectedValues.slice().sort(), name + ' 值集合应与后端一致')
+    assert.equal(new Set(values).size, values.length, name + ' 存在重复 value')
+    const labels = options.map(item => String(item.label))
+    assert.equal(new Set(labels).size, labels.length, name + ' 存在重复 label: ' + labels.join('/'))
+    options.forEach(item => {
+      assert.ok(String(item.label || '').trim() !== '', name + ' 选项 label 不能为空')
+    })
+  })
+  // 平台类型别名与 SERVER_PLATFORM_TYPE_* 保持同一后端 PlatformType 口径
+  assert.deepEqual(PLATFORM_TYPE_OPTIONS, SERVER_PLATFORM_TYPE_OPTIONS)
+  assert.equal(PLATFORM_TYPE_MAP, SERVER_PLATFORM_TYPE_MAP)
+  assert.equal(platformTypeLabel(1), '国标')
+  assert.equal(platformTypeLabel('LOCAL'), '地标')
+  assert.equal(platformTypeLabel('ENTERPRISE'), '企标')
+  // 命令类型映射与选项一致
+  assert.deepEqual(Object.keys(COMMAND_TYPE_MAP).sort(), COMMAND_TYPE_OPTIONS.map(i => i.value).sort())
+  COMMAND_TYPE_OPTIONS.forEach(item => {
+    assert.equal(commandTypeLabel(item.value), item.label)
+  })
+})
+
+test('准入/上报/投递/补报/报警/校验状态标签与色值对齐后端，旧值不再映射', () => {
+  ;['PENDING', 'APPROVED', 'SUSPENDED', 'REVOKED'].forEach(v => {
+    assert.notEqual(accessStatusLabel(v), v, v + ' 应映射中文')
+    assert.notEqual(accessStatusTagType(v), 'info', v + ' 应有明确 tag 色')
+  })
+  assert.equal(accessStatusLabel('PENDING'), '待准入')
+  assert.equal(accessStatusLabel('APPROVED'), '已准入')
+  assert.equal(accessStatusLabel('SUSPENDED'), '已暂停')
+  assert.equal(accessStatusLabel('REVOKED'), '已撤销')
+  assert.equal(accessStatusTagType('APPROVED'), 'success')
+  assert.equal(accessStatusTagType('REVOKED'), 'danger')
+  ;['ACTIVE', 'ENABLED', 'DISABLED', 'REJECTED'].forEach(old => {
+    assert.equal(accessStatusLabel(old), old, '旧准入状态 ' + old + ' 不应再映射到已准入等文案')
+    assert.equal(accessStatusTagType(old), 'info')
+  })
+
+  assert.equal(reportStatusLabel('NEVER'), '从未上报')
+  assert.equal(reportStatusLabel('ONLINE'), '正常上报')
+  assert.equal(reportStatusLabel('OFFLINE'), '车辆离线')
+  assert.equal(reportStatusLabel('ABNORMAL'), '上报异常')
+  ;['NEVER', 'ONLINE', 'ABNORMAL'].forEach(v => {
+    assert.notEqual(reportStatusTagType(v), 'info', v + ' 上报状态应有明确 tag 色')
+  })
+  assert.equal(reportStatusTagType('OFFLINE'), 'info')
+  ;['NORMAL', 'REPORTING', 'TIMEOUT', 'NEVER_REPORTED', 'FAILED'].forEach(old => {
+    assert.equal(reportStatusLabel(old), old, '旧上报状态 ' + old + ' 不应再映射')
+  })
+
+  const deliveryLabels = {
+    PENDING: '待发送', SENDING: '发送中', SENT: '已发送', ACKED: '已确认',
+    REJECTED: '已拒绝', FAILED: '发送失败', UNKNOWN: '未知'
+  }
+  Object.keys(deliveryLabels).forEach(v => {
+    assert.equal(deliveryStatusLabel(v), deliveryLabels[v])
+    assert.notEqual(deliveryStatusTagType(v), undefined)
+  })
+  ;['SUCCESS', 'DELIVERED', 'ACK', 'TIMEOUT', 'RETRYING', 'SKIPPED'].forEach(old => {
+    assert.equal(deliveryStatusLabel(old), old, '旧投递状态 ' + old + ' 不应再映射')
+  })
+
+  const resendLabels = {
+    PENDING: '待执行', RUNNING: '执行中', COMPLETED: '已完成',
+    PARTIAL_SUCCESS: '部分成功', FAILED: '失败', NO_RESENDABLE: '无可补报'
+  }
+  Object.keys(resendLabels).forEach(v => {
+    assert.equal(resendStatusLabel(v), resendLabels[v])
+    assert.notEqual(resendStatusTagType(v), undefined)
+  })
+  ;['SUCCESS', 'PARTIAL'].forEach(old => {
+    assert.equal(resendStatusLabel(old), old, '旧补报任务状态 ' + old + ' 不应再映射')
+  })
+
+  const itemLabels = {
+    PENDING: '待发送', SENT: '已发送', ACKED: '已确认', REJECTED: '已拒绝',
+    FAILED: '失败', UNKNOWN: '未知', NOT_RESENDABLE: '不可补范围'
+  }
+  Object.keys(itemLabels).forEach(v => {
+    assert.equal(resendItemResultLabel(v), itemLabels[v])
+    assert.ok(['success', 'primary', 'warning', 'danger', 'info'].includes(resendItemResultTagType(v)))
+  })
+  ;['SUCCESS', 'NOT_ALLOWED', 'OUT_OF_RANGE', 'SKIPPED'].forEach(old => {
+    assert.equal(resendItemResultLabel(old), old, '旧补报明细状态 ' + old + ' 不应再映射')
+  })
+
+  const alarmLabels = {
+    HIGHEST_LEVEL: '最高级别报警', GENERAL_FLAG: '通用报警标志', THERMAL_EVENT: '热事件报警',
+    FAULT_LIST: '故障列表报警', LOW_VOLTAGE_MONITORING: '低压监测报警'
+  }
+  Object.keys(alarmLabels).forEach(v => {
+    assert.equal(alarmTypeLabel(v), alarmLabels[v])
+    assert.notEqual(alarmTypeTagType(v), undefined)
+    assert.ok(ALARM_TYPE_MAP[v])
+  })
+  assert.equal(alarmTypeLabel('UNKNOWN_ALARM'), 'UNKNOWN_ALARM')
+  assert.equal(alarmTypeTagType('UNKNOWN_ALARM'), 'info')
+  assert.equal(alarmTypeLabel(''), '--')
+
+  assert.equal(validationStatusLabel('VALID'), '校验通过')
+  assert.equal(validationStatusLabel('WARNING'), '校验告警')
+  assert.equal(validationStatusLabel('INVALID'), '校验失败')
+  assert.equal(validationStatusTagType('VALID'), 'success')
+  assert.equal(validationStatusTagType('WARNING'), 'warning')
+  assert.equal(validationStatusTagType('INVALID'), 'danger')
+})
+
+test('协议版本与准入状态归一化/校验与后端一致', () => {
+  assert.equal(normalizeProtocolVersion('2025'), '2025')
+  assert.equal(normalizeProtocolVersion('2016'), '2016')
+  assert.equal(normalizeProtocolVersion('2025.2'), '2025')
+  assert.equal(normalizeProtocolVersion('2016.0'), '2016')
+  assert.equal(normalizeProtocolVersion('V2025'), '2025')
+  assert.equal(normalizeProtocolVersion('V2016'), '2016')
+  assert.equal(isProtocolVersionValid('2025'), true)
+  assert.equal(isProtocolVersionValid('2016'), true)
+  assert.equal(isProtocolVersionValid('2025.3'), true)
+  assert.equal(isProtocolVersionValid('2099'), false)
+  assert.equal(isProtocolVersionValid(''), false)
+  assert.equal(normalizeAccessStatusValue(' approved '), 'APPROVED')
+  assert.equal(isAccessStatusValid('REVOKED'), true)
+  assert.equal(isAccessStatusValid(''), true)
+  ;['ACTIVE', 'REJECTED', 'ENABLED', 'DISABLED', 'UNKNOWN'].forEach(v => {
+    assert.equal(isAccessStatusValid(v), false, v + ' 不是后端准入状态')
+  })
+})
+
+test('表单校验对齐后端约束：准入状态/协议/端口/频率/加密/补报时间/报告必填', () => {
+  const serverBase = {
+    code: 'NPS-01', name: '国家平台', type: 1, url: 'https://example.gov.cn', port: 8080, protocol: '2025'
+  }
+  assert.equal(validateServerPlatformForm(serverBase), '')
+  ;['PENDING', 'APPROVED', 'SUSPENDED', 'REVOKED'].forEach(status => {
+    assert.equal(validateServerPlatformForm({ ...serverBase, accessStatus: status }), '', status + ' 应被接受')
+  })
+  ;['ACTIVE', 'REJECTED', 'ENABLED', 'DISABLED'].forEach(status => {
+    assert.match(validateServerPlatformForm({ ...serverBase, accessStatus: status }), /准入状态/, status + ' 应被拒绝')
+  })
+  ;['2016', '2025'].forEach(protocol => {
+    assert.equal(validateServerPlatformForm({ ...serverBase, protocol }), '', protocol + ' 应被接受')
+  })
+  ;['2099', 'GB/T', '2020'].forEach(protocol => {
+    assert.match(validateServerPlatformForm({ ...serverBase, protocol }), /协议/, protocol + ' 应被拒绝')
+  })
+  assert.equal(validateServerPlatformForm({ ...serverBase, port: 1 }), '')
+  assert.equal(validateServerPlatformForm({ ...serverBase, port: 65535 }), '')
+  ;[0, -1, 65536, 1.5].forEach(port => {
+    assert.match(validateServerPlatformForm({ ...serverBase, port }), /端口/, '非法端口应拒绝: ' + port)
+  })
+  ;[1, 2, 3].forEach(type => assert.equal(validateServerPlatformForm({ ...serverBase, type }), ''))
+  assert.match(validateServerPlatformForm({ ...serverBase, type: 4 }), /平台类型/)
+
+  const clientBase = {
+    serverPlatformCode: 'NPS-01', uniqueCode: 'UNIQ-001', collectFrequency: 10, reportFrequency: 30, encryptType: 1
+  }
+  assert.equal(validateClientPlatformForm(clientBase), '')
+  assert.equal(validateClientPlatformForm({ ...clientBase, collectFrequency: 1, reportFrequency: 32767 }), '')
+  assert.equal(validateClientPlatformForm({ ...clientBase, collectFrequency: undefined, reportFrequency: undefined }), '')
+  ;[0, -1, 32768, 1.5, 'abc'].forEach(freq => {
+    assert.match(validateClientPlatformForm({ ...clientBase, collectFrequency: freq }), /采集频率/, '非法采集频率: ' + freq)
+    assert.match(validateClientPlatformForm({ ...clientBase, reportFrequency: freq }), /上报频率/, '非法上报频率: ' + freq)
+  })
+  ;[1, 2, 3, 4, 5].forEach(encryptType => {
+    assert.equal(validateClientPlatformForm({ ...clientBase, encryptType }), '', '加密方式 ' + encryptType + ' 应被接受')
+  })
+  ;[0, 6, 'AES'].forEach(encryptType => {
+    assert.match(validateClientPlatformForm({ ...clientBase, encryptType }), /加密方式/)
+  })
+  ;['PENDING', 'APPROVED', 'SUSPENDED', 'REVOKED'].forEach(status => {
+    assert.equal(validateClientPlatformForm({ ...clientBase, accessStatus: status }), '', status + ' 应被接受')
+  })
+  ;['ACTIVE', 'REJECTED'].forEach(status => {
+    assert.match(validateClientPlatformForm({ ...clientBase, accessStatus: status }), /准入状态/)
+  })
+
+  const vehicleBase = {
+    vin: 'LFVW1234567890123',
+    modelCode: 'M1',
+    powerType: 'PURE_ELECTRIC',
+    protocolVersion: '2025',
+    accessStatus: 'APPROVED',
+    effectiveFrom: '2026-12-31 00:00:00',
+    clientPlatformIds: [1]
+  }
+  assert.equal(validateVehicleForm(vehicleBase), '')
+  ;['PENDING', 'APPROVED', 'SUSPENDED', 'REVOKED'].forEach(status => {
+    assert.equal(validateVehicleForm({ ...vehicleBase, accessStatus: status }), '', status + ' 应被接受')
+  })
+  ;['ACTIVE', 'REJECTED', 'ENABLED', 'DISABLED'].forEach(status => {
+    assert.match(validateVehicleForm({ ...vehicleBase, accessStatus: status }), /准入状态/, status + ' 应被拒绝')
+  })
+  ;['2016', '2025'].forEach(protocolVersion => {
+    assert.equal(validateVehicleForm({ ...vehicleBase, protocolVersion }), '')
+  })
+  assert.match(validateVehicleForm({ ...vehicleBase, protocolVersion: '2099' }), /协议/)
+  assert.match(validateVehicleForm({ ...vehicleBase, powerType: 'UNKNOWN' }), /动力类型/)
+  assert.match(validateVehicleForm({ ...vehicleBase, vin: 'SHORT' }), /17/)
+  assert.match(validateVehicleForm({ ...vehicleBase, clientPlatformIds: [] }), /目标客户端平台/)
+
+  assert.equal(validateResendForm({
+    vin: 'V1', timeRange: ['2026-12-01 00:00:00', '2026-12-01 01:00:00'], reason: '补报'
+  }), '')
+  assert.match(validateResendForm({ vin: '', timeRange: ['2026-12-01 00:00:00', '2026-12-01 01:00:00'], reason: 'r' }), /VIN/)
+  assert.match(validateResendForm({ vin: 'V1', timeRange: [], reason: 'r' }), /时间范围/)
+  assert.match(validateResendForm({ vin: 'V1', timeRange: ['2026-12-01 00:00:00', '2026-12-01 01:00:00'], reason: '' }), /原因/)
+  assert.match(validateResendForm({
+    vin: 'V1', timeRange: ['2026-12-01 02:00:00', '2026-12-01 01:00:00'], reason: 'r'
+  }), /开始时间/)
+
+  assert.equal(validateReportForm({
+    standardVersion: '2025', testObject: 'x', modelCode: 'm', reportType: 'INTERNAL', result: 'PASS'
+  }), '')
+  assert.match(validateReportForm({
+    standardVersion: '', testObject: 'x', modelCode: 'm', reportType: 'INTERNAL', result: 'PASS'
+  }), /标准版本/)
+  assert.match(validateReportForm({
+    standardVersion: '2025', testObject: '', modelCode: 'm', reportType: 'INTERNAL', result: 'PASS'
+  }), /测试对象/)
+  assert.match(validateReportForm({
+    standardVersion: '2025', testObject: 'x', modelCode: '', reportType: 'INTERNAL', result: 'PASS'
+  }), /车型编码/)
+  assert.match(validateReportForm({
+    standardVersion: '2025', testObject: 'x', modelCode: 'm', reportType: 'FAKE', result: 'PASS'
+  }), /报告类型/)
+  assert.match(validateReportForm({
+    standardVersion: '2025', testObject: 'x', modelCode: 'm', reportType: 'INTERNAL', result: ''
+  }), /检测结果/)
+})
+
+test('七类页面枚举接入与旧枚举清理静态检查', () => {
+  const alarmSource = read('src/views/iov/rsms/alarm/index.vue')
+  assert.ok(alarmSource.includes('ALARM_TYPE_OPTIONS'), '报警页应使用 ALARM_TYPE_OPTIONS')
+  assert.ok(alarmSource.includes('alarmTypeOptions'), '报警页查询应渲染报警类型下拉')
+  assert.ok(alarmSource.includes('v-model="queryParams.alarmType"'), '报警类型查询保持 raw 值绑定')
+  assert.ok(alarmSource.includes('alarmTypeLabel(scope.row.alarmType)'), '报警列表应展示报警类型中文')
+  assert.ok(alarmSource.includes('alarmTypeLabel(detail.alarmType)'), '报警详情应展示报警类型中文')
+  assert.ok(alarmSource.includes("col.key === 'alarmType'"), '报警导出应格式化报警类型')
+
+  const messageSource = read('src/views/iov/rsms/message/index.vue')
+  ;['NOT_ALLOWED', 'OUT_OF_RANGE', "'SUCCESS'", "'PARTIAL'"].forEach(old => {
+    assert.equal(messageSource.includes(old), false, '消息页不应残留旧补报状态 ' + old)
+  })
+  assert.ok(messageSource.includes("scope.row.result || scope.row.status"), '补报明细展示应兼容 result/status')
+  assert.ok(messageSource.includes('validationStatusLabel'), '消息详情校验状态应展示中文标签')
+  assert.ok(messageSource.includes("col.key === 'protocolVersion'"), '消息导出应格式化协议版本')
+
+  const vehicleSource = read('src/views/iov/rsms/vehicle/index.vue')
+  assert.ok(vehicleSource.includes('VEHICLE_ACCESS_STATUS_OPTIONS'))
+  assert.ok(vehicleSource.includes('REPORT_STATUS_OPTIONS'))
+  assert.ok(vehicleSource.includes('PROTOCOL_VERSION_OPTIONS'))
+  assert.ok(vehicleSource.includes("col.key === 'accessStatus'"), '车辆导出应格式化准入状态')
+  assert.ok(vehicleSource.includes("col.key === 'reportStatus'"), '车辆导出应格式化上报状态')
+
+  const serverSource = read('src/views/iov/rsms/serverPlatform/index.vue')
+  assert.ok(serverSource.includes('PROTOCOL_VERSION_OPTIONS'), '服务端平台协议应使用协议版本下拉选项')
+  assert.ok(serverSource.includes('protocolOptions'), '服务端平台协议应渲染选项列表')
+  assert.equal(/queryParams\.protocolVersion|form\.protocolVersion/.test(serverSource), false,
+    '服务端平台字段应为 protocol 而非 protocolVersion')
+
+  const clientSource = read('src/views/iov/rsms/clientPlatform/index.vue')
+  assert.ok(clientSource.includes('COMMAND_TYPE_OPTIONS'))
+  assert.ok(clientSource.includes(':min="1"') && clientSource.includes(':max="32767"'),
+    '客户端平台频率输入应限制 1~32767')
+  assert.ok(clientSource.includes('ENCRYPT_TYPE_OPTIONS'))
+
+  const reportSource = read('src/views/iov/rsms/report/index.vue')
+  assert.ok(reportSource.includes("col.key === 'standardVersion'"), '报告导出应格式化标准版本')
+
+  const simulatorSource = read('src/views/iov/rsms/simulator/index.vue')
+  ;['ACTIVE', 'REPORTING', 'NEVER_REPORTED'].forEach(old => {
+    assert.equal(simulatorSource.includes("'" + old + "'"), false, '模拟平台不应出现旧枚举 ' + old)
+  })
+
+  const views = [
+    'src/views/iov/rsms/serverPlatform/index.vue',
+    'src/views/iov/rsms/clientPlatform/index.vue',
+    'src/views/iov/rsms/vehicle/index.vue',
+    'src/views/iov/rsms/message/index.vue',
+    'src/views/iov/rsms/alarm/index.vue',
+    'src/views/iov/rsms/report/index.vue',
+    'src/views/iov/rsms/simulator/index.vue'
+  ]
+  views.forEach(file => {
+    const source = read(file)
+    ;['ACTIVE', 'REPORTING', 'NEVER_REPORTED', 'DELIVERED', 'RETRYING', 'NOT_ALLOWED', 'OUT_OF_RANGE'].forEach(old => {
+      assert.equal(source.includes("'" + old + "'"), false, file + ' 不应硬编码旧枚举值 ' + old)
+    })
+  })
 })
 
 // ==================== i18n ====================

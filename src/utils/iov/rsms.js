@@ -17,17 +17,12 @@ export const ENABLED_OPTIONS = [
   { value: false, label: '停用' }
 ]
 
+// 后端 PlatformAccessStatus / VehicleAccessStatus：PENDING / APPROVED / SUSPENDED / REVOKED
 export const ACCESS_STATUS_OPTIONS = [
   { value: 'PENDING', label: '待准入' },
   { value: 'APPROVED', label: '已准入' },
-  { value: 'ACTIVE', label: '已启用' },
   { value: 'SUSPENDED', label: '已暂停' },
-  { value: 'REJECTED', label: '已拒绝' }
-]
-
-export const PLATFORM_TYPE_OPTIONS = [
-  { value: 'NATIONAL', label: '国标平台' },
-  { value: 'LOCAL', label: '地方平台' }
+  { value: 'REVOKED', label: '已撤销' }
 ]
 
 // 服务端平台（监管平台）类型：1 国标 / 2 地标 / 3 企标
@@ -45,6 +40,10 @@ export const SERVER_PLATFORM_TYPE_MAP = {
   LOCAL: { label: '地标', tagType: 'info' },
   ENTERPRISE: { label: '企标', tagType: 'warning' }
 }
+
+// 后端 PlatformType（1 国标 / 2 地标 / 3 企标）统一别名，避免两套平台类型枚举漂移
+export const PLATFORM_TYPE_OPTIONS = SERVER_PLATFORM_TYPE_OPTIONS
+export const PLATFORM_TYPE_MAP = SERVER_PLATFORM_TYPE_MAP
 
 // 服务端平台运行状态
 export const RUN_STATE_OPTIONS = [
@@ -114,27 +113,31 @@ export const COMMAND_STATUS_MAP = {
   UNKNOWN: { label: '未知', tagType: 'info' }
 }
 
-// 下行命令类型
+// 下行命令类型（后端 ClientCommandType）
 export const COMMAND_TYPE_OPTIONS = [
   { value: 'LOGIN', label: '登录' },
   { value: 'LOGOUT', label: '登出' },
+  { value: 'SYNC_PLATFORM', label: '同步平台' },
+  { value: 'SYNC_VEHICLE', label: '同步车辆' },
   { value: 'QUERY', label: '查询' },
   { value: 'SETTING', label: '设置' },
   { value: 'CONTROL', label: '控制' },
-  { value: 'SYNC_PLATFORM', label: '同步平台' },
-  { value: 'SYNC_VEHICLE', label: '同步车辆' },
-  { value: 'HEARTBEAT', label: '心跳' }
+  { value: 'HEARTBEAT', label: '心跳' },
+  { value: 'ACTIVATION_ACK', label: '激活应答' },
+  { value: 'KEY_EXCHANGE', label: '密钥交换' }
 ]
 
 export const COMMAND_TYPE_MAP = {
   LOGIN: '登录',
   LOGOUT: '登出',
+  SYNC_PLATFORM: '同步平台',
+  SYNC_VEHICLE: '同步车辆',
   QUERY: '查询',
   SETTING: '设置',
   CONTROL: '控制',
-  SYNC_PLATFORM: '同步平台',
-  SYNC_VEHICLE: '同步车辆',
-  HEARTBEAT: '心跳'
+  HEARTBEAT: '心跳',
+  ACTIVATION_ACK: '激活应答',
+  KEY_EXCHANGE: '密钥交换'
 }
 
 export const LOGIN_RESULT_MAP = {
@@ -150,21 +153,20 @@ export const PROTOCOL_VERSION_OPTIONS = [
   { value: '2025', label: 'GB/T 32960-2025' }
 ]
 
+// 车辆准入状态（后端 VehicleAccessStatus）
 export const VEHICLE_ACCESS_STATUS_OPTIONS = [
   { value: 'PENDING', label: '待准入' },
   { value: 'APPROVED', label: '已准入' },
-  { value: 'ACTIVE', label: '已准入' },
   { value: 'SUSPENDED', label: '已暂停' },
-  { value: 'REJECTED', label: '已拒绝' }
+  { value: 'REVOKED', label: '已撤销' }
 ]
 
+// 车辆上报状态（后端 VehicleReportStatus）
 export const REPORT_STATUS_OPTIONS = [
-  { value: 'NORMAL', label: '正常上报' },
-  { value: 'REPORTING', label: '正常上报' },
-  { value: 'ABNORMAL', label: '上报异常' },
-  { value: 'TIMEOUT', label: '上报超时' },
+  { value: 'NEVER', label: '从未上报' },
+  { value: 'ONLINE', label: '正常上报' },
   { value: 'OFFLINE', label: '车辆离线' },
-  { value: 'NEVER_REPORTED', label: '从未上报' }
+  { value: 'ABNORMAL', label: '上报异常' }
 ]
 
 // 动力类型：与后端 VehicleAppService.POWER_TYPES 枚举保持一致
@@ -230,18 +232,46 @@ export const MESSAGE_TYPE_OPTIONS = [
   { value: '0x82', label: '下行控制 0x82' }
 ]
 
+// 逐目标投递状态（后端 DeliveryStatus）
 export const DELIVERY_STATUS_OPTIONS = [
   { value: 'PENDING', label: '待发送' },
+  { value: 'SENDING', label: '发送中' },
   { value: 'SENT', label: '已发送' },
-  { value: 'SUCCESS', label: '发送成功' },
-  { value: 'DELIVERED', label: '已送达' },
   { value: 'ACKED', label: '已确认' },
-  { value: 'ACK', label: '已确认' },
+  { value: 'REJECTED', label: '已拒绝' },
   { value: 'FAILED', label: '发送失败' },
-  { value: 'TIMEOUT', label: '发送超时' },
-  { value: 'RETRYING', label: '重试中' },
-  { value: 'SKIPPED', label: '已跳过' }
+  { value: 'UNKNOWN', label: '未知' }
 ]
+
+// 报警类型（后端 AlarmType）
+export const ALARM_TYPE_OPTIONS = [
+  { value: 'HIGHEST_LEVEL', label: '最高级别报警' },
+  { value: 'GENERAL_FLAG', label: '通用报警标志' },
+  { value: 'THERMAL_EVENT', label: '热事件报警' },
+  { value: 'FAULT_LIST', label: '故障列表报警' },
+  { value: 'LOW_VOLTAGE_MONITORING', label: '低压监测报警' }
+]
+
+export const ALARM_TYPE_MAP = {
+  HIGHEST_LEVEL: { label: '最高级别报警', tagType: 'danger' },
+  GENERAL_FLAG: { label: '通用报警标志', tagType: 'warning' },
+  THERMAL_EVENT: { label: '热事件报警', tagType: 'danger' },
+  FAULT_LIST: { label: '故障列表报警', tagType: 'warning' },
+  LOW_VOLTAGE_MONITORING: { label: '低压监测报警', tagType: 'info' }
+}
+
+// 消息校验状态（后端 ValidationStatus；ingestion 与模拟器实际产生 VALID/WARNING/INVALID）
+export const VALIDATION_STATUS_OPTIONS = [
+  { value: 'VALID', label: '校验通过' },
+  { value: 'WARNING', label: '校验告警' },
+  { value: 'INVALID', label: '校验失败' }
+]
+
+export const VALIDATION_STATUS_MAP = {
+  VALID: { label: '校验通过', tagType: 'success' },
+  WARNING: { label: '校验告警', tagType: 'warning' },
+  INVALID: { label: '校验失败', tagType: 'danger' }
+}
 
 export const ALARM_LEVEL_OPTIONS = [
   { value: 1, label: '一级报警' },
@@ -255,12 +285,25 @@ export const HANDLED_OPTIONS = [
   { value: false, label: '未处理' }
 ]
 
+// 补报任务状态（后端 ResendTaskStatus）
 export const RESEND_STATUS_OPTIONS = [
   { value: 'PENDING', label: '待执行' },
   { value: 'RUNNING', label: '执行中' },
-  { value: 'SUCCESS', label: '成功' },
-  { value: 'PARTIAL', label: '部分成功' },
-  { value: 'FAILED', label: '失败' }
+  { value: 'COMPLETED', label: '已完成' },
+  { value: 'PARTIAL_SUCCESS', label: '部分成功' },
+  { value: 'FAILED', label: '失败' },
+  { value: 'NO_RESENDABLE', label: '无可补报' }
+]
+
+// 补报明细状态（后端 ResendItemStatus）
+export const RESEND_ITEM_STATUS_OPTIONS = [
+  { value: 'PENDING', label: '待发送' },
+  { value: 'SENT', label: '已发送' },
+  { value: 'ACKED', label: '已确认' },
+  { value: 'REJECTED', label: '已拒绝' },
+  { value: 'FAILED', label: '失败' },
+  { value: 'UNKNOWN', label: '未知' },
+  { value: 'NOT_RESENDABLE', label: '不可补范围' }
 ]
 
 export const REPORT_TYPE_OPTIONS = [
@@ -460,6 +503,17 @@ export function applyTimeRange(query, range, startKey, endKey) {
 }
 
 // ==================== 枚举文案 ====================
+
+const ACCESS_STATUS_VALUES = ['PENDING', 'APPROVED', 'SUSPENDED', 'REVOKED']
+
+export function normalizeAccessStatusValue(value) {
+  return trimText(value).toUpperCase()
+}
+
+export function isAccessStatusValid(value) {
+  const normalized = normalizeAccessStatusValue(value)
+  return normalized === '' || ACCESS_STATUS_VALUES.indexOf(normalized) >= 0
+}
 
 function mapLabel(map, value, fallback) {
   if (value === null || value === undefined || value === '') return fallback || '--'
@@ -681,9 +735,24 @@ export function vehicleClientPlatformsText(row, resolver) {
 export const platformTargetDisplay = targetDisplay
 export const targetLabel = targetDisplay
 
-export const PLATFORM_TYPE_MAP = {
-  NATIONAL: { label: '国标平台', tagType: 'primary' },
-  LOCAL: { label: '地方平台', tagType: 'info' }
+/**
+ * 归一化协议版本：与后端 ProtocolVersion.fromCode 一致，
+ * 兼容 2025.x / 2016.x 后缀（.0/.2/.3/.4）及枚举名 V2025/V2016。
+ */
+export function normalizeProtocolVersion(value) {
+  const text = trimText(value)
+  if (!text) return ''
+  let normalized = text
+  if (/\.(0|2|3|4)$/.test(normalized)) normalized = normalized.slice(0, 4)
+  const upper = normalized.toUpperCase()
+  if (upper === 'V2016' || normalized === '2016') return '2016'
+  if (upper === 'V2025' || normalized === '2025') return '2025'
+  return text
+}
+
+export function isProtocolVersionValid(value) {
+  const normalized = normalizeProtocolVersion(value)
+  return normalized === '2016' || normalized === '2025'
 }
 
 export function protocolVersionLabel(value) {
@@ -694,30 +763,21 @@ export function protocolVersionLabel(value) {
   return text
 }
 
+export const protocolLabel = protocolVersionLabel
+
+const ACCESS_STATUS_MAP = {
+  PENDING: { label: '待准入', tagType: 'warning' },
+  APPROVED: { label: '已准入', tagType: 'success' },
+  SUSPENDED: { label: '已暂停', tagType: 'warning' },
+  REVOKED: { label: '已撤销', tagType: 'danger' }
+}
+
 export function accessStatusLabel(value) {
-  const map = {
-    PENDING: '待准入',
-    APPROVED: '已准入',
-    ACTIVE: '已准入',
-    ENABLED: '已启用',
-    DISABLED: '已停用',
-    REJECTED: '已拒绝',
-    SUSPENDED: '已暂停'
-  }
-  return mapLabel(map, value)
+  return mapLabel(ACCESS_STATUS_MAP, value)
 }
 
 export function accessStatusTagType(value) {
-  const map = {
-    PENDING: 'warning',
-    APPROVED: 'success',
-    ACTIVE: 'success',
-    ENABLED: 'success',
-    DISABLED: 'info',
-    REJECTED: 'danger',
-    SUSPENDED: 'warning'
-  }
-  return map[String(value)] || 'info'
+  return (ACCESS_STATUS_MAP[String(value)] || {}).tagType || 'info'
 }
 
 export function enabledLabel(value) {
@@ -726,30 +786,19 @@ export function enabledLabel(value) {
   return '停用'
 }
 
+const REPORT_STATUS_MAP = {
+  NEVER: { label: '从未上报', tagType: 'warning' },
+  ONLINE: { label: '正常上报', tagType: 'success' },
+  OFFLINE: { label: '车辆离线', tagType: 'info' },
+  ABNORMAL: { label: '上报异常', tagType: 'danger' }
+}
+
 export function reportStatusLabel(value) {
-  const map = {
-    NORMAL: '正常上报',
-    REPORTING: '正常上报',
-    ABNORMAL: '上报异常',
-    TIMEOUT: '上报超时',
-    OFFLINE: '车辆离线',
-    NEVER_REPORTED: '从未上报',
-    FAILED: '上报失败'
-  }
-  return mapLabel(map, value)
+  return mapLabel(REPORT_STATUS_MAP, value)
 }
 
 export function reportStatusTagType(value) {
-  const map = {
-    NORMAL: 'success',
-    REPORTING: 'success',
-    ABNORMAL: 'danger',
-    TIMEOUT: 'danger',
-    OFFLINE: 'info',
-    NEVER_REPORTED: 'warning',
-    FAILED: 'danger'
-  }
-  return map[String(value)] || 'info'
+  return (REPORT_STATUS_MAP[String(value)] || {}).tagType || 'info'
 }
 
 export function messageTypeLabel(value) {
@@ -800,36 +849,42 @@ function normalizeHexCode(text) {
   return trimmed
 }
 
+const DELIVERY_STATUS_MAP = {
+  PENDING: { label: '待发送', tagType: 'info' },
+  SENDING: { label: '发送中', tagType: 'warning' },
+  SENT: { label: '已发送', tagType: 'primary' },
+  ACKED: { label: '已确认', tagType: 'success' },
+  REJECTED: { label: '已拒绝', tagType: 'danger' },
+  FAILED: { label: '发送失败', tagType: 'danger' },
+  UNKNOWN: { label: '未知', tagType: 'info' }
+}
+
 export function deliveryStatusLabel(value) {
-  const map = {
-    PENDING: '待发送',
-    SENT: '已发送',
-    SUCCESS: '发送成功',
-    DELIVERED: '已送达',
-    ACKED: '已确认',
-    ACK: '已确认',
-    FAILED: '发送失败',
-    TIMEOUT: '发送超时',
-    RETRYING: '重试中',
-    SKIPPED: '已跳过'
-  }
-  return mapLabel(map, value)
+  return mapLabel(DELIVERY_STATUS_MAP, value)
 }
 
 export function deliveryStatusTagType(value) {
-  const map = {
-    PENDING: 'info',
-    SENT: 'primary',
-    SUCCESS: 'success',
-    DELIVERED: 'success',
-    ACKED: 'success',
-    ACK: 'success',
-    FAILED: 'danger',
-    TIMEOUT: 'danger',
-    RETRYING: 'warning',
-    SKIPPED: 'info'
-  }
-  return map[String(value)] || 'info'
+  return (DELIVERY_STATUS_MAP[String(value)] || {}).tagType || 'info'
+}
+
+export function alarmTypeLabel(value) {
+  if (value === null || value === undefined || value === '') return '--'
+  const key = String(value)
+  return (ALARM_TYPE_MAP[key] || {}).label || key
+}
+
+export function alarmTypeTagType(value) {
+  return (ALARM_TYPE_MAP[String(value)] || {}).tagType || 'info'
+}
+
+export function validationStatusLabel(value) {
+  if (value === null || value === undefined || value === '') return '--'
+  const key = String(value)
+  return (VALIDATION_STATUS_MAP[key] || {}).label || key
+}
+
+export function validationStatusTagType(value) {
+  return (VALIDATION_STATUS_MAP[String(value)] || {}).tagType || 'info'
 }
 
 export function alarmLevelLabel(value) {
@@ -860,42 +915,39 @@ export function handledLabel(value) {
   return value === null || value === undefined || value === '' ? '--' : String(value)
 }
 
+const RESEND_STATUS_MAP = {
+  PENDING: { label: '待执行', tagType: 'info' },
+  RUNNING: { label: '执行中', tagType: 'warning' },
+  COMPLETED: { label: '已完成', tagType: 'success' },
+  PARTIAL_SUCCESS: { label: '部分成功', tagType: 'warning' },
+  FAILED: { label: '失败', tagType: 'danger' },
+  NO_RESENDABLE: { label: '无可补报', tagType: 'info' }
+}
+
 export function resendStatusLabel(value) {
-  const map = {
-    PENDING: '待执行',
-    RUNNING: '执行中',
-    SUCCESS: '成功',
-    PARTIAL: '部分成功',
-    FAILED: '失败'
-  }
-  return mapLabel(map, value)
+  return mapLabel(RESEND_STATUS_MAP, value)
 }
 
 export function resendStatusTagType(value) {
-  const map = { PENDING: 'info', RUNNING: 'warning', SUCCESS: 'success', PARTIAL: 'warning', FAILED: 'danger' }
-  return map[String(value)] || 'info'
+  return (RESEND_STATUS_MAP[String(value)] || {}).tagType || 'info'
+}
+
+const RESEND_ITEM_STATUS_MAP = {
+  PENDING: { label: '待发送', tagType: 'info' },
+  SENT: { label: '已发送', tagType: 'primary' },
+  ACKED: { label: '已确认', tagType: 'success' },
+  REJECTED: { label: '已拒绝', tagType: 'danger' },
+  FAILED: { label: '失败', tagType: 'danger' },
+  UNKNOWN: { label: '未知', tagType: 'info' },
+  NOT_RESENDABLE: { label: '不可补范围', tagType: 'warning' }
 }
 
 export function resendItemResultLabel(value) {
-  const map = {
-    SUCCESS: '成功',
-    FAILED: '失败',
-    NOT_ALLOWED: '不可补范围',
-    OUT_OF_RANGE: '不可补范围',
-    SKIPPED: '已跳过'
-  }
-  return mapLabel(map, value)
+  return mapLabel(RESEND_ITEM_STATUS_MAP, value)
 }
 
 export function resendItemResultTagType(value) {
-  const map = {
-    SUCCESS: 'success',
-    FAILED: 'danger',
-    NOT_ALLOWED: 'warning',
-    OUT_OF_RANGE: 'warning',
-    SKIPPED: 'info'
-  }
-  return map[String(value)] || 'info'
+  return (RESEND_ITEM_STATUS_MAP[String(value)] || {}).tagType || 'info'
 }
 
 export function reportTypeLabel(value) {
@@ -1175,7 +1227,11 @@ export function validateServerPlatformForm(form) {
   if (port === undefined || typeof port !== 'number' || port <= 0 || port > 65535 || Math.floor(port) !== port) {
     return '请输入有效端口（1-65535）'
   }
-  if (!trimText(source.protocol)) return '请输入协议'
+  const protocol = trimText(source.protocol)
+  if (!protocol) return '请输入协议'
+  if (!isProtocolVersionValid(protocol)) return '协议版本不合法（仅支持 2016/2025）'
+  const accessStatus = normalizeAccessStatusValue(source.accessStatus)
+  if (accessStatus && !isAccessStatusValid(accessStatus)) return '请选择有效的准入状态'
   return ''
 }
 
@@ -1184,13 +1240,21 @@ export function validateClientPlatformForm(form) {
   if (!trimText(source.serverPlatformCode)) return '请选择服务端平台'
   if (!trimText(source.uniqueCode)) return '请输入企业唯一识别码'
   const collect = normalizeNumberValue(source.collectFrequency)
-  if (collect !== undefined && (typeof collect !== 'number' || collect < 0)) return '请输入有效的采集频率'
+  if (collect !== undefined && (
+    typeof collect !== 'number' || !isFinite(collect) ||
+    Math.floor(collect) !== collect || collect < 1 || collect > 32767
+  )) return '采集频率必须在 1~32767 秒'
   const report = normalizeNumberValue(source.reportFrequency)
-  if (report !== undefined && (typeof report !== 'number' || report < 0)) return '请输入有效的上报频率'
+  if (report !== undefined && (
+    typeof report !== 'number' || !isFinite(report) ||
+    Math.floor(report) !== report || report < 1 || report > 32767
+  )) return '上报频率必须在 1~32767 秒'
   const encryptType = normalizeNumberValue(source.encryptType)
   if (encryptType !== 1 && encryptType !== 2 && encryptType !== 3 && encryptType !== 4 && encryptType !== 5) {
     return '请选择加密方式（1~5）'
   }
+  const accessStatus = normalizeAccessStatusValue(source.accessStatus)
+  if (accessStatus && !isAccessStatusValid(accessStatus)) return '请选择有效的准入状态'
   return ''
 }
 
@@ -1310,7 +1374,9 @@ export function validateVehicleForm(form) {
   if (!trimText(source.modelCode)) return '请输入车型编码'
   if (!isPowerTypeValid(source.powerType)) return '动力类型不合法，请选择有效选项或清空'
   if (!trimText(source.protocolVersion)) return '请选择协议版本'
+  if (!isProtocolVersionValid(source.protocolVersion)) return '协议版本不合法（仅支持 2016/2025）'
   if (!trimText(source.accessStatus)) return '请选择准入状态'
+  if (!isAccessStatusValid(source.accessStatus)) return '准入状态不合法，请选择有效选项'
   if (!trimText(source.effectiveFrom)) return '请选择生效时间'
   const targets = pickVehicleTargetIds(source)
   if (targets.length === 0) return '请至少选择一个目标客户端平台'
@@ -1332,6 +1398,11 @@ export function buildResendPayload(form) {
   startTime = toInstantIso(startTime)
   endTime = toInstantIso(endTime)
   if (!startTime || !endTime) throw new Error('请选择补报时间范围')
+  const startMs = new Date(startTime).getTime()
+  const endMs = new Date(endTime).getTime()
+  if (!isNaN(startMs) && !isNaN(endMs) && startMs > endMs) {
+    throw new Error('开始时间不能晚于结束时间')
+  }
   const reason = trimText(source.reason)
   if (!reason) throw new Error('请输入补报原因')
   const payload = {
