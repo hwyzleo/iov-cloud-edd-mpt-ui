@@ -141,7 +141,7 @@
           <el-descriptions :column="1" border size="small">
             <el-descriptions-item :label="$t('rsms.vehicle.vin')">{{ safeText(detail.vin || currentVin) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.vehicle.modelCode')">{{ safeText(detail.modelCode) }}</el-descriptions-item>
-            <el-descriptions-item :label="$t('rsms.vehicle.powerType')">{{ safeText(detail.powerType) }}</el-descriptions-item>
+            <el-descriptions-item :label="$t('rsms.vehicle.powerType')">{{ powerTypeLabel(detail.powerType) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.vehicle.terminalId')">{{ safeText(detail.terminalId) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.vehicle.enterpriseCode')">{{ safeText(detail.enterpriseCode) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.vehicle.regionCode')">{{ safeText(detail.regionCode) }}</el-descriptions-item>
@@ -258,7 +258,9 @@
           <el-input v-model="form.modelCode" :placeholder="$t('rsms.vehicle.modelPlaceholder')" maxlength="64" />
         </el-form-item>
         <el-form-item :label="$t('rsms.vehicle.powerType')" prop="powerType">
-          <el-input v-model="form.powerType" placeholder="BEV / PHEV / FCEV" maxlength="32" />
+          <el-select v-model="form.powerType" clearable :placeholder="$t('rsms.vehicle.powerTypePlaceholder')" style="width: 100%">
+            <el-option v-for="item in powerTypeOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
         </el-form-item>
         <el-form-item :label="$t('rsms.vehicle.terminalId')" prop="terminalId">
           <el-input v-model="form.terminalId" :placeholder="$t('rsms.vehicle.terminalPlaceholder')" maxlength="64" />
@@ -335,6 +337,9 @@ import {
   VEHICLE_ACCESS_STATUS_OPTIONS,
   REPORT_STATUS_OPTIONS,
   PROTOCOL_VERSION_OPTIONS,
+  POWER_TYPE_OPTIONS,
+  normalizePowerTypeValue,
+  powerTypeLabel as formatPowerTypeLabel,
   VEHICLE_EXPORT_COLUMNS,
   normalizePageResponse,
   normalizeListResponse,
@@ -432,6 +437,12 @@ export default {
     }
   },
   computed: {
+    powerTypeOptions() {
+      return POWER_TYPE_OPTIONS.map(item => ({
+        value: item.value,
+        label: this.$t(item.labelKey)
+      }))
+    },
     overviewCards() {
       const data = normalizeOpsOverview(this.overview)
       return [
@@ -469,6 +480,9 @@ export default {
     reportStatusLabel,
     reportStatusTagType,
     protocolVersionLabel,
+    powerTypeLabel(value) {
+      return formatPowerTypeLabel(value, key => this.$t(key))
+    },
     prettyJson,
     safeText,
     formatTime(value) {
@@ -655,7 +669,7 @@ export default {
       this.form.id = row.vin
       this.form.vin = row.vin
       this.form.modelCode = row.modelCode || ''
-      this.form.powerType = row.powerType || ''
+      this.form.powerType = normalizePowerTypeValue(row.powerType || '')
       this.form.terminalId = row.terminalId || ''
       this.form.enterpriseCode = row.enterpriseCode || ''
       this.form.regionCode = row.regionCode || ''
@@ -670,7 +684,7 @@ export default {
       getVehicle(row.vin).then(response => {
         const data = unwrapApiData(response) || {}
         this.form.modelCode = data.modelCode || this.form.modelCode
-        this.form.powerType = data.powerType || this.form.powerType
+        this.form.powerType = normalizePowerTypeValue(data.powerType || this.form.powerType)
         this.form.terminalId = data.terminalId || this.form.terminalId
         this.form.enterpriseCode = data.enterpriseCode || this.form.enterpriseCode
         this.form.regionCode = data.regionCode || this.form.regionCode

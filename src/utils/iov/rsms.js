@@ -167,6 +167,52 @@ export const REPORT_STATUS_OPTIONS = [
   { value: 'NEVER_REPORTED', label: '从未上报' }
 ]
 
+// 动力类型：与后端 VehicleAppService.POWER_TYPES 枚举保持一致
+export const POWER_TYPE_OPTIONS = [
+  { value: 'PURE_ELECTRIC', label: '纯电动', labelKey: 'rsms.vehicle.powerTypePureElectric' },
+  { value: 'PLUG_IN_HYBRID', label: '插电混动', labelKey: 'rsms.vehicle.powerTypePlugInHybrid' },
+  { value: 'FUEL_CELL', label: '燃料电池', labelKey: 'rsms.vehicle.powerTypeFuelCell' },
+  { value: 'HYBRID', label: '混动', labelKey: 'rsms.vehicle.powerTypeHybrid' },
+  { value: 'OTHER', label: '其他', labelKey: 'rsms.vehicle.powerTypeOther' }
+]
+
+const POWER_TYPE_VALUES = POWER_TYPE_OPTIONS.map(item => item.value)
+const POWER_TYPE_ALIASES = {
+  BEV: 'PURE_ELECTRIC',
+  PHEV: 'PLUG_IN_HYBRID',
+  FCEV: 'FUEL_CELL'
+}
+
+/**
+ * 归一化动力类型：兼容历史别名（BEV/PHEV/FCEV，不区分大小写），
+ * 标准枚举值规范为大写；未知非空值保留原样，由前端校验或后端拒绝。
+ */
+export function normalizePowerTypeValue(value) {
+  const text = trimText(value)
+  if (!text) return ''
+  const upper = text.toUpperCase()
+  if (POWER_TYPE_ALIASES[upper]) return POWER_TYPE_ALIASES[upper]
+  if (POWER_TYPE_VALUES.indexOf(upper) >= 0) return upper
+  return text
+}
+
+export function isPowerTypeValid(value) {
+  const normalized = normalizePowerTypeValue(value)
+  return normalized === '' || POWER_TYPE_VALUES.indexOf(normalized) >= 0
+}
+
+export function powerTypeLabel(value, translate) {
+  const normalized = normalizePowerTypeValue(value)
+  if (!normalized) return '--'
+  const matched = POWER_TYPE_OPTIONS.find(item => item.value === normalized)
+  if (!matched) return normalized
+  if (typeof translate === 'function') {
+    const translated = translate(matched.labelKey)
+    if (translated && translated !== matched.labelKey) return translated
+  }
+  return matched.label
+}
+
 export const MESSAGE_TYPE_OPTIONS = [
   { value: '0x01', label: '车辆登入 0x01' },
   { value: '0x02', label: '实时信息上报 0x02' },
@@ -1125,7 +1171,7 @@ export function buildVehiclePayload(form) {
   const payload = {
     vin: trimText(source.vin).toUpperCase(),
     modelCode: trimText(source.modelCode),
-    powerType: trimText(source.powerType),
+    powerType: normalizePowerTypeValue(source.powerType),
     terminalId: trimText(source.terminalId),
     enterpriseCode: trimText(source.enterpriseCode),
     regionCode: trimText(source.regionCode),
@@ -1145,6 +1191,7 @@ export function validateVehicleForm(form) {
   if (!trimText(source.vin)) return '请输入 VIN'
   if (!/^[A-Za-z0-9]{17}$/.test(trimText(source.vin))) return 'VIN 必须为 17 位字母或数字'
   if (!trimText(source.modelCode)) return '请输入车型编码'
+  if (!isPowerTypeValid(source.powerType)) return '动力类型不合法，请选择有效选项或清空'
   if (!trimText(source.protocolVersion)) return '请选择协议版本'
   if (!trimText(source.accessStatus)) return '请选择准入状态'
   if (!trimText(source.effectiveFrom)) return '请选择生效时间'

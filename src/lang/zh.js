@@ -518,6 +518,12 @@ export default {
       terminalPlaceholder: '请输入终端编号',
       targetPlaceholder: '请选择目标客户端平台实例',
       targetTip: '车辆关联目标为客户端平台实例（绑定其服务端平台）',
+      powerTypePlaceholder: '请选择动力类型',
+      powerTypePureElectric: '纯电动',
+      powerTypePlugInHybrid: '插电混动',
+      powerTypeFuelCell: '燃料电池',
+      powerTypeHybrid: '混动',
+      powerTypeOther: '其他',
       noTarget: '暂无目标关联'
     },
     message: {

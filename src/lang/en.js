@@ -518,6 +518,12 @@ export default {
       terminalPlaceholder: 'Please enter terminal ID',
       targetPlaceholder: 'Select target client platform instances',
       targetTip: 'Vehicle targets are client platform instances (bound to their server platform)',
+      powerTypePlaceholder: 'Select power type',
+      powerTypePureElectric: 'Pure Electric',
+      powerTypePlugInHybrid: 'Plug-in Hybrid',
+      powerTypeFuelCell: 'Fuel Cell',
+      powerTypeHybrid: 'Hybrid',
+      powerTypeOther: 'Other',
       noTarget: 'No target association'
     },
     message: {

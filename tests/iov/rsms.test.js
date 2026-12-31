@@ -53,6 +53,10 @@ const {
   validatePlatformForm,
   buildVehiclePayload,
   validateVehicleForm,
+  POWER_TYPE_OPTIONS,
+  normalizePowerTypeValue,
+  isPowerTypeValid,
+  powerTypeLabel,
   buildResendPayload,
   validateResendForm,
   buildAlarmHandlePayload,
@@ -615,6 +619,75 @@ test('车辆 payload 与校验：VIN 17 位、clientPlatformIds、兼容 targetI
     accessStatus: 'APPROVED', effectiveFrom: '2026-12-31 00:00:00', clientPlatformIds: []
   }), /目标客户端平台/)
   assert.deepEqual(normalizeIdList(' a, b，c\n'), ['a', 'b', 'c'])
+})
+
+test('车辆动力类型：选项枚举与后端一致、别名归一化、非必填与非法值校验、页面为下拉', () => {
+  assert.deepEqual(
+    POWER_TYPE_OPTIONS.map(item => item.value).sort(),
+    ['FUEL_CELL', 'HYBRID', 'OTHER', 'PLUG_IN_HYBRID', 'PURE_ELECTRIC']
+  )
+  assert.equal(normalizePowerTypeValue('PURE_ELECTRIC'), 'PURE_ELECTRIC')
+  assert.equal(normalizePowerTypeValue('pure_electric'), 'PURE_ELECTRIC')
+  assert.equal(normalizePowerTypeValue('BEV'), 'PURE_ELECTRIC')
+  assert.equal(normalizePowerTypeValue('bev'), 'PURE_ELECTRIC')
+  assert.equal(normalizePowerTypeValue(' PHEV '), 'PLUG_IN_HYBRID')
+  assert.equal(normalizePowerTypeValue('fcev'), 'FUEL_CELL')
+  assert.equal(normalizePowerTypeValue('plug_in_hybrid'), 'PLUG_IN_HYBRID')
+  assert.equal(normalizePowerTypeValue('HYBRID'), 'HYBRID')
+  assert.equal(normalizePowerTypeValue('OTHER'), 'OTHER')
+  assert.equal(normalizePowerTypeValue(''), '')
+  assert.equal(normalizePowerTypeValue('   '), '')
+  assert.equal(normalizePowerTypeValue('UNKNOWN'), 'UNKNOWN')
+  assert.equal(isPowerTypeValid(''), true)
+  assert.equal(isPowerTypeValid('BEV'), true)
+  assert.equal(isPowerTypeValid('UNKNOWN'), false)
+  assert.equal(powerTypeLabel('PURE_ELECTRIC'), '纯电动')
+  assert.equal(powerTypeLabel('bev'), '纯电动')
+  assert.equal(powerTypeLabel('PHEV'), '插电混动')
+  assert.equal(powerTypeLabel('FCEV'), '燃料电池')
+  assert.equal(powerTypeLabel(''), '--')
+  assert.equal(powerTypeLabel('UNKNOWN'), 'UNKNOWN')
+  assert.equal(powerTypeLabel('BEV', key => key === 'rsms.vehicle.powerTypePureElectric' ? 'Pure Electric' : key), 'Pure Electric')
+
+  const base = {
+    vin: 'LFVW1234567890123',
+    modelCode: 'M1',
+    protocolVersion: '2025',
+    accessStatus: 'APPROVED',
+    effectiveFrom: '2026-12-31 00:00:00',
+    clientPlatformIds: [1]
+  }
+  assert.equal(buildVehiclePayload({ ...base, powerType: 'PURE_ELECTRIC' }).powerType, 'PURE_ELECTRIC')
+  assert.equal(buildVehiclePayload({ ...base, powerType: 'BEV' }).powerType, 'PURE_ELECTRIC')
+  assert.equal(buildVehiclePayload({ ...base, powerType: 'phev' }).powerType, 'PLUG_IN_HYBRID')
+  assert.equal(buildVehiclePayload({ ...base, powerType: 'FCEV' }).powerType, 'FUEL_CELL')
+  assert.equal(buildVehiclePayload({ ...base, powerType: 'HYBRID' }).powerType, 'HYBRID')
+  assert.equal(buildVehiclePayload({ ...base, powerType: 'OTHER' }).powerType, 'OTHER')
+  assert.equal(buildVehiclePayload({ ...base, powerType: 'UNKNOWN' }).powerType, 'UNKNOWN')
+  assert.equal(buildVehiclePayload({ ...base, powerType: '' }).powerType, '')
+
+  assert.equal(validateVehicleForm({ ...base }), '', '可选动力类型为空时不应校验失败')
+  assert.equal(validateVehicleForm({ ...base, powerType: '' }), '')
+  assert.equal(validateVehicleForm({ ...base, powerType: 'PURE_ELECTRIC' }), '')
+  assert.equal(validateVehicleForm({ ...base, powerType: 'BEV' }), '', '历史别名应归一化后通过校验')
+  assert.match(validateVehicleForm({ ...base, powerType: 'UNKNOWN' }), /动力类型/)
+
+  const vehicleSource = read('src/views/iov/rsms/vehicle/index.vue')
+  assert.equal(vehicleSource.includes('BEV / PHEV / FCEV'), false, '不得再使用误导性的自由输入占位符')
+  assert.ok(vehicleSource.includes('POWER_TYPE_OPTIONS'), '动力类型应使用 POWER_TYPE_OPTIONS')
+  assert.ok(vehicleSource.includes('v-model="form.powerType"'), '动力类型表单绑定应保留')
+  assert.match(vehicleSource, /<el-select[^>]*v-model="form\.powerType"[\s\S]*?clearable/, '动力类型应为可清空下拉选择')
+  assert.ok(vehicleSource.includes('v-for="item in powerTypeOptions"'), '动力类型应渲染选项列表')
+  assert.ok(vehicleSource.includes('normalizePowerTypeValue(row.powerType'), '编辑回显应归一化历史别名')
+  assert.ok(vehicleSource.includes('powerTypeLabel(detail.powerType)'), '详情展示动力类型标签')
+
+  const zh = read('src/lang/zh.js')
+  const en = read('src/lang/en.js')
+  ;['powerTypePlaceholder', 'powerTypePureElectric', 'powerTypePlugInHybrid',
+    'powerTypeFuelCell', 'powerTypeHybrid', 'powerTypeOther'].forEach(key => {
+    assert.ok(zh.includes(key + ':'), '中文文案缺少 ' + key)
+    assert.ok(en.includes(key + ':'), '英文文案缺少 ' + key)
+  })
 })
 
 test('Long ID 字符串兼容：车辆/补报/报警/目标展示均保留字符串不丢精度', () => {
