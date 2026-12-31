@@ -2,11 +2,11 @@ import request from '@/utils/request'
 
 /**
  * IOV-RSMS 国地标监管后台管理 API（IOV-RSMS-CR-001 / EDD-MPT-CR-014）
- * 统一前缀：/api/mpt/rsms/v1
+ * 统一前缀：/iov-rsms/api/mpt/rsms/v1
  * 统一响应信封：{ code, message, data }；分页 data 约定 records/total（页面通过
  * src/utils/iov/rsms.js 的 normalizePageResponse 兼容 items/list/rows 等形态）。
  */
-export const RSMS_BASE_URL = '/api/mpt/rsms/v1'
+export const RSMS_BASE_URL = '/iov-rsms/api/mpt/rsms/v1'
 
 function base() {
   return RSMS_BASE_URL

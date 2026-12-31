@@ -64,8 +64,8 @@ const apiSource = read('src/api/iov/rsms.js')
 
 // ==================== API 封装静态检查 ====================
 
-test('API 模块：统一前缀 /api/mpt/rsms/v1 且所有端点路径完整', () => {
-  assert.match(apiSource, /RSMS_BASE_URL = '\/api\/mpt\/rsms\/v1'/)
+test('API 模块：统一前缀 /iov-rsms/api/mpt/rsms/v1 且所有端点路径完整', () => {
+  assert.match(apiSource, /RSMS_BASE_URL = '\/iov-rsms\/api\/mpt\/rsms\/v1'/)
   const paths = [
     "'/server-platforms'",
     "'/server-platforms/' + id",

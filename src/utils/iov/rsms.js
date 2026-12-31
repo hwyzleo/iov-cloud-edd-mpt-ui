@@ -10,7 +10,7 @@
  *   INTERNAL 不得显示为「主管方认证通过」。
  */
 
-export const RSMS_API_PREFIX = '/api/mpt/rsms/v1'
+export const RSMS_API_PREFIX = '/iov-rsms/api/mpt/rsms/v1'
 
 export const ENABLED_OPTIONS = [
   { value: true, label: '启用' },
