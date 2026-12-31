@@ -282,6 +282,8 @@ test('配置摘要：数值/布尔/枚举展示且用户名/唯一识别码/密�
   assert.equal(fullText.includes(secretPassword), false, '摘要不得回显密码明文')
 
   assert.equal(maskSimulatorIdentifier('ab****yz'), 'ab****yz')
+  assert.equal(maskSimulatorIdentifier('未配置', '未配置'), '未配置')
+  assert.equal(normalizeSimulatorConfig({ expectedUniqueCodes: '未配置', expectedUsername: '未配置' }).expectedUniqueCodes, '未配置')
   assert.equal(maskSimulatorUsername({ username: secretUsername }).includes(secretUsername), false)
   assert.equal(maskSimulatorUsername({ usernameMasked: 'op****om' }), 'op****om')
   assert.equal(maskSimulatorUniqueCode('').length > 0, true)

@@ -194,6 +194,7 @@ export function maskSimulatorIdentifier(value, fallback) {
   }
   const text = String(value).trim()
   if (!text) return emptyText
+  if (text === '未配置' || text === '已配置' || text === '已脱敏') return text
   if (text.indexOf('*') >= 0) return text
   if (text.length <= 2) return '****'
   if (text.length <= 6) return text.slice(0, 1) + '****' + text.slice(-1)
