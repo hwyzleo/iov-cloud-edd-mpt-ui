@@ -351,6 +351,9 @@ import {
   normalizeIdList,
   applyTimeRange,
   targetDisplay,
+  vehicleRowNeedsTargetDetail,
+  mergeVehicleTargetSummary,
+  vehicleClientPlatformsText,
   accessStatusLabel,
   accessStatusTagType,
   reportStatusLabel,
@@ -399,6 +402,8 @@ export default {
       loadError: '',
       total: 0,
       list: [],
+      listRequestSeq: 0,
+      targetDetailRequested: {},
       accessStatusOptions: VEHICLE_ACCESS_STATUS_OPTIONS,
       reportStatusOptions: REPORT_STATUS_OPTIONS,
       protocolVersionOptions: PROTOCOL_VERSION_OPTIONS,
@@ -509,18 +514,48 @@ export default {
       return String(item.id)
     },
     clientPlatformsText(row) {
-      if (!row) return '--'
-      const targets = row.targets || row.targetAssociations || row.vehicleTargets
-      if (Array.isArray(targets) && targets.length > 0) {
-        return targets.map(item => this.targetLabel(item)).join('；')
+      return vehicleClientPlatformsText(row, item => this.targetLabel(item))
+    },
+    loadMissingVehicleTargets(rows, requestSeq) {
+      const list = Array.isArray(rows) ? rows : []
+      const pending = list.filter(row => row && row.vin && vehicleRowNeedsTargetDetail(row))
+      if (pending.length === 0) return
+      const activeSeq = requestSeq === undefined ? this.listRequestSeq : requestSeq
+      const concurrency = 4
+      let cursor = 0
+      const applyMerged = (row, detail) => {
+        if (activeSeq !== this.listRequestSeq) return
+        if (!vehicleRowNeedsTargetDetail(row)) return
+        const merged = mergeVehicleTargetSummary(row, detail)
+        const reactiveKeys = ['targets', 'clientPlatformIds', 'targetIds', 'uniqueCode', 'clientPlatformCode', 'clientPlatformCodes']
+        reactiveKeys.forEach(key => {
+          if (merged[key] !== undefined && row[key] !== merged[key]) {
+            this.$set(row, key, merged[key])
+          }
+        })
       }
-      if (row.clientPlatformCodes) return String(row.clientPlatformCodes)
-      if (row.uniqueCode || row.clientPlatformCode || row.clientPlatformId) return targetDisplay(row)
-      const ids = row.clientPlatformIds || row.targetIds
-      if (Array.isArray(ids) && ids.length > 0) {
-        return ids.map(id => this.targetLabel(id)).join('；')
+      const runNext = () => {
+        if (activeSeq !== this.listRequestSeq) return
+        if (cursor >= pending.length) return
+        const row = pending[cursor]
+        cursor += 1
+        const vin = row.vin
+        if (this.targetDetailRequested[vin]) {
+          runNext()
+          return
+        }
+        this.targetDetailRequested[vin] = true
+        getVehicle(vin).then(response => {
+          const detail = unwrapApiData(response) || {}
+          applyMerged(row, detail)
+        }).catch(err => {
+          // 单行补充失败不影响其他行与列表，保持原行展示（如 '--'）
+          // eslint-disable-next-line no-console
+          console.warn('[RsmsVehicle] 补充车辆目标平台信息失败', vin, err)
+        }).finally(runNext)
       }
-      return '--'
+      const initial = Math.min(concurrency, pending.length)
+      for (let i = 0; i < initial; i += 1) runNext()
     },
     loadClientPlatformOptions() {
       listClientPlatforms({ pageNum: 1, pageSize: 200 }).then(response => {
@@ -600,16 +635,22 @@ export default {
     getList() {
       this.loading = true
       this.loadError = ''
+      this.listRequestSeq += 1
+      const requestSeq = this.listRequestSeq
+      this.targetDetailRequested = {}
       listVehicles(this.buildQuery()).then(response => {
+        if (requestSeq !== this.listRequestSeq) return
         const page = normalizePageResponse(response)
         this.list = page.records
         this.total = page.total
+        this.loadMissingVehicleTargets(this.list, requestSeq)
       }).catch(err => {
+        if (requestSeq !== this.listRequestSeq) return
         this.list = []
         this.total = 0
         this.loadError = (err && err.message) || this.$t('rsms.common.loadFailed')
       }).finally(() => {
-        this.loading = false
+        if (requestSeq === this.listRequestSeq) this.loading = false
       })
     },
     handleQuery() {

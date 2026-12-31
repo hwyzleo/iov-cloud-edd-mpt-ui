@@ -96,7 +96,11 @@ const {
   commandTypeLabel,
   loginResultLabel,
   loginResultTagType,
-  targetDisplay
+  targetDisplay,
+  vehicleRowNeedsTargetDetail,
+  vehicleRowTargets,
+  mergeVehicleTargetSummary,
+  vehicleClientPlatformsText
 } = helperModule
 
 const apiSource = read('src/api/iov/rsms.js')
@@ -759,6 +763,67 @@ test('Long ID 字符串兼容：车辆/补报/报警/目标展示均保留字符
   assert.ok(serverSource.includes('isTesting(scope.row)'), '服务端平台测试加载态应按字符串 ID 比较')
 })
 
+test('上报车辆列表目标平台：缺少 targets 时合并详情、已有不覆盖、失败保持 -- 且 Long ID 保真', () => {
+  const longId = '2138637185874661378'
+  const detail = {
+    targets: [{
+      clientPlatformId: longId,
+      uniqueCode: 'TEST_UNIQUE_001',
+      serverPlatformCode: 'SIM-NAT-01',
+      serverPlatformName: '国标模拟监管平台'
+    }]
+  }
+  const listRow = { vin: 'LGWEF4A50PH123456', modelCode: 'M1' }
+  assert.equal(vehicleRowNeedsTargetDetail(listRow), true)
+  assert.equal(vehicleClientPlatformsText(listRow), '--')
+  assert.equal(vehicleRowTargets(listRow).length, 0)
+
+  const merged = mergeVehicleTargetSummary(listRow, detail)
+  assert.equal(listRow.targets, undefined, '合并不应修改原行')
+  assert.equal(merged.targets.length, 1)
+  assert.equal(merged.targets[0].clientPlatformId, longId, 'Long ID 保持字符串')
+  assert.deepEqual(merged.clientPlatformIds, [longId])
+  assert.deepEqual(merged.targetIds, [longId])
+  assert.equal(vehicleClientPlatformsText(merged), 'TEST_UNIQUE_001 (SIM-NAT-01)')
+  assert.equal(vehicleRowNeedsTargetDetail(merged), false)
+  assert.equal(vehicleRowTargets(merged)[0].uniqueCode, 'TEST_UNIQUE_001')
+
+  // 已有 targets 的行不请求、不被详情覆盖
+  const existingTargets = [{ clientPlatformId: '1', uniqueCode: 'EXISTING', serverPlatformCode: 'SP-EXIST' }]
+  const rowWithTargets = { vin: 'VINEXIST000000001', targets: existingTargets }
+  assert.equal(vehicleRowNeedsTargetDetail(rowWithTargets), false)
+  const mergedExisting = mergeVehicleTargetSummary(rowWithTargets, detail)
+  assert.equal(mergedExisting.targets, existingTargets)
+  assert.equal(vehicleClientPlatformsText(mergedExisting), 'EXISTING (SP-EXIST)')
+
+  // 已有 clientPlatformIds 的行也不额外请求
+  const rowWithIds = { vin: 'VINIDS00000000001', clientPlatformIds: ['42'] }
+  assert.equal(vehicleRowNeedsTargetDetail(rowWithIds), false)
+  const mergedIds = mergeVehicleTargetSummary(rowWithIds, detail)
+  assert.deepEqual(mergedIds.clientPlatformIds, ['42'])
+  assert.equal(vehicleClientPlatformsText(mergedIds), '42')
+
+  // 详情缺失/字段异常：保持 -- 且不抛错
+  const emptyRow = { vin: 'VINEMPTY000000001' }
+  ;[null, undefined, {}, { targets: null }, { targets: [] }].forEach(badDetail => {
+    const result = mergeVehicleTargetSummary(emptyRow, badDetail)
+    assert.equal(vehicleClientPlatformsText(result), '--')
+  })
+
+  // 详情只有目标 ID 列表时也能展示并保留 Long ID
+  const idsOnly = mergeVehicleTargetSummary({ vin: 'VINIDONLY0000001' }, { clientPlatformIds: [longId] })
+  assert.equal(idsOnly.clientPlatformIds[0], longId)
+  assert.equal(vehicleClientPlatformsText(idsOnly), longId)
+
+  // 直接带 clientPlatformCodes 时优先展示且无需补请求
+  const codesRow = { vin: 'VINCODES000000001', clientPlatformCodes: 'CODE-A,CODE-B' }
+  assert.equal(vehicleRowNeedsTargetDetail(codesRow), false)
+  assert.equal(vehicleClientPlatformsText(codesRow), 'CODE-A,CODE-B')
+
+  // 行内已有 targets 可直接展示
+  assert.equal(vehicleClientPlatformsText({ targets: detail.targets }), 'TEST_UNIQUE_001 (SIM-NAT-01)')
+})
+
 test('消息补报 payload：vin/timeRange/targetIds/reason 严格映射并校验', () => {
   const payload = buildResendPayload({
     vin: 'lfvw1234567890123',
@@ -1146,6 +1211,26 @@ test('上报车辆页面：客户端平台实例目标关联、详情 targets、
   })
   assert.ok(source.includes('historyTitle'))
   assert.ok(source.includes('accessHistory') && source.includes('targetHistory'))
+})
+
+test('上报车辆页面：列表缺少目标信息时按 VIN 调 getVehicle 补充并用 $set 响应式赋值', () => {
+  const source = read('src/views/iov/rsms/vehicle/index.vue')
+  ;['mergeVehicleTargetSummary', 'vehicleRowNeedsTargetDetail', 'vehicleClientPlatformsText',
+    'loadMissingVehicleTargets', 'listRequestSeq', 'targetDetailRequested'].forEach(s => {
+    assert.ok(source.includes(s), '上报车辆列表目标补充缺少 ' + s)
+  })
+  const start = source.indexOf('loadMissingVehicleTargets(rows, requestSeq) {')
+  assert.ok(start >= 0, '缺少 loadMissingVehicleTargets 方法')
+  const end = source.indexOf('\n    },', start)
+  const method = source.slice(start, end)
+  assert.match(method, /getVehicle\(vin\)/, '应通过 getVehicle 按 VIN 补充目标信息')
+  assert.match(method, /this\.\$set\(/, '应使用 $set 做 Vue 2 响应式赋值')
+  assert.match(method, /catch\(/, '单行失败需捕获且不影响其他行')
+  assert.match(method, /targetDetailRequested\[vin\]/, '应避免同一行重复请求')
+  const getListStart = source.indexOf('getList() {')
+  const getListEnd = source.indexOf('\n    },', getListStart)
+  const getListMethod = source.slice(getListStart, getListEnd)
+  assert.match(getListMethod, /loadMissingVehicleTargets\(this\.list, requestSeq\)/, '列表加载后应补充目标信息')
 })
 
 test('国标消息历史页面：全筛选、原始报文/解析字段 raw-derived、逐跳记录、补报与任务列表/详情、目标展示、导出', () => {

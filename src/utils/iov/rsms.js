@@ -561,6 +561,123 @@ export function targetDisplay(target) {
   return main
 }
 
+/**
+ * 判断车辆行是否缺少目标平台信息（需要按 VIN 调详情补充）。
+ * 行本身已带 targets / clientPlatformIds（或可直接展示的目标编码）时无需额外请求。
+ */
+export function vehicleRowNeedsTargetDetail(row) {
+  if (!row || typeof row !== 'object') return false
+  const targets = row.targets || row.targetAssociations || row.vehicleTargets
+  if (Array.isArray(targets) && targets.length > 0) return false
+  if (trimText(row.clientPlatformCodes)) return false
+  if (trimText(row.uniqueCode) || trimText(row.clientPlatformCode)) return false
+  const ids = row.clientPlatformIds || row.targetIds
+  if (Array.isArray(ids) && ids.length > 0) return false
+  return true
+}
+
+function targetIdString(target) {
+  if (target === null || target === undefined || target === '') return ''
+  if (typeof target === 'string' || typeof target === 'number') return String(target)
+  if (typeof target === 'object') {
+    const id = target.clientPlatformId !== undefined && target.clientPlatformId !== null
+      ? target.clientPlatformId
+      : (target.targetId !== undefined && target.targetId !== null ? target.targetId : target.id)
+    if (id !== undefined && id !== null && id !== '') return String(id)
+  }
+  return ''
+}
+
+function pickDetailTargets(detail) {
+  if (!detail || typeof detail !== 'object') return []
+  const keys = ['targets', 'targetAssociations', 'vehicleTargets']
+  for (let i = 0; i < keys.length; i += 1) {
+    const value = detail[keys[i]]
+    if (Array.isArray(value)) return value
+  }
+  return []
+}
+
+/**
+ * 提取车辆行用于列表展示的目标列表（targets 优先，其次目标 ID 列表）。
+ * 纯函数，不修改入参。
+ */
+export function vehicleRowTargets(row) {
+  if (!row || typeof row !== 'object') return []
+  const targets = row.targets || row.targetAssociations || row.vehicleTargets
+  if (Array.isArray(targets) && targets.length > 0) return targets
+  const ids = row.clientPlatformIds || row.targetIds
+  if (Array.isArray(ids) && ids.length > 0) return ids
+  return []
+}
+
+/**
+ * 车辆列表行 + 详情（targets / clientPlatformIds / targetIds）合并出目标摘要。
+ * - 纯函数：返回新对象，不修改 row / detail；
+ * - 行本身已有 targets 或 clientPlatformIds 时不覆盖；
+ * - detail 缺失或异常字段时原样返回行字段，不抛错；
+ * - 所有 ID 保持字符串，避免 Long 精度丢失。
+ */
+export function mergeVehicleTargetSummary(row, detail) {
+  const base = row && typeof row === 'object' ? Object.assign({}, row) : {}
+  if (!vehicleRowNeedsTargetDetail(base)) return base
+  if (!detail || typeof detail !== 'object') return base
+  const detailTargets = pickDetailTargets(detail)
+  const detailIds = normalizeIdList(detail.clientPlatformIds)
+  const detailTargetIds = normalizeIdList(detail.targetIds)
+  if (detailTargets.length > 0) {
+    base.targets = detailTargets.slice()
+    const derivedIds = detailTargets.map(targetIdString).filter(id => id !== '')
+    const ids = detailIds.length > 0 ? detailIds : derivedIds
+    if (ids.length > 0) base.clientPlatformIds = ids.slice()
+    const targetIds = detailTargetIds.length > 0 ? detailTargetIds : ids
+    if (targetIds.length > 0) base.targetIds = targetIds.slice()
+  } else {
+    if (detailIds.length > 0) {
+      base.clientPlatformIds = detailIds.slice()
+      base.targetIds = (detailTargetIds.length > 0 ? detailTargetIds : detailIds).slice()
+    } else if (detailTargetIds.length > 0) {
+      base.targetIds = detailTargetIds.slice()
+    }
+  }
+  const passthroughKeys = ['clientPlatformCodes', 'clientPlatformCode', 'uniqueCode']
+  passthroughKeys.forEach(key => {
+    if (base[key] === undefined || base[key] === null || base[key] === '') {
+      const value = detail[key]
+      if (value !== undefined && value !== null && value !== '') base[key] = value
+    }
+  })
+  return base
+}
+
+/**
+ * 车辆列表「目标客户端平台」列展示文本（与页面 clientPlatformsText 等价）。
+ * resolver 可选：用于把目标 ID 映射为展示对象/文本。
+ */
+export function vehicleClientPlatformsText(row, resolver) {
+  if (!row) return '--'
+  const formatTarget = item => {
+    if (typeof resolver === 'function') {
+      const resolved = resolver(item)
+      if (resolved !== undefined && resolved !== null && resolved !== '') {
+        return typeof resolved === 'string' ? resolved : targetDisplay(resolved)
+      }
+    }
+    return targetDisplay(item)
+  }
+  const targets = row.targets || row.targetAssociations || row.vehicleTargets
+  if (Array.isArray(targets) && targets.length > 0) {
+    return targets.map(formatTarget).join('；')
+  }
+  if (row.clientPlatformCodes) return String(row.clientPlatformCodes)
+  if (row.uniqueCode || row.clientPlatformCode || row.clientPlatformId) return targetDisplay(row)
+  const ids = row.clientPlatformIds || row.targetIds
+  if (Array.isArray(ids) && ids.length > 0) {
+    return ids.map(formatTarget).join('；')
+  }
+  return '--'
+}
+
 export const platformTargetDisplay = targetDisplay
 export const targetLabel = targetDisplay
 
