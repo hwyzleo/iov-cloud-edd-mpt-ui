@@ -53,6 +53,9 @@ const {
   validatePlatformForm,
   buildVehiclePayload,
   validateVehicleForm,
+  isVersionConflictError,
+  latestRowVersionOf,
+  applyLatestRowVersion,
   POWER_TYPE_OPTIONS,
   normalizePowerTypeValue,
   isPowerTypeValid,
@@ -1815,4 +1818,101 @@ test('上报车辆页面：车型编码改为 EDD-MDM 车型下拉（查询/表�
   const handleEditBlock = source.slice(handleEditStart, handleEditEnd)
   assert.equal(handleEditBlock.includes('loadModelOptions'), false, '打开编辑弹窗不应重复请求车型列表')
   assert.equal(handleEditBlock.includes('listModel('), false, '打开编辑弹窗不应重复请求车型列表')
+})
+
+// ==================== 610003 版本冲突自动刷新 rowVersion 并重试一次 ====================
+
+test('版本冲突识别：610003 业务码、中文/英文版本冲突消息与非冲突错误', () => {
+  assert.equal(isVersionConflictError({ response: { status: 409, data: { code: '610003', message: '版本冲突' } } }), true)
+  assert.equal(isVersionConflictError({ response: { status: 409, data: { code: 610003 } } }), true)
+  assert.equal(isVersionConflictError({ response: { data: { message: '数据已被修改，版本冲突' } } }), true)
+  assert.equal(isVersionConflictError({ response: { data: { code: '409', message: 'VERSION CONFLICT' } } }), true)
+  assert.equal(isVersionConflictError({ data: { code: '610003' } }), true)
+  assert.equal(isVersionConflictError({ code: 610003 }), true)
+  assert.equal(isVersionConflictError({ message: '保存失败：版本冲突' }), true)
+  assert.equal(isVersionConflictError(new Error('版本冲突，请刷新后重试')), true)
+  assert.equal(isVersionConflictError({ response: { status: 500, data: { code: '500', message: '系统异常' } } }), false)
+  assert.equal(isVersionConflictError({ code: '500', message: '服务器错误' }), false)
+  assert.equal(isVersionConflictError(new Error('Network Error')), false)
+  assert.equal(isVersionConflictError('普通错误'), false)
+  assert.equal(isVersionConflictError(null), false)
+  assert.equal(isVersionConflictError(undefined), false)
+  assert.equal(isVersionConflictError({}), false)
+})
+
+test('rowVersion 提取与只更新版本号：不覆盖用户已填字段、缺失不破坏', () => {
+  assert.equal(latestRowVersionOf({ code: 200, data: { rowVersion: 5 } }), 5)
+  assert.equal(latestRowVersionOf({ rowVersion: '7' }), '7')
+  assert.equal(latestRowVersionOf({ code: 200, data: { rowVersion: '12' } }), '12')
+  assert.equal(latestRowVersionOf({ code: 200, data: {} }), undefined)
+  assert.equal(latestRowVersionOf({ code: 200, data: { rowVersion: null } }), undefined)
+  assert.equal(latestRowVersionOf({ code: 200, data: { rowVersion: '' } }), undefined)
+  assert.equal(latestRowVersionOf(null), undefined)
+  assert.equal(latestRowVersionOf(undefined), undefined)
+
+  const form = {
+    id: 99,
+    vin: 'LSVAA000000000001',
+    modelCode: 'USER-EDITED',
+    terminalId: 'T-EDITED',
+    rowVersion: 3
+  }
+  const updated = applyLatestRowVersion(form, { code: 200, data: { rowVersion: 8, modelCode: 'SERVER-OLD', terminalId: 'T-OLD' } })
+  assert.equal(updated, true)
+  assert.equal(form.rowVersion, 8)
+  assert.equal(form.modelCode, 'USER-EDITED', '不得覆盖用户已编辑的车型')
+  assert.equal(form.terminalId, 'T-EDITED', '不得覆盖用户已编辑的终端')
+  assert.equal(form.vin, 'LSVAA000000000001')
+  assert.equal(form.id, 99)
+
+  const stringForm = { code: 'C-1', rowVersion: 3 }
+  assert.equal(applyLatestRowVersion(stringForm, { code: 200, data: { rowVersion: '9' } }), true)
+  assert.equal(stringForm.rowVersion, '9', '字符串数字版本号按原值保留')
+  assert.equal(stringForm.code, 'C-1')
+
+  const missingForm = { code: 'KEEP', rowVersion: 4 }
+  assert.equal(applyLatestRowVersion(missingForm, { code: 200, data: {} }), false)
+  assert.equal(missingForm.rowVersion, 4, '详情缺失 rowVersion 时不得破坏现有版本号')
+  assert.equal(missingForm.code, 'KEEP')
+  assert.equal(applyLatestRowVersion(null, { rowVersion: 1 }), false)
+})
+
+test('车辆/服务端平台/客户端平台编辑保存：610003 冲突刷新 rowVersion 后仅重试一次', () => {
+  const pages = [
+    {
+      file: 'src/views/iov/rsms/vehicle/index.vue',
+      detailCall: 'getVehicle(this.form.vin)',
+      updateCall: 'updateVehicle(this.form.vin, payload)'
+    },
+    {
+      file: 'src/views/iov/rsms/serverPlatform/index.vue',
+      detailCall: 'getServerPlatform(this.form.id)',
+      updateCall: 'updateServerPlatform(this.form.id, payload)'
+    },
+    {
+      file: 'src/views/iov/rsms/clientPlatform/index.vue',
+      detailCall: 'getClientPlatform(this.form.id)',
+      updateCall: 'updateClientPlatform(this.form.id, payload)'
+    }
+  ]
+  pages.forEach(page => {
+    const source = read(page.file)
+    assert.ok(source.includes('isVersionConflictError'), page.file + ' 应引入版本冲突判断')
+    assert.ok(source.includes('applyLatestRowVersion'), page.file + ' 应引入仅更新 rowVersion 的 helper')
+    const start = source.indexOf('submitForm() {')
+    assert.ok(start >= 0, page.file + ' 缺少 submitForm')
+    const end = source.indexOf('\n    },', start)
+    const block = source.slice(start, end)
+    assert.ok(block.includes('isVersionConflictError(err)'), page.file + ' submitForm 应判断版本冲突')
+    assert.ok(block.includes(page.detailCall), page.file + ' 冲突后应重新获取详情: ' + page.detailCall)
+    assert.ok(block.includes('applyLatestRowVersion(this.form, response)'), page.file + ' 仅把最新 rowVersion 写回表单')
+    assert.ok(block.includes('submitOnce(false)'), page.file + ' 重试一次后不再继续重试')
+    assert.ok(block.includes('allowRetry'), page.file + ' 应限制最多重试一次')
+    assert.equal(block.includes('while ('), false, page.file + ' 不应使用无限循环重试')
+    assert.equal(block.includes('for ('), false, page.file + ' 不应使用循环重试')
+    assert.equal((block.match(/submitOnce\(false\)/g) || []).length, 1, page.file + ' 仅重试一次调用')
+    assert.ok(block.includes(page.updateCall), page.file + ' 应使用更新后的 form 重新构建 payload 提交')
+    assert.ok(block.includes('submitLoading = true'), page.file + ' 提交开始应设置 loading')
+    assert.ok(block.includes('this.submitLoading = false'), page.file + ' finally 应复位 submitLoading')
+  })
 })

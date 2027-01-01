@@ -1132,6 +1132,104 @@ function assignStringIfPresent(payload, key, value, fallback) {
   payload[key] = text
 }
 
+// ==================== 版本冲突（610003）重试辅助 ====================
+
+function readErrorField(payload, key) {
+  if (payload === null || payload === undefined) return undefined
+  if (typeof payload === 'string') {
+    const text = payload.trim()
+    if (!text) return undefined
+    try {
+      const parsed = JSON.parse(text)
+      if (parsed && typeof parsed === 'object') return parsed[key]
+    } catch (e) {
+      // 非 JSON 文本仅作为 message 候选
+    }
+    return key === 'message' ? payload : undefined
+  }
+  if (typeof payload !== 'object') return undefined
+  return payload[key]
+}
+
+function matchesVersionConflictText(value) {
+  if (value === null || value === undefined) return false
+  const text = String(value).trim()
+  if (!text) return false
+  if (text === '610003') return true
+  const lower = text.toLowerCase()
+  return text.indexOf('610003') >= 0 ||
+    text.indexOf('版本冲突') >= 0 ||
+    lower.indexOf('version conflict') >= 0 ||
+    lower.indexOf('version_conflict') >= 0
+}
+
+/**
+ * 识别 IOV-RSMS 版本冲突（业务码 610003 或消息含「版本冲突」）。
+ * 兼容 axios error（response.data / data / err 自身）与直接业务错误对象。
+ */
+export function isVersionConflictError(err) {
+  if (err === null || err === undefined) return false
+  const responseData = err && err.response ? err.response.data : undefined
+  const nestedData = (responseData && typeof responseData === 'object') ? responseData.data : undefined
+  const payloads = [err, err.data, responseData, nestedData]
+  const codeKeys = ['code', 'bizCode', 'errorCode']
+  const messageKeys = ['message', 'msg', 'errorMessage']
+  for (let i = 0; i < payloads.length; i += 1) {
+    const payload = payloads[i]
+    if (payload === null || payload === undefined) continue
+    if (typeof payload === 'string') {
+      if (matchesVersionConflictText(payload)) return true
+      continue
+    }
+    if (typeof payload !== 'object') continue
+    for (let j = 0; j < codeKeys.length; j += 1) {
+      const code = readErrorField(payload, codeKeys[j])
+      if (code !== undefined && code !== null && String(code).trim() === '610003') return true
+    }
+    for (let j = 0; j < messageKeys.length; j += 1) {
+      const message = readErrorField(payload, messageKeys[j])
+      if (matchesVersionConflictText(message)) return true
+    }
+  }
+  if (err && typeof err === 'object' && typeof err.message === 'string' && matchesVersionConflictText(err.message)) {
+    return true
+  }
+  return false
+}
+
+/**
+ * 从详情响应中读取最新 rowVersion（兼容 ApiResponse 信封）；缺失返回 undefined，
+ * 字符串数字按原值保留，避免破坏后端版本号类型/精度。
+ */
+export function latestRowVersionOf(data) {
+  if (data === null || data === undefined) return undefined
+  let source = data
+  if (typeof source === 'string') {
+    try {
+      source = JSON.parse(source)
+    } catch (e) {
+      return undefined
+    }
+  }
+  const unwrapped = unwrapApiData(source)
+  if (!unwrapped || typeof unwrapped !== 'object') return undefined
+  const version = unwrapped.rowVersion
+  if (version === undefined || version === null || version === '') return undefined
+  return version
+}
+
+/**
+ * 仅把最新详情中的 rowVersion 写入表单，保留用户已编辑的其他字段。
+ * 返回是否成功取得并写入版本号。
+ */
+export function applyLatestRowVersion(form, data) {
+  const version = latestRowVersionOf(data)
+  if (version === undefined) return false
+  if (!form || typeof form !== 'object') return false
+  form.rowVersion = version
+  return true
+}
+
 /**
  * 服务端平台（监管平台配置）表单 -> 提交 payload。
  * - type: 1 国标 / 2 地标 / 3 企标；

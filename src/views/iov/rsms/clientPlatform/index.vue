@@ -541,6 +541,8 @@ import {
   cleanQueryParams,
   buildClientPlatformPayload,
   validateClientPlatformForm,
+  isVersionConflictError,
+  applyLatestRowVersion,
   buildClientPlatformAccountPayload,
   validateClientPlatformAccountForm,
   buildClientPlatformCommandPayload,
@@ -852,12 +854,22 @@ export default {
           this.$modal.msgError(jsonError)
           return
         }
-        const payload = buildClientPlatformPayload(this.form, isEdit)
         this.submitLoading = true
-        const request = isEdit
-          ? updateClientPlatform(this.form.id, payload)
-          : addClientPlatform(payload)
-        request.then(() => {
+        // 编辑保存遇到 610003 版本冲突：拉取最新 rowVersion，仅更新版本号并重试一次
+        const submitOnce = allowRetry => {
+          const payload = buildClientPlatformPayload(this.form, isEdit)
+          const request = isEdit
+            ? updateClientPlatform(this.form.id, payload)
+            : addClientPlatform(payload)
+          return request.catch(err => {
+            if (!allowRetry || !isEdit || !isVersionConflictError(err)) return Promise.reject(err)
+            return getClientPlatform(this.form.id).then(response => {
+              if (!applyLatestRowVersion(this.form, response)) return Promise.reject(err)
+              return submitOnce(false)
+            })
+          })
+        }
+        submitOnce(isEdit).then(() => {
           this.$modal.msgSuccess(this.$t('rsms.common.operationSuccess'))
           this.open = false
           this.getList()

@@ -381,6 +381,8 @@ import {
   cleanQueryParams,
   buildVehiclePayload,
   validateVehicleForm,
+  isVersionConflictError,
+  applyLatestRowVersion,
   normalizeOpsOverview,
   normalizeIdList,
   applyTimeRange,
@@ -815,12 +817,23 @@ export default {
           this.$modal.msgError(error)
           return
         }
-        const payload = buildVehiclePayload(this.form)
+        const isEdit = Boolean(this.form.id)
         this.submitLoading = true
-        const request = this.form.id
-          ? updateVehicle(this.form.vin, payload)
-          : addVehicle(payload)
-        request.then(() => {
+        // 编辑保存遇到 610003 版本冲突：拉取最新 rowVersion，仅更新版本号并重试一次
+        const submitOnce = allowRetry => {
+          const payload = buildVehiclePayload(this.form)
+          const request = isEdit
+            ? updateVehicle(this.form.vin, payload)
+            : addVehicle(payload)
+          return request.catch(err => {
+            if (!allowRetry || !isEdit || !isVersionConflictError(err)) return Promise.reject(err)
+            return getVehicle(this.form.vin).then(response => {
+              if (!applyLatestRowVersion(this.form, response)) return Promise.reject(err)
+              return submitOnce(false)
+            })
+          })
+        }
+        submitOnce(isEdit).then(() => {
           this.$modal.msgSuccess(this.$t('rsms.common.operationSuccess'))
           this.open = false
           this.getList()
