@@ -660,6 +660,14 @@ export default {
         emptyRate: 'Empty Rate',
         abnormalRate: 'Abnormal Rate',
         extra: 'Other Stats',
+        latestTitle: 'Latest Vehicle Status',
+        latestEmpty: 'No latest vehicle status',
+        latestVin: 'VIN',
+        latestSamplingTime: 'Last Sampling Time',
+        latestReceivedAt: 'Last Received Time',
+        latestMessageType: 'Message Type',
+        latestProtocolVersion: 'Protocol Version',
+        latestValidationStatus: 'Validation Status',
         offline: 'Simulator offline, no stats'
       },
       tabs: {

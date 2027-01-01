@@ -54,11 +54,15 @@ const {
   simulatorMessageTypeLabel,
   simulatorProtocolVersionLabel,
   simulatorResponseSentLabel,
+  simulatorAckCodeLabel,
+  simulatorFrameAckDisplay,
+  simulatorFrameAckLabel,
   formatSimulatorTime,
   formatSimulatorStatValue,
   formatSimulatorRate,
   buildSimulatorStatCards,
   buildSimulatorExtraStats,
+  buildSimulatorLatestByVinList,
   formatSimulatorJson,
   formatSimulatorIssues,
   buildSimulatorFrameDetailDisplay,
@@ -454,7 +458,12 @@ test('统计/时间/详情格式化：缺失与额外字段容错、JSON pretty 
   assert.equal(display.messageType, '实时信息上报 0x02')
   assert.equal(display.validationStatus, '校验失败')
   assert.equal(display.responsePolicy, '错误应答')
+  assert.equal(display.responseAckCode, '其他错误 (0x02)')
   assert.equal(display.responseSent, '已发送')
+  assert.equal(buildSimulatorFrameDetailDisplay({ responseAckCode: 1 }).responseAckCode, '成功 (0x01)')
+  assert.equal(buildSimulatorFrameDetailDisplay({ responseAckCode: '1' }).responseAckCode, '成功 (0x01)')
+  assert.equal(buildSimulatorFrameDetailDisplay({ responseAckCode: '0x01' }).responseAckCode, '成功 (0x01)')
+  assert.equal(buildSimulatorFrameDetailDisplay({}).responseAckCode, '-')
   assert.equal(display.rawHex, '0102')
   assert.equal(display.parsedFieldsText, '{\n  "a": 1\n}')
   assert.equal(display.validationIssuesText, '1. bad')
@@ -486,9 +495,119 @@ test('CSV 导出：BOM、列映射、逗号/引号/换行转义与文件名', ()
   assert.equal(csv.charCodeAt(0), 0xFEFF)
   const lines = csv.slice(1).split('\r\n')
   assert.ok(lines[0].startsWith('帧ID,VIN,消息类型,协议版本,校验状态,应答策略'))
-  assert.ok(lines[1].includes('F1,VIN1,实时信息上报 0x02,GB/T 32960-2025,校验通过,正常应答,"ACK,1",已发送,10.0.0.1,2026-01-01 00:00:00,S1,"含""引号""'))
+  assert.ok(lines[1].includes('F1,VIN1,实时信息上报 0x02,GB/T 32960-2025,校验通过,正常应答,成功 (0x01),已发送,10.0.0.1,2026-01-01 00:00:00,S1,"含""引号""'))
   assert.ok(csv.includes('"含""引号""\n换行"'))
   assert.match(simulatorCsvFileName(), /^rsms_simulator_frames_\d{14}\.csv$/)
+})
+
+// ==================== helper：应答码友好展示 ====================
+
+test('应答码友好展示：已知码/十六进制/未知码/旧值/空值/非数字容错', () => {
+  assert.equal(simulatorAckCodeLabel(1), '成功 (0x01)')
+  assert.equal(simulatorAckCodeLabel('1'), '成功 (0x01)')
+  assert.equal(simulatorAckCodeLabel(0x01), '成功 (0x01)')
+  assert.equal(simulatorAckCodeLabel('0x01'), '成功 (0x01)')
+  assert.equal(simulatorAckCodeLabel('0X01'), '成功 (0x01)')
+  assert.equal(simulatorAckCodeLabel(2), '其他错误 (0x02)')
+  assert.equal(simulatorAckCodeLabel('0x02'), '其他错误 (0x02)')
+  assert.equal(simulatorAckCodeLabel('0x03'), 'VIN重复 (0x03)')
+  assert.equal(simulatorAckCodeLabel('0x04'), 'VIN不存在 (0x04)')
+  assert.equal(simulatorAckCodeLabel('0x05'), '验签错误 (0x05)')
+  assert.equal(simulatorAckCodeLabel('0x06'), '数据结构错误 (0x06)')
+  assert.equal(simulatorAckCodeLabel('0x07'), '解密错误 (0x07)')
+  assert.equal(simulatorAckCodeLabel('0xFE'), '命令 (0xFE)')
+  assert.equal(simulatorAckCodeLabel('fe'), '命令 (0xFE)')
+  assert.equal(simulatorAckCodeLabel('0xfe'), '命令 (0xFE)')
+  assert.equal(simulatorAckCodeLabel('ACK,1'), '成功 (0x01)')
+  assert.equal(simulatorAckCodeLabel(0x0A), '0x0A')
+  assert.equal(simulatorAckCodeLabel(99), '0x63')
+  assert.equal(simulatorAckCodeLabel(153), '0x99')
+  assert.equal(simulatorAckCodeLabel('0x99'), '0x99')
+  assert.equal(simulatorAckCodeLabel(''), '')
+  assert.equal(simulatorAckCodeLabel('   '), '')
+  assert.equal(simulatorAckCodeLabel(null), '')
+  assert.equal(simulatorAckCodeLabel(undefined), '')
+  assert.equal(simulatorAckCodeLabel('not-a-code'), 'not-a-code')
+  assert.equal(simulatorAckCodeLabel({}), '')
+})
+
+test('帧列表应答码展示：未发送/不应答/空值不显示，正常时返回友好文本', () => {
+  assert.equal(simulatorFrameAckLabel, simulatorFrameAckDisplay)
+  assert.equal(simulatorFrameAckDisplay({ responseAckCode: 1, responseSent: true, responsePolicy: 'SUCCESS' }), '成功 (0x01)')
+  assert.equal(simulatorFrameAckDisplay({ responseAckCode: '0x02', responseSent: true, responsePolicy: 'ERROR' }), '其他错误 (0x02)')
+  assert.equal(simulatorFrameAckDisplay({ responseAckCode: 1, responseSent: false, responsePolicy: 'SUCCESS' }), '')
+  assert.equal(simulatorFrameAckDisplay({ responseAckCode: 1, responseSent: 'false', responsePolicy: 'SUCCESS' }), '')
+  assert.equal(simulatorFrameAckDisplay({ responseAckCode: 1, responseSent: true, responsePolicy: 'NO_RESPONSE' }), '')
+  assert.equal(simulatorFrameAckDisplay({ responseAckCode: 1, responseSent: true, responsePolicy: 'no_response' }), '')
+  assert.equal(simulatorFrameAckDisplay({ responseAckCode: '', responseSent: true, responsePolicy: 'SUCCESS' }), '')
+  assert.equal(simulatorFrameAckDisplay({ responseAckCode: null, responseSent: true }), '')
+  assert.equal(simulatorFrameAckDisplay(null), '')
+})
+
+// ==================== helper：额外统计与 latestByVin 归一化 ====================
+
+test('额外统计：排除 latestByVin/数组/复杂对象，保留标量与简单分布且限制长度', () => {
+  const longValue = 'x'.repeat(500)
+  const extras = buildSimulatorExtraStats({
+    totalReceived: 10,
+    verifiedCount: 8,
+    byType: { '0x02': 3, '0x07': 1 },
+    byValidation: { VALID: 5 },
+    latestByVin: [{ vin: 'VIN1', lastReceivedAt: '2026-01-01 00:00:00' }],
+    recentFrames: [1, 2, 3],
+    nested: { a: { b: 1 } },
+    longNote: longValue,
+    empty: ''
+  })
+  const byKey = {}
+  extras.forEach(item => { byKey[item.key] = item.value })
+  assert.equal(Object.prototype.hasOwnProperty.call(byKey, 'latestByVin'), false)
+  assert.equal(Object.prototype.hasOwnProperty.call(byKey, 'recentFrames'), false)
+  assert.equal(Object.prototype.hasOwnProperty.call(byKey, 'nested'), false)
+  assert.equal(byKey.verifiedCount, '8')
+  assert.equal(byKey.byType, '0x02: 3; 0x07: 1')
+  assert.equal(byKey.byValidation, 'VALID: 5')
+  assert.equal(byKey.empty, '-')
+  assert.ok(byKey.longNote.length <= 300)
+  assert.ok(byKey.longNote.endsWith('…'))
+  assert.deepEqual(buildSimulatorExtraStats(null), [])
+  assert.deepEqual(buildSimulatorExtraStats([]), [])
+})
+
+test('latestByVin 归一化：数组/单对象/JSON 字符串/空值与字段容错', () => {
+  const expected = {
+    vin: 'VIN1',
+    lastSamplingTime: '2026-01-01 10:00:00',
+    lastReceivedAt: '2026-01-01 10:01:00',
+    messageType: '0x02',
+    protocolVersion: '2025',
+    validationStatus: 'VALID'
+  }
+  assert.deepEqual(buildSimulatorLatestByVinList({
+    latestByVin: [{ vin: 'VIN1', lastSamplingTime: '2026-01-01T10:00:00', lastReceivedAt: '2026-01-01 10:01:00', messageType: '0x02', protocolVersion: '2025', validationStatus: 'VALID' }]
+  }), [expected])
+  assert.deepEqual(buildSimulatorLatestByVinList({
+    latestByVin: { vin: 'VIN1', lastSamplingTime: '2026-01-01 10:00:00', lastReceivedAt: '2026-01-01 10:01:00', messageType: '0x02', protocolVersion: '2025', validationStatus: 'VALID' }
+  }), [expected])
+  assert.deepEqual(buildSimulatorLatestByVinList({
+    latestByVin: JSON.stringify([expected])
+  }), [expected])
+  assert.deepEqual(buildSimulatorLatestByVinList({
+    latestByVin: [{ vin: 'VIN2', parsedFields: { samplingTime: '2026-01-02 08:00:00' }, receivedAt: '2026-01-02 08:00:01' }]
+  }), [{
+    vin: 'VIN2',
+    lastSamplingTime: '2026-01-02 08:00:00',
+    lastReceivedAt: '2026-01-02 08:00:01',
+    messageType: '',
+    protocolVersion: '',
+    validationStatus: ''
+  }])
+  assert.deepEqual(buildSimulatorLatestByVinList({ latestByVin: '[]' }), [])
+  assert.deepEqual(buildSimulatorLatestByVinList({ latestByVin: '' }), [])
+  assert.deepEqual(buildSimulatorLatestByVinList({ latestByVin: null }), [])
+  assert.deepEqual(buildSimulatorLatestByVinList({ latestByVin: [] }), [])
+  assert.deepEqual(buildSimulatorLatestByVinList({}), [])
+  assert.deepEqual(buildSimulatorLatestByVinList(null), [])
 })
 
 // ==================== helper：策略表单 ====================
@@ -639,4 +758,36 @@ test('模拟平台 i18n：zh/en 对称且页面使用的所有文案 key 均存�
     assert.ok(enRsms && flattenKeys(enRsms, 'rsms').includes(key), 'en 缺少页面文案 ' + key)
     assert.ok(localKey.length > 0)
   })
+
+  ;[
+    'rsms.simulator.stats.latestTitle',
+    'rsms.simulator.stats.latestEmpty',
+    'rsms.simulator.stats.latestVin',
+    'rsms.simulator.stats.latestSamplingTime',
+    'rsms.simulator.stats.latestReceivedAt',
+    'rsms.simulator.stats.latestMessageType',
+    'rsms.simulator.stats.latestProtocolVersion',
+    'rsms.simulator.stats.latestValidationStatus'
+  ].forEach(key => {
+    assert.ok(zhKeys.includes(key), 'zh 缺少 ' + key)
+    assert.ok(enKeys.includes(key), 'en 缺少 ' + key)
+  })
+})
+
+test('模拟平台页面：应答码友好展示与 latestByVin 独立小表格布局', () => {
+  assert.equal(pageSource.includes('safeText(scope.row.responseAckCode)'), false, '列表不得裸展示应答码')
+  assert.ok(pageSource.includes('frameAckLabel(scope.row)'))
+  assert.ok(pageSource.includes('simulatorFrameAckLabel'))
+  assert.ok(pageSource.includes('{{ detailDisplay.responseAckCode }}'))
+  assert.equal(pageSource.includes('safeText(detailDisplay.responseAckCode)'), false)
+  assert.ok(pageSource.includes('buildSimulatorLatestByVinList'))
+  assert.ok(pageSource.includes('latestByVinList'))
+  assert.ok(pageSource.includes('sim-latest-section'))
+  assert.ok(pageSource.includes('max-height="240"'))
+  assert.ok(pageSource.includes('size="mini"'))
+  assert.ok(pageSource.includes('show-overflow-tooltip'))
+  assert.ok(pageSource.includes('table-layout: fixed'))
+  assert.ok(pageSource.includes('word-break: break-all'))
+  assert.ok(pageSource.includes('sim-extra-desc'))
+  assert.equal(pageSource.includes('formatSimulatorStatValue(stats.latestByVin)'), false)
 })

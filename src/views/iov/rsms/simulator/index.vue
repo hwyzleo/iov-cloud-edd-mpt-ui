@@ -86,13 +86,45 @@
         </el-row>
         <div v-if="extraStats.length" class="sim-extra-stats">
           <div class="sim-extra-title">{{ $t('rsms.simulator.stats.extra') }}</div>
-          <el-descriptions :column="2" border size="small">
+          <el-descriptions :column="2" border size="small" class="sim-extra-desc">
             <el-descriptions-item v-for="item in extraStats" :key="item.key" :label="item.key">
               {{ item.value }}
             </el-descriptions-item>
           </el-descriptions>
         </div>
+        <div class="sim-latest-section">
+          <div class="sim-extra-title">{{ $t('rsms.simulator.stats.latestTitle') }}</div>
+          <el-table
+            v-if="latestByVinList.length"
+            :data="latestByVinList"
+            size="mini"
+            border
+            max-height="240"
+            class="sim-latest-table"
+          >
+            <el-table-column prop="vin" :label="$t('rsms.simulator.stats.latestVin')" min-width="170" show-overflow-tooltip />
+            <el-table-column :label="$t('rsms.simulator.stats.latestSamplingTime')" min-width="160" show-overflow-tooltip>
+              <template slot-scope="scope">{{ latestTimeCell(scope.row.lastSamplingTime) }}</template>
+            </el-table-column>
+            <el-table-column :label="$t('rsms.simulator.stats.latestReceivedAt')" min-width="160" show-overflow-tooltip>
+              <template slot-scope="scope">{{ latestTimeCell(scope.row.lastReceivedAt) }}</template>
+            </el-table-column>
+            <el-table-column :label="$t('rsms.simulator.stats.latestMessageType')" min-width="150" show-overflow-tooltip>
+              <template slot-scope="scope">{{ latestMessageCell(scope.row.messageType) }}</template>
+            </el-table-column>
+            <el-table-column :label="$t('rsms.simulator.stats.latestProtocolVersion')" min-width="140" show-overflow-tooltip>
+              <template slot-scope="scope">{{ latestProtocolCell(scope.row.protocolVersion) }}</template>
+            </el-table-column>
+            <el-table-column :label="$t('rsms.simulator.stats.latestValidationStatus')" min-width="120" show-overflow-tooltip>
+              <template slot-scope="scope">
+                {{ scope.row.validationStatus ? validationStatusLabel(scope.row.validationStatus) : '--' }}
+              </template>
+            </el-table-column>
+          </el-table>
+          <div v-else class="sim-latest-empty">{{ $t('rsms.simulator.stats.latestEmpty') }}</div>
+        </div>
       </template>
+      <div v-else class="sim-latest-empty">{{ $t('rsms.simulator.stats.latestEmpty') }}</div>
     </el-card>
 
     <!-- 帧留痕 / 会话 / 校验结果 -->
@@ -192,7 +224,7 @@
                     {{ policyLabel(scope.row.responsePolicy) }}
                   </el-tag>
                 </div>
-                <div class="sim-sub-text">{{ safeText(scope.row.responseAckCode) }}</div>
+                <div v-if="frameAckLabel(scope.row)" class="sim-sub-text">{{ frameAckLabel(scope.row) }}</div>
               </template>
             </el-table-column>
             <el-table-column :label="$t('rsms.simulator.frame.responseSent')" width="100" align="center">
@@ -380,7 +412,7 @@
             </el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.simulator.frame.receivedAt')">{{ detailDisplay.receivedAt }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.simulator.frame.responsePolicy')">{{ detailDisplay.responsePolicy }}</el-descriptions-item>
-            <el-descriptions-item :label="$t('rsms.simulator.frame.responseAckCode')">{{ safeText(detailDisplay.responseAckCode) }}</el-descriptions-item>
+            <el-descriptions-item :label="$t('rsms.simulator.frame.responseAckCode')">{{ detailDisplay.responseAckCode }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.simulator.frame.responseSent')">{{ detailDisplay.responseSent }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.simulator.frame.error')">{{ safeText(detailDisplay.error) }}</el-descriptions-item>
           </el-descriptions>
@@ -500,6 +532,8 @@ import {
   buildSimulatorFramesCsv,
   simulatorCsvFileName,
   buildSimulatorExtraStats,
+  buildSimulatorLatestByVinList,
+  simulatorFrameAckLabel,
   formatSimulatorStatValue,
   formatSimulatorRate,
   formatSimulatorTime,
@@ -653,6 +687,10 @@ export default {
     extraStats() {
       return buildSimulatorExtraStats(this.stats && this.stats.stats)
     },
+    latestByVinList() {
+      if (!this.stats || !this.stats.online) return []
+      return buildSimulatorLatestByVinList(this.stats && this.stats.stats)
+    },
     framesEmptyText() {
       return this.framesOffline ? this.$t('rsms.simulator.offlineNoData') : this.$t('rsms.simulator.frame.empty')
     },
@@ -712,6 +750,24 @@ export default {
       if (code === 'IGNORE') return 'IGNORE'
       if (code === 'DISCONNECT') return 'DISCONNECT'
       return '-'
+    },
+    frameAckLabel(row) {
+      return simulatorFrameAckLabel(row)
+    },
+    latestTimeCell(value) {
+      if (!value) return '--'
+      const text = formatSimulatorTime(value, '')
+      return text || '--'
+    },
+    latestMessageCell(value) {
+      if (!value) return '--'
+      const text = simulatorMessageTypeLabel(value)
+      return text && text !== '-' ? text : '--'
+    },
+    latestProtocolCell(value) {
+      if (!value) return '--'
+      const text = simulatorProtocolVersionLabel(value)
+      return text && text !== '-' ? text : '--'
     },
     messageTypeLabel(value) {
       return simulatorMessageTypeLabel(value)
@@ -1061,6 +1117,37 @@ export default {
 }
 .sim-extra-stats {
   margin-top: 8px;
+  min-width: 0;
+}
+.sim-extra-desc {
+  table-layout: fixed;
+  width: 100%;
+}
+.sim-extra-desc ::v-deep .el-descriptions__body {
+  table-layout: fixed;
+  width: 100%;
+}
+.sim-extra-desc ::v-deep table {
+  table-layout: fixed;
+  width: 100%;
+}
+.sim-extra-desc ::v-deep .el-descriptions-item__cell,
+.sim-extra-desc ::v-deep .el-descriptions-item__content {
+  word-break: break-all;
+  white-space: normal;
+  max-width: 100%;
+}
+.sim-latest-section {
+  margin-top: 12px;
+  min-width: 0;
+}
+.sim-latest-table {
+  width: 100%;
+}
+.sim-latest-empty {
+  padding: 8px 0;
+  color: #94A3B8;
+  font-size: 12px;
 }
 .sim-extra-title {
   margin: 8px 0;

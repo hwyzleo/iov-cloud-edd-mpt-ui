@@ -660,6 +660,14 @@ export default {
         emptyRate: '空值率',
         abnormalRate: '异常率',
         extra: '其他统计',
+        latestTitle: '最新车辆状态',
+        latestEmpty: '暂无最新车辆状态',
+        latestVin: 'VIN',
+        latestSamplingTime: '最新采样时间',
+        latestReceivedAt: '最近接收时间',
+        latestMessageType: '消息类型',
+        latestProtocolVersion: '协议版本',
+        latestValidationStatus: '校验状态',
         offline: '模拟器离线，暂无统计数据'
       },
       tabs: {

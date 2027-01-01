@@ -87,7 +87,7 @@ export const SIMULATOR_FRAME_EXPORT_COLUMNS = [
   { key: 'protocolVersion', label: '协议版本', formatter: value => simulatorProtocolVersionLabel(value) },
   { key: 'validationStatus', label: '校验状态', formatter: value => simulatorValidationStatusLabel(value) },
   { key: 'responsePolicy', label: '应答策略', formatter: value => simulatorPolicyLabel(value) },
-  { key: 'responseAckCode', label: '应答码' },
+  { key: 'responseAckCode', label: '应答码', formatter: value => simulatorAckCodeLabel(value) },
   { key: 'responseSent', label: '是否发送', formatter: value => simulatorResponseSentLabel(value) },
   { key: 'sourceIp', label: '来源IP' },
   { key: 'receivedAt', label: '接收时间', formatter: value => formatSimulatorTime(value) },
@@ -502,6 +502,66 @@ export function simulatorInvalidFrameActionLabel(value) {
   return String(value)
 }
 
+const SIMULATOR_ACK_CODE_MAP = {
+  0x01: '成功',
+  0x02: '其他错误',
+  0x03: 'VIN重复',
+  0x04: 'VIN不存在',
+  0x05: '验签错误',
+  0x06: '数据结构错误',
+  0x07: '解密错误',
+  0xfe: '命令'
+}
+
+function parseSimulatorAckCodeNumber(value) {
+  if (value === null || value === undefined) return null
+  if (typeof value === 'number') {
+    if (!isFinite(value) || Math.floor(value) !== value || value < 0) return null
+    return value
+  }
+  if (typeof value === 'boolean') return null
+  if (typeof value !== 'string') return null
+  let text = value.trim()
+  if (!text) return null
+  // 兼容历史旧值，如 "ACK,1"/"ACK,0x01"
+  const prefixed = /^ACK\s*,\s*(.+)$/i.exec(text)
+  if (prefixed) text = prefixed[1].trim()
+  if (!text) return null
+  if (/^0x[0-9a-f]+$/i.test(text)) return parseInt(text.slice(2), 16)
+  if (/^\d+$/.test(text)) return parseInt(text, 10)
+  if (/^[0-9a-f]+$/i.test(text) && /[a-f]/i.test(text)) return parseInt(text, 16)
+  return null
+}
+
+/**
+ * GB/T 32960 表4 AckFlag 友好展示。
+ * 已知码返回 "中文 (0xNN)"，未知数字码返回 "0xNN"，空值返回 ''，非数字文本保留原值。
+ */
+export function simulatorAckCodeLabel(value) {
+  if (value === null || value === undefined) return ''
+  if (typeof value === 'string' && value.trim() === '') return ''
+  const code = parseSimulatorAckCodeNumber(value)
+  if (code === null) {
+    if (typeof value === 'string') return value.trim()
+    return ''
+  }
+  const hex = '0x' + code.toString(16).toUpperCase().padStart(2, '0')
+  const name = SIMULATOR_ACK_CODE_MAP[code]
+  return name ? name + ' (' + hex + ')' : hex
+}
+
+/**
+ * 帧列表「应答策略」列应答码辅助展示：未发送/不应答策略或无应答码时返回 ''。
+ */
+export function simulatorFrameAckDisplay(row) {
+  if (!row || typeof row !== 'object') return ''
+  if (normalizeSimulatorPolicyCode(row.responsePolicy) === 'NO_RESPONSE') return ''
+  if (normalizeBoolFlag(row.responseSent) === false) return ''
+  return simulatorAckCodeLabel(row.responseAckCode)
+}
+
+export const simulatorFrameAckLabel = simulatorFrameAckDisplay
+
 export function simulatorResponseSentLabel(value) {
   const flag = normalizeBoolFlag(value)
   if (flag === true) return '已发送'
@@ -638,11 +698,113 @@ export function buildSimulatorStatCards(stats) {
   })
 }
 
+const SIMULATOR_STAT_VALUE_MAX_LENGTH = 300
+
+function truncateStatValue(text) {
+  const value = String(text)
+  if (value.length <= SIMULATOR_STAT_VALUE_MAX_LENGTH) return value
+  return value.slice(0, SIMULATOR_STAT_VALUE_MAX_LENGTH - 1) + '…'
+}
+
+function isSimpleDistributionObject(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const keys = Object.keys(value)
+  if (keys.length === 0) return false
+  return keys.every(key => {
+    const item = value[key]
+    return item === null || item === undefined || typeof item !== 'object'
+  })
+}
+
 export function buildSimulatorExtraStats(stats) {
   if (!stats || typeof stats !== 'object' || Array.isArray(stats)) return []
-  return Object.keys(stats)
-    .filter(key => SIMULATOR_CORE_STAT_FIELDS.indexOf(key) < 0)
-    .map(key => ({ key: key, value: formatSimulatorStatValue(stats[key]) }))
+  const result = []
+  Object.keys(stats).forEach(key => {
+    if (key === 'latestByVin') return
+    if (SIMULATOR_CORE_STAT_FIELDS.indexOf(key) >= 0) return
+    const value = stats[key]
+    if (Array.isArray(value)) return
+    if (value && typeof value === 'object') {
+      if (!isSimpleDistributionObject(value)) return
+      const text = Object.keys(value)
+        .map(itemKey => itemKey + ': ' + safeText(value[itemKey]))
+        .join('; ')
+      result.push({ key: key, value: truncateStatValue(text) })
+      return
+    }
+    result.push({ key: key, value: truncateStatValue(formatSimulatorStatValue(value)) })
+  })
+  return result
+}
+
+function pickFirstText(source, keys) {
+  for (let i = 0; i < keys.length; i++) {
+    const value = source[keys[i]]
+    if (value !== null && value !== undefined && String(value).trim() !== '') {
+      return String(value).trim()
+    }
+  }
+  return ''
+}
+
+function parseLooseObject(value) {
+  if (!value) return null
+  if (typeof value === 'object') return value
+  if (typeof value === 'string') {
+    const text = value.trim()
+    if (!text) return null
+    if (/^[\[{]/.test(text)) {
+      try {
+        return JSON.parse(text)
+      } catch (e) {
+        return null
+      }
+    }
+    // 逗号分隔的 VIN 列表等非结构化字符串不展示为最新车辆状态
+    return null
+  }
+  return null
+}
+
+/**
+ * 归一化 stats.latestByVin 为页面小表格列表，兼容数组/单对象/JSON 字符串/空值。
+ */
+export function buildSimulatorLatestByVinList(stats) {
+  if (!stats || typeof stats !== 'object' || Array.isArray(stats)) return []
+  const raw = parseLooseObject(stats.latestByVin)
+  if (!raw) return []
+  let items = []
+  if (Array.isArray(raw)) {
+    items = raw
+  } else if (raw && typeof raw === 'object') {
+    const signalKeys = ['vin', 'lastSamplingTime', 'lastReceivedAt', 'messageType', 'protocolVersion', 'validationStatus', 'parsedFields']
+    const hasSignal = signalKeys.some(key => hasOwn(raw, key))
+    if (hasSignal) {
+      items = [raw]
+    } else {
+      items = Object.keys(raw).map(key => {
+        const item = raw[key]
+        if (!item || typeof item !== 'object' || Array.isArray(item)) return null
+        if (!hasOwn(item, 'vin')) return Object.assign({ vin: key }, item)
+        return item
+      }).filter(Boolean)
+    }
+  }
+  return items.map(item => {
+    if (!item || typeof item !== 'object') return null
+    const parsedFields = parseLooseObject(item.parsedFields)
+    const samplingTimeRaw = pickFirstText(item, ['lastSamplingTime', 'samplingTime']) ||
+      (parsedFields ? pickFirstText(parsedFields, ['samplingTime']) : '')
+    const receivedRaw = pickFirstText(item, ['lastReceivedAt', 'receivedAt'])
+    return {
+      vin: pickFirstText(item, ['vin']),
+      lastSamplingTime: formatSimulatorTime(samplingTimeRaw, ''),
+      lastReceivedAt: formatSimulatorTime(receivedRaw, ''),
+      messageType: pickFirstText(item, ['messageType', 'lastMessageType']),
+      protocolVersion: pickFirstText(item, ['protocolVersion']),
+      validationStatus: pickFirstText(item, ['validationStatus'])
+    }
+  }).filter(item => item !== null && Object.keys(item).some(key => item[key] !== ''))
 }
 
 export function formatSimulatorJson(value, fallback) {
@@ -711,7 +873,7 @@ export function buildSimulatorFrameDetailDisplay(frame) {
     parsedFieldsText: formatSimulatorJson(source.parsedFields),
     validationIssuesText: formatSimulatorIssues(source.validationIssues),
     responsePolicy: simulatorPolicyLabel(source.responsePolicy),
-    responseAckCode: safeText(source.responseAckCode),
+    responseAckCode: simulatorAckCodeLabel(source.responseAckCode) || '-',
     responseSent: simulatorResponseSentLabel(source.responseSent),
     error: safeText(source.error)
   }
