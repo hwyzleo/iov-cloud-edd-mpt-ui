@@ -515,6 +515,8 @@ export default {
       resendTasks: 'Resend Tasks',
       vinPlaceholder: 'Please enter VIN',
       modelPlaceholder: 'Please enter model code',
+      modelSelectPlaceholder: 'Select model',
+      modelOptionsLoadFailed: 'Failed to load model options, please retry',
       terminalPlaceholder: 'Please enter terminal ID',
       targetPlaceholder: 'Select target client platform instances',
       targetTip: 'Vehicle targets are client platform instances (bound to their server platform)',

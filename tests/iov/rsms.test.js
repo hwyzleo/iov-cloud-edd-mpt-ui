@@ -57,6 +57,10 @@ const {
   normalizePowerTypeValue,
   isPowerTypeValid,
   powerTypeLabel,
+  formatModelOptionLabel,
+  normalizeModelOptions,
+  mergeModelOptions,
+  ensureModelOption,
   ACCESS_STATUS_OPTIONS,
   VEHICLE_ACCESS_STATUS_OPTIONS,
   REPORT_STATUS_OPTIONS,
@@ -1694,4 +1698,121 @@ test('i18n：rsms 命名空间在中英文语言包对称存在且无空缺', ()
     assert.ok(zhKeys.includes(key), 'zh 缺少 ' + key)
     assert.ok(enKeys.includes(key), 'en 缺少 ' + key)
   })
+})
+
+// ==================== EDD-MDM 车型下拉 ====================
+
+test('车型下拉选项：formatModelOptionLabel 名称/编码降级与编码保留', () => {
+  assert.equal(formatModelOptionLabel({ code: 'M001', nameLocal: '本地名', name: 'English' }), 'M001 - 本地名(English)')
+  assert.equal(formatModelOptionLabel({ code: 'M001', nameLocal: '本地名', name: '' }), 'M001 - 本地名')
+  assert.equal(formatModelOptionLabel({ code: 'M001', name: 'English' }), 'M001 - English')
+  assert.equal(formatModelOptionLabel({ code: 'M001', nameLocal: '  ', name: '' }), 'M001')
+  assert.equal(formatModelOptionLabel({ code: 'M001' }), 'M001')
+  assert.equal(formatModelOptionLabel({ nameLocal: '本地名', name: 'English' }), '本地名(English)')
+  assert.equal(formatModelOptionLabel({}), '')
+  assert.equal(formatModelOptionLabel(null), '')
+  assert.equal(formatModelOptionLabel(undefined), '')
+  assert.equal(formatModelOptionLabel('M001'), 'M001')
+})
+
+test('车型下拉选项：normalizeModelOptions 去重、过滤停用状态并兼容响应信封', () => {
+  const response = {
+    code: 200,
+    data: {
+      total: 5,
+      rows: [
+        { id: 1, code: 'M001', nameLocal: '本地一', name: 'Model One', status: 'ACTIVE' },
+        { id: 2, code: 'M001', nameLocal: '重复项', name: 'Duplicate', status: 'ACTIVE' },
+        { id: 3, code: 'M002', nameLocal: '停用', name: 'Inactive', status: 'INACTIVE' },
+        { id: 4, code: 'M003', name: 'Draft', status: 'DRAFT' },
+        { id: 5, code: 'M004', nameLocal: 'NoStatus' }
+      ]
+    }
+  }
+  const options = normalizeModelOptions(response)
+  assert.deepEqual(options.map(item => item.code), ['M001', 'M003', 'M004'])
+  assert.equal(options[0].label, 'M001 - 本地一(Model One)')
+  assert.equal(options[1].label, 'M003 - Draft')
+  assert.equal(options[2].label, 'M004 - NoStatus')
+  assert.equal(options[0].isCurrentValue, undefined)
+  // 裸数组/字符串也应兼容
+  const bare = normalizeModelOptions(['A1', 'A1', 'A2', ''])
+  assert.deepEqual(bare.map(item => item.code), ['A1', 'A2'])
+  assert.equal(bare[0].label, 'A1')
+  assert.deepEqual(normalizeModelOptions(null), [])
+  assert.deepEqual(normalizeModelOptions(undefined), [])
+})
+
+test('车型下拉选项：ensureModelOption 编辑回显补值与去重、空值处理', () => {
+  const base = [{ code: 'M001', label: 'M001 - 本地一(Model One)' }]
+  const missing = ensureModelOption(base, 'OLD-001')
+  assert.equal(missing.length, 2)
+  assert.equal(missing[1].code, 'OLD-001')
+  assert.equal(missing[1].label, 'OLD-001（当前值）')
+  assert.equal(missing[1].isCurrentValue, true)
+  assert.equal(base.length, 1, '不应修改原选项数组')
+
+  const exists = ensureModelOption(base, 'M001')
+  assert.equal(exists.length, 1)
+  assert.equal(exists.filter(item => item.code === 'M001').length, 1, '已在列表中时不应重复追加')
+
+  assert.deepEqual(ensureModelOption(base, ''), base)
+  assert.deepEqual(ensureModelOption(base, '   '), base)
+  assert.deepEqual(ensureModelOption(base, null), base)
+  assert.deepEqual(ensureModelOption(base, undefined), base)
+  const empty = ensureModelOption([], 'M999')
+  assert.deepEqual(empty.map(item => item.code), ['M999'])
+})
+
+test('车型下拉选项：mergeModelOptions 合并去重并保留先出现的 label', () => {
+  const merged = mergeModelOptions(
+    [{ code: 'M001', label: 'M001 - 首选' }, { code: 'M002' }],
+    [{ code: 'M001', label: 'M001 - 重复忽略' }, { code: 'M003', nameLocal: '本地三', name: 'Three' }]
+  )
+  assert.deepEqual(merged.map(item => item.code), ['M001', 'M002', 'M003'])
+  assert.equal(merged[0].label, 'M001 - 首选')
+  assert.equal(merged[1].label, 'M002')
+  assert.equal(merged[2].label, 'M003 - 本地三(Three)')
+  assert.deepEqual(mergeModelOptions(null, null), [])
+})
+
+test('上报车辆页面：车型编码改为 EDD-MDM 车型下拉（查询/表单/回显/失败重试/校验/payload）', () => {
+  const source = read('src/views/iov/rsms/vehicle/index.vue')
+  assert.ok(source.includes("import { listModel } from '@/api/mdm/model'"), '应引入 MDM listModel API')
+  assert.ok(source.includes('listModel({ page: 1, size: 1000, includeInactive: false })'),
+    '默认只拉取启用车型（includeInactive=false）')
+  assert.ok(source.includes('normalizeModelOptions'), '应使用 normalizeModelOptions 处理选项')
+  assert.ok(source.includes('ensureModelOption'), '应使用 ensureModelOption 补全回显当前值')
+  assert.ok(source.includes('formModelOptions'), '编辑回显应使用补值后的选项')
+
+  const querySelect = source.match(/<el-select[^>]*v-model="queryParams\.modelCode"[^>]*>/)
+  assert.ok(querySelect, '查询条件 modelCode 应改为 el-select')
+  assert.ok(/\bclearable\b/.test(querySelect[0]), '查询车型下拉应 clearable')
+  assert.ok(/\bfilterable\b/.test(querySelect[0]), '查询车型下拉应 filterable')
+  assert.ok(source.includes(':value="item.code"'), '选项值应为 item.code')
+  assert.ok(source.includes('v-model="queryParams.modelCode"'), '查询参数仍绑定 modelCode')
+
+  const formSelect = source.match(/<el-select[^>]*v-model="form\.modelCode"[^>]*>/)
+  assert.ok(formSelect, '表单 modelCode 应改为 el-select')
+  assert.ok(/\bfilterable\b/.test(formSelect[0]), '表单车型下拉应可搜索 filterable')
+  assert.equal(source.includes('<el-input v-model="queryParams.modelCode"'), false, '不应保留查询车型文本输入')
+  assert.equal(source.includes('<el-input v-model="form.modelCode"'), false, '不应保留表单车型文本输入')
+
+  assert.match(source, /modelCode:\s*\[\{\s*required:\s*true[^}]*trigger:\s*'(change|blur)'/, 'modelCode 必填校验应保留')
+  assert.ok(source.includes('buildVehiclePayload(this.form)'), '提交 payload 仍走 buildVehiclePayload')
+  assert.equal(buildVehiclePayload({ modelCode: ' M001 ' }).modelCode, 'M001', 'payload modelCode 提交 code 文本')
+
+  assert.ok(source.includes('modelOptionsLoading'), '应有车型加载中状态')
+  assert.ok(source.includes('modelOptionsError'), '应有车型加载失败提示')
+  assert.ok(source.includes('loadModelOptions'), '应有可复用的重试加载方法')
+  assert.ok(source.includes("$t('rsms.common.retry')"), '失败提示应提供重试按钮')
+  const createdStart = source.indexOf('created() {')
+  const createdEnd = source.indexOf('\n  },', createdStart)
+  const createdBlock = source.slice(createdStart, createdEnd)
+  assert.ok(createdBlock.includes('this.loadModelOptions()'), 'created 应调用一次 loadModelOptions')
+  const handleEditStart = source.indexOf('handleEdit(row) {')
+  const handleEditEnd = source.indexOf('\n    },', handleEditStart)
+  const handleEditBlock = source.slice(handleEditStart, handleEditEnd)
+  assert.equal(handleEditBlock.includes('loadModelOptions'), false, '打开编辑弹窗不应重复请求车型列表')
+  assert.equal(handleEditBlock.includes('listModel('), false, '打开编辑弹窗不应重复请求车型列表')
 })

@@ -515,6 +515,8 @@ export default {
       resendTasks: '补报任务',
       vinPlaceholder: '请输入 VIN',
       modelPlaceholder: '请输入车型编码',
+      modelSelectPlaceholder: '请选择车型',
+      modelOptionsLoadFailed: '车型选项加载失败，请重试',
       terminalPlaceholder: '请输入终端编号',
       targetPlaceholder: '请选择目标客户端平台实例',
       targetTip: '车辆关联目标为客户端平台实例（绑定其服务端平台）',

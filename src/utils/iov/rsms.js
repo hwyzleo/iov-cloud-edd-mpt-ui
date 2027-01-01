@@ -1383,6 +1383,114 @@ export function validateVehicleForm(form) {
   return ''
 }
 
+// ==================== EDD-MDM 车型下拉选项 ====================
+
+// 防御性兜底的停用/失效状态（includeInactive=false 时后端通常已过滤）
+const MODEL_INACTIVE_STATUSES = ['INACTIVE', 'DEPRECATED', 'DISABLED', 'DELETED', 'ARCHIVED']
+
+/**
+ * 车型下拉 option 展示：优先 "code - nameLocal(name)"，名称缺失时逐级降级，
+ * 始终保留 code 以便区分车型编码。
+ */
+export function formatModelOptionLabel(model) {
+  if (model === null || model === undefined || model === '') return ''
+  if (typeof model !== 'object') return trimText(model)
+  const code = trimText(model.code)
+  const nameLocal = trimText(model.nameLocal)
+  const name = trimText(model.name)
+  let nameText = ''
+  if (nameLocal && name) nameText = nameLocal + '(' + name + ')'
+  else nameText = nameLocal || name
+  if (code && nameText) return code + ' - ' + nameText
+  return code || nameText || ''
+}
+
+/**
+ * 归一化 MDM 车型列表响应为下拉选项：按 code 去重、过滤停用状态、生成 label。
+ * 兼容分页信封 { rows/total } 或裸数组。
+ */
+export function normalizeModelOptions(raw) {
+  const list = normalizeListResponse(raw)
+  const options = []
+  const seen = {}
+  list.forEach(item => {
+    if (item === null || item === undefined || item === '') return
+    let code = ''
+    let source = null
+    if (typeof item === 'object') {
+      code = trimText(item.code)
+      if (!code) return
+      const status = trimText(item.status).toUpperCase()
+      if (status && MODEL_INACTIVE_STATUSES.indexOf(status) >= 0) return
+      source = item
+    } else {
+      code = trimText(item)
+      if (!code) return
+    }
+    if (seen[code]) return
+    seen[code] = true
+    const option = source
+      ? { code: code, name: trimText(source.name), nameLocal: trimText(source.nameLocal), status: source.status }
+      : { code: code, name: '', nameLocal: '', status: '' }
+    option.label = formatModelOptionLabel(source || option)
+    options.push(option)
+  })
+  return options
+}
+
+/**
+ * 合并两组车型选项（按 code 去重，先出现的优先），兼容裸字符串 code 选项。
+ */
+export function mergeModelOptions(baseOptions, extraOptions) {
+  const merged = []
+  const seen = {}
+  const push = item => {
+    if (item === null || item === undefined || item === '') return
+    if (typeof item === 'object') {
+      const code = trimText(item.code)
+      if (!code || seen[code]) return
+      seen[code] = true
+      const option = Object.assign({}, item)
+      option.code = code
+      option.label = trimText(item.label) || formatModelOptionLabel(item)
+      merged.push(option)
+      return
+    }
+    const code = trimText(item)
+    if (!code || seen[code]) return
+    seen[code] = true
+    merged.push({ code: code, name: '', nameLocal: '', status: '', label: code })
+  }
+  ;(Array.isArray(baseOptions) ? baseOptions : []).forEach(push)
+  ;(Array.isArray(extraOptions) ? extraOptions : []).forEach(push)
+  return merged
+}
+
+/**
+ * 编辑回显兜底：当前 modelCode 不在 MDM 选项中（已停用/不存在/加载失败）时，
+ * 补入一条带「当前值」标识的选项，避免下拉空白，且不改变表单值。
+ */
+export function ensureModelOption(options, code) {
+  const list = Array.isArray(options) ? options.slice() : []
+  const currentCode = trimText(code)
+  if (!currentCode) return list
+  const exists = list.some(item => {
+    if (!item) return false
+    const itemCode = typeof item === 'object' ? trimText(item.code) : trimText(item)
+    return itemCode === currentCode
+  })
+  if (exists) return list
+  list.push({
+    code: currentCode,
+    name: '',
+    nameLocal: '',
+    status: '',
+    label: currentCode + '（当前值）',
+    isCurrentValue: true
+  })
+  return list
+}
+
 // ==================== 消息补报 ====================
 
 export function buildResendPayload(form) {

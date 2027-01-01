@@ -17,12 +17,25 @@
       </el-row>
     </div>
 
+    <el-alert v-if="modelOptionsError" :title="modelOptionsError" type="warning" show-icon :closable="false" class="rsms-error">
+      <el-button type="text" :loading="modelOptionsLoading" @click="loadModelOptions">{{ $t('rsms.common.retry') }}</el-button>
+    </el-alert>
+
     <el-form ref="queryForm" :model="queryParams" size="small" :inline="true" v-show="showSearch">
       <el-form-item :label="$t('rsms.vehicle.vin')" prop="vin">
         <el-input v-model="queryParams.vin" :placeholder="$t('rsms.vehicle.vinPlaceholder')" clearable style="width: 180px" @keyup.enter.native="handleQuery" />
       </el-form-item>
       <el-form-item :label="$t('rsms.vehicle.modelCode')" prop="modelCode">
-        <el-input v-model="queryParams.modelCode" :placeholder="$t('rsms.vehicle.modelPlaceholder')" clearable style="width: 140px" @keyup.enter.native="handleQuery" />
+        <el-select
+          v-model="queryParams.modelCode"
+          clearable
+          filterable
+          :loading="modelOptionsLoading"
+          :placeholder="$t('rsms.vehicle.modelSelectPlaceholder')"
+          style="width: 200px"
+        >
+          <el-option v-for="item in modelOptions" :key="item.code" :label="item.label" :value="item.code" />
+        </el-select>
       </el-form-item>
       <el-form-item :label="$t('rsms.vehicle.terminalId')" prop="terminalId">
         <el-input v-model="queryParams.terminalId" :placeholder="$t('rsms.vehicle.terminalPlaceholder')" clearable style="width: 150px" @keyup.enter.native="handleQuery" />
@@ -255,7 +268,25 @@
           <el-input v-model="form.vin" :disabled="Boolean(form.id)" :placeholder="$t('rsms.vehicle.vinPlaceholder')" maxlength="17" />
         </el-form-item>
         <el-form-item :label="$t('rsms.vehicle.modelCode')" prop="modelCode">
-          <el-input v-model="form.modelCode" :placeholder="$t('rsms.vehicle.modelPlaceholder')" maxlength="64" />
+          <el-select
+            v-model="form.modelCode"
+            filterable
+            clearable
+            :loading="modelOptionsLoading"
+            :placeholder="$t('rsms.vehicle.modelSelectPlaceholder')"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="item in formModelOptions"
+              :key="item.code"
+              :label="item.label"
+              :value="item.code"
+            />
+          </el-select>
+          <div v-if="modelOptionsError" class="form-tip form-tip-error">
+            {{ modelOptionsError }}
+            <el-button type="text" size="mini" :loading="modelOptionsLoading" @click="loadModelOptions">{{ $t('rsms.common.retry') }}</el-button>
+          </div>
         </el-form-item>
         <el-form-item :label="$t('rsms.vehicle.powerType')" prop="powerType">
           <el-select v-model="form.powerType" clearable :placeholder="$t('rsms.vehicle.powerTypePlaceholder')" style="width: 100%">
@@ -333,6 +364,7 @@ import {
   listClientPlatforms,
   getOpsOverview
 } from '@/api/iov/rsms'
+import { listModel } from '@/api/mdm/model'
 import {
   VEHICLE_ACCESS_STATUS_OPTIONS,
   REPORT_STATUS_OPTIONS,
@@ -340,6 +372,8 @@ import {
   POWER_TYPE_OPTIONS,
   normalizePowerTypeValue,
   powerTypeLabel as formatPowerTypeLabel,
+  normalizeModelOptions,
+  ensureModelOption,
   VEHICLE_EXPORT_COLUMNS,
   normalizePageResponse,
   normalizeListResponse,
@@ -408,6 +442,9 @@ export default {
       reportStatusOptions: REPORT_STATUS_OPTIONS,
       protocolVersionOptions: PROTOCOL_VERSION_OPTIONS,
       clientPlatformOptions: [],
+      modelOptions: [],
+      modelOptionsLoading: false,
+      modelOptionsError: '',
       latestState: null,
       trajectoryData: null,
       energyData: null,
@@ -434,7 +471,7 @@ export default {
       form: defaultForm(),
       rules: {
         vin: [{ required: true, message: '请输入 VIN', trigger: 'blur' }],
-        modelCode: [{ required: true, message: '请输入车型编码', trigger: 'blur' }],
+        modelCode: [{ required: true, message: '请选择车型编码', trigger: 'change' }],
         protocolVersion: [{ required: true, message: '请选择协议版本', trigger: 'change' }],
         accessStatus: [{ required: true, message: '请选择准入状态', trigger: 'change' }],
         effectiveFrom: [{ required: true, message: '请选择生效时间', trigger: 'change' }]
@@ -447,6 +484,9 @@ export default {
         value: item.value,
         label: this.$t(item.labelKey)
       }))
+    },
+    formModelOptions() {
+      return ensureModelOption(this.modelOptions, this.form.modelCode)
     },
     overviewCards() {
       const data = normalizeOpsOverview(this.overview)
@@ -476,6 +516,7 @@ export default {
   },
   created() {
     this.getOverview()
+    this.loadModelOptions()
     this.loadClientPlatformOptions()
     this.getList()
   },
@@ -556,6 +597,18 @@ export default {
       }
       const initial = Math.min(concurrency, pending.length)
       for (let i = 0; i < initial; i += 1) runNext()
+    },
+    loadModelOptions() {
+      this.modelOptionsLoading = true
+      this.modelOptionsError = ''
+      listModel({ page: 1, size: 1000, includeInactive: false }).then(response => {
+        this.modelOptions = normalizeModelOptions(response)
+      }).catch(err => {
+        this.modelOptions = []
+        this.modelOptionsError = (err && err.message) || this.$t('rsms.vehicle.modelOptionsLoadFailed')
+      }).finally(() => {
+        this.modelOptionsLoading = false
+      })
     },
     loadClientPlatformOptions() {
       listClientPlatforms({ pageNum: 1, pageSize: 200 }).then(response => {
@@ -878,5 +931,11 @@ export default {
   font-size: 12px;
   line-height: 20px;
   margin-top: 4px;
+}
+.form-tip-error {
+  color: #e6a23c;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
 }
 </style>
