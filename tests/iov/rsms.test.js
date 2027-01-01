@@ -148,7 +148,8 @@ const {
   vehicleRowNeedsTargetDetail,
   vehicleRowTargets,
   mergeVehicleTargetSummary,
-  vehicleClientPlatformsText
+  vehicleClientPlatformsText,
+  vehicleAbnormalReason
 } = helperModule
 
 const apiSource = read('src/api/iov/rsms.js')
@@ -1021,9 +1022,10 @@ test('导出 CSV helper：BOM、表头、转义与必要列完整', () => {
   assert.match(csvFileName('rsms_vehicles'), /^rsms_vehicles_\d{14}\.csv$/)
 
   const vehicleKeys = VEHICLE_EXPORT_COLUMNS.map(c => c.key)
-  ;['vin', 'modelCode', 'protocolVersion', 'accessStatus', 'reportStatus', 'anomalyReason', 'targetIds'].forEach(k => {
+  ;['vin', 'modelCode', 'protocolVersion', 'accessStatus', 'reportStatus', 'abnormalReason', 'targetIds'].forEach(k => {
     assert.ok(vehicleKeys.includes(k), '车辆导出缺少列 ' + k)
   })
+  assert.equal(vehicleKeys.includes('anomalyReason'), false, '车辆导出异常原因列应使用后端字段 abnormalReason')
   const messageKeys = MESSAGE_EXPORT_COLUMNS.map(c => c.key)
   ;['id', 'vin', 'messageType', 'protocolVersion', 'samplingTime', 'deliveryStatus', 'errorCode',
     'targetId', 'clientPlatformCode', 'uniqueCode', 'serverPlatformCode'].forEach(k => {
@@ -1038,6 +1040,27 @@ test('导出 CSV helper：BOM、表头、转义与必要列完整', () => {
   ;['id', 'standardVersion', 'testObject', 'modelCode', 'reportType', 'result', 'itemCount'].forEach(k => {
     assert.ok(reportKeys.includes(k), '报告导出缺少列 ' + k)
   })
+})
+
+test('车辆异常原因 helper：abnormalReason 优先并兼容 anomalyReason fallback/空值安全/导出取值', () => {
+  assert.equal(vehicleAbnormalReason({ abnormalReason: 'FIELD_OUT_OF_RANGE' }), 'FIELD_OUT_OF_RANGE')
+  assert.equal(vehicleAbnormalReason({ anomalyReason: 'LEGACY_REASON' }), 'LEGACY_REASON')
+  assert.equal(vehicleAbnormalReason({ abnormalReason: 'A', anomalyReason: 'B' }), 'A')
+  assert.equal(vehicleAbnormalReason({}), '--')
+  assert.equal(vehicleAbnormalReason(null), '--')
+  assert.equal(vehicleAbnormalReason(undefined), '--')
+
+  const csv = toCsv(VEHICLE_EXPORT_COLUMNS, [
+    { vin: 'VIN1', abnormalReason: 'FIELD_OUT_OF_RANGE' },
+    { vin: 'VIN2', anomalyReason: 'LEGACY_REASON' },
+    { vin: 'VIN3' }
+  ])
+  const lines = csv.slice(1).split('\r\n')
+  assert.ok(lines[0].includes('异常原因'))
+  assert.ok(lines[1].includes('FIELD_OUT_OF_RANGE'), '导出应包含后端 abnormalReason 值')
+  assert.ok(lines[2].includes('LEGACY_REASON'), '导出应兼容 anomalyReason fallback')
+  assert.ok(lines[3].startsWith('VIN3,'))
+  assert.ok(lines[3].endsWith(',--'), '空值导出安全回退 --')
 })
 
 test('枚举文案与标签色：消息/发送/报警/字段来源/平台类型/运行状态/加密/会话/命令/目标展示/运维总览', () => {
@@ -1254,9 +1277,15 @@ test('上报车辆页面：客户端平台实例目标关联、详情 targets、
     'getVehicleLatestState', 'getVehicleTrajectory', 'getVehicleEnergy',
     'latestState', 'trajectoryData', 'energyData', 'dataTimeRange',
     'exportVehicles', 'toCsv', 'VEHICLE_EXPORT_COLUMNS', 'saveAs', 'csvFileName',
-    'lastSamplingTime', 'lastReceiveTime', 'lastForwardTime', 'lastAckTime', 'anomalyReason'].forEach(s => {
+    'lastSamplingTime', 'lastReceiveTime', 'lastForwardTime', 'lastAckTime',
+    'abnormalReason', 'vehicleAbnormalReason'].forEach(s => {
     assert.ok(source.includes(s), '上报车辆页面缺少 ' + s)
   })
+  assert.ok(source.includes('prop="abnormalReason"'), '表格异常原因列应绑定 abnormalReason')
+  assert.ok(source.includes('vehicleAbnormalReason(scope.row)'), '表格异常原因应兼容 anomalyReason fallback')
+  assert.ok(source.includes('vehicleAbnormalReason(detail)'), '详情异常原因应兼容 anomalyReason fallback')
+  assert.equal(source.includes('prop="anomalyReason"'), false)
+  assert.equal(source.includes('scope.row.anomalyReason') || source.includes('detail.anomalyReason'), false)
   assert.ok(source.includes('historyTitle'))
   assert.ok(source.includes('accessHistory') && source.includes('targetHistory'))
 })

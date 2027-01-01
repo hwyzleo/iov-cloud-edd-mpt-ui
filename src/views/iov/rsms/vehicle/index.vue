@@ -112,8 +112,8 @@
       <el-table-column :label="$t('rsms.vehicle.lastReceiveTime')" width="160" align="center">
         <template slot-scope="scope">{{ formatTime(scope.row.lastReceiveTime) }}</template>
       </el-table-column>
-      <el-table-column :label="$t('rsms.vehicle.anomalyReason')" prop="anomalyReason" min-width="160" show-overflow-tooltip>
-        <template slot-scope="scope">{{ safeText(scope.row.anomalyReason) }}</template>
+      <el-table-column :label="$t('rsms.vehicle.anomalyReason')" prop="abnormalReason" min-width="160" show-overflow-tooltip>
+        <template slot-scope="scope">{{ vehicleAbnormalReason(scope.row) }}</template>
       </el-table-column>
       <el-table-column :label="$t('rsms.common.actions')" width="180" align="center" fixed="right">
         <template slot-scope="scope">
@@ -165,7 +165,7 @@
             <el-descriptions-item :label="$t('rsms.vehicle.protocolVersion')">{{ protocolVersionLabel(detail.protocolVersion) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.vehicle.accessStatus')">{{ accessStatusLabel(detail.accessStatus) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.vehicle.effectiveFrom')">{{ formatTime(detail.effectiveFrom) }}</el-descriptions-item>
-            <el-descriptions-item :label="$t('rsms.vehicle.anomalyReason')">{{ safeText(detail.anomalyReason) }}</el-descriptions-item>
+            <el-descriptions-item :label="$t('rsms.vehicle.anomalyReason')">{{ vehicleAbnormalReason(detail) }}</el-descriptions-item>
           </el-descriptions>
 
           <div class="section-title">{{ $t('rsms.vehicle.targetInfo') }}</div>
@@ -390,6 +390,7 @@ import {
   vehicleRowNeedsTargetDetail,
   mergeVehicleTargetSummary,
   vehicleClientPlatformsText,
+  vehicleAbnormalReason,
   accessStatusLabel,
   accessStatusTagType,
   reportStatusLabel,
@@ -535,6 +536,7 @@ export default {
     },
     prettyJson,
     safeText,
+    vehicleAbnormalReason,
     formatTime(value) {
       if (!value) return '--'
       const formatted = this.parseTime(value, '{y}-{m}-{d} {h}:{i}:{s}')
@@ -856,6 +858,11 @@ export default {
           if (col.key === 'protocolVersion') return Object.assign({}, col, { formatter: protocolVersionLabel })
           if (col.key === 'accessStatus') return Object.assign({}, col, { formatter: accessStatusLabel })
           if (col.key === 'reportStatus') return Object.assign({}, col, { formatter: reportStatusLabel })
+          if (col.key === 'abnormalReason') {
+            return Object.assign({}, col, {
+              formatter: (value, row) => vehicleAbnormalReason(row || { abnormalReason: value })
+            })
+          }
           return col
         })
         const csv = toCsv(columns, rows)

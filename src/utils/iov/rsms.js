@@ -1481,6 +1481,15 @@ export function validateVehicleForm(form) {
   return ''
 }
 
+/**
+ * 车辆异常原因安全文本：后端字段为 abnormalReason，兼容历史别名 anomalyReason。
+ * 空值返回 '--'，列表/详情/导出复用。
+ */
+export function vehicleAbnormalReason(source) {
+  const row = source && typeof source === 'object' ? source : {}
+  return safeText(row.abnormalReason || row.anomalyReason)
+}
+
 // ==================== EDD-MDM 车型下拉选项 ====================
 
 // 防御性兜底的停用/失效状态（includeInactive=false 时后端通常已过滤）
@@ -1727,7 +1736,11 @@ export const VEHICLE_EXPORT_COLUMNS = [
   { key: 'lastReceiveTime', label: '最近接收时间' },
   { key: 'lastForwardTime', label: '最近转发时间' },
   { key: 'lastAckTime', label: '最近确认时间' },
-  { key: 'anomalyReason', label: '异常原因' }
+  {
+    key: 'abnormalReason',
+    label: '异常原因',
+    formatter: (value, row) => vehicleAbnormalReason(row || { abnormalReason: value })
+  }
 ]
 
 export const MESSAGE_EXPORT_COLUMNS = [
