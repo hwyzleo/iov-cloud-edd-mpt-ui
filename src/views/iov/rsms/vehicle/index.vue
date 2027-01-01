@@ -41,7 +41,7 @@
         <el-input v-model="queryParams.terminalId" :placeholder="$t('rsms.vehicle.terminalPlaceholder')" clearable style="width: 150px" @keyup.enter.native="handleQuery" />
       </el-form-item>
       <el-form-item :label="$t('rsms.vehicle.regionCode')" prop="regionCode">
-        <el-input v-model="queryParams.regionCode" placeholder="如 310000" clearable style="width: 120px" />
+        <region-code-search-select v-model="queryParams.regionCode" style="width: 220px" />
       </el-form-item>
       <el-form-item :label="$t('rsms.vehicle.accessStatus')" prop="accessStatus">
         <el-select v-model="queryParams.accessStatus" :placeholder="$t('rsms.common.selectPlaceholder')" clearable style="width: 130px">
@@ -300,7 +300,7 @@
           <el-input v-model="form.enterpriseCode" maxlength="64" />
         </el-form-item>
         <el-form-item :label="$t('rsms.vehicle.regionCode')" prop="regionCode">
-          <el-input v-model="form.regionCode" maxlength="32" />
+          <region-code-select v-model="form.regionCode" />
         </el-form-item>
         <el-form-item :label="$t('rsms.vehicle.protocolVersion')" prop="protocolVersion">
           <el-select v-model="form.protocolVersion" style="width: 100%">
@@ -398,6 +398,8 @@ import {
   prettyJson,
   safeText
 } from '@/utils/iov/rsms'
+import RegionCodeSelect from '../components/RegionCodeSelect.vue'
+import RegionCodeSearchSelect from '../components/RegionCodeSearchSelect.vue'
 
 function toTargetIdList(value) {
   return normalizeIdList(value)
@@ -423,6 +425,7 @@ function defaultForm() {
 
 export default {
   name: 'RsmsVehicle',
+  components: { RegionCodeSelect, RegionCodeSearchSelect },
   data() {
     return {
       loading: false,
