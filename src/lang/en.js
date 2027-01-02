@@ -575,6 +575,7 @@ export default {
       deliveryStatus: 'Delivery Status',
       handled: 'Handling Status',
       target: 'Target Client Platform',
+      notForwarded: 'Not forwarded',
       detailTitle: 'Alarm Detail',
       handleTitle: 'Mark as Handled',
       handleNote: 'Handling Note',

@@ -575,6 +575,7 @@ export default {
       deliveryStatus: '转发状态',
       handled: '处理状态',
       target: '目标客户端平台',
+      notForwarded: '未转发',
       detailTitle: '报警详情',
       handleTitle: '标记处理',
       handleNote: '处理说明',

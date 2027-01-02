@@ -913,6 +913,23 @@ export function messageTargetsStatusText(row) {
   }).join('；')
 }
 
+// ==================== 报警字段兼容 ====================
+
+export function alarmOccurredTime(row) {
+  if (!row || typeof row !== 'object') return null
+  return row.occurredTime || row.occurTime || null
+}
+
+export function alarmClearedTime(row) {
+  if (!row || typeof row !== 'object') return null
+  return row.clearedTime || row.clearTime || null
+}
+
+export function alarmRowId(row) {
+  if (!row || typeof row !== 'object') return ''
+  return trimText(row.alarmId) || trimText(row.id)
+}
+
 /**
  * 归一化协议版本：与后端 ProtocolVersion.fromCode 一致，
  * 兼容 2025.x / 2016.x 后缀（.0/.2/.3/.4）及枚举名 V2025/V2016。
@@ -1935,19 +1952,19 @@ export const MESSAGE_EXPORT_COLUMNS = [
 ]
 
 export const ALARM_EXPORT_COLUMNS = [
-  { key: 'id', label: '报警ID' },
+  { key: 'alarmId', label: '报警ID' },
   { key: 'vin', label: 'VIN' },
   { key: 'level', label: '报警等级' },
   { key: 'alarmType', label: '报警类型' },
-  { key: 'occurTime', label: '发生时间' },
-  { key: 'clearTime', label: '解除时间' },
-  { key: 'targetId', label: '目标客户端平台ID' },
-  { key: 'clientPlatformCode', label: '客户端平台编码' },
-  { key: 'uniqueCode', label: '企业唯一识别码' },
-  { key: 'serverPlatformCode', label: '服务端平台编码' },
+  { key: 'occurredTime', label: '发生时间' },
+  { key: 'clearedTime', label: '解除时间' },
+  { key: 'status', label: '状态' },
+  { key: 'targets', label: '目标平台' },
   { key: 'deliveryStatus', label: '转发状态' },
+  { key: 'ackStatus', label: '确认状态' },
+  { key: 'ackTime', label: '确认时间' },
   { key: 'handled', label: '是否已处理' },
-  { key: 'note', label: '处理说明' }
+  { key: 'handledTime', label: '处理时间' }
 ]
 
 export const REPORT_EXPORT_COLUMNS = [

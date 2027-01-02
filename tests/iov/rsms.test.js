@@ -151,6 +151,9 @@ const {
   messageTargetTooltip,
   messageDeliveryStatus,
   messageTargetsStatusText,
+  alarmOccurredTime,
+  alarmClearedTime,
+  alarmRowId,
   vehicleRowNeedsTargetDetail,
   vehicleRowTargets,
   mergeVehicleTargetSummary,
@@ -1043,10 +1046,17 @@ test('导出 CSV helper：BOM、表头、转义与必要列完整', () => {
   assert.equal(MESSAGE_EXPORT_COLUMNS.find(c => c.key === 'targets').label, '目标平台')
   assert.equal(MESSAGE_EXPORT_COLUMNS.find(c => c.key === 'deliveryStatus').label, '发送状态')
   const alarmKeys = ALARM_EXPORT_COLUMNS.map(c => c.key)
-  ;['id', 'vin', 'level', 'alarmType', 'occurTime', 'clearTime', 'deliveryStatus', 'handled',
-    'targetId', 'clientPlatformCode', 'uniqueCode', 'serverPlatformCode'].forEach(k => {
+  ;['alarmId', 'vin', 'level', 'alarmType', 'occurredTime', 'clearedTime', 'status',
+    'targets', 'deliveryStatus', 'ackStatus', 'ackTime', 'handled', 'handledTime'].forEach(k => {
     assert.ok(alarmKeys.includes(k), '报警导出缺少列 ' + k)
   })
+  ;['occurTime', 'clearTime', 'targetId', 'clientPlatformCode', 'uniqueCode', 'serverPlatformCode', 'note'].forEach(k => {
+    assert.equal(alarmKeys.includes(k), false, '报警导出不应保留旧字段列 ' + k)
+  })
+  assert.equal(ALARM_EXPORT_COLUMNS.find(c => c.key === 'alarmId').label, '报警ID')
+  assert.equal(ALARM_EXPORT_COLUMNS.find(c => c.key === 'occurredTime').label, '发生时间')
+  assert.equal(ALARM_EXPORT_COLUMNS.find(c => c.key === 'clearedTime').label, '解除时间')
+  assert.equal(ALARM_EXPORT_COLUMNS.find(c => c.key === 'targets').label, '目标平台')
   const reportKeys = REPORT_EXPORT_COLUMNS.map(c => c.key)
   ;['id', 'standardVersion', 'testObject', 'modelCode', 'reportType', 'result', 'itemCount'].forEach(k => {
     assert.ok(reportKeys.includes(k), '报告导出缺少列 ' + k)
@@ -1290,6 +1300,115 @@ test('messageTargetsStatusText：目标展示与投递状态拼接及空值回�
   assert.equal(messageTargetsStatusText({}), '未转发')
 })
 
+test('alarmOccurredTime / alarmClearedTime / alarmRowId：优先新字段并兼容旧字段与空值安全', () => {
+  assert.equal(alarmOccurredTime({ occurredTime: '2026-12-01 08:00:00', occurTime: '2026-01-01 00:00:00' }), '2026-12-01 08:00:00')
+  assert.equal(alarmOccurredTime({ occurTime: '2026-01-01 00:00:00' }), '2026-01-01 00:00:00')
+  assert.equal(alarmOccurredTime({}), null)
+  assert.equal(alarmOccurredTime(null), null)
+  assert.equal(alarmOccurredTime(undefined), null)
+  assert.equal(alarmClearedTime({ clearedTime: '2026-12-01 09:00:00', clearTime: '2026-01-01 00:00:00' }), '2026-12-01 09:00:00')
+  assert.equal(alarmClearedTime({ clearTime: '2026-01-01 00:00:00' }), '2026-01-01 00:00:00')
+  assert.equal(alarmClearedTime({}), null)
+  assert.equal(alarmClearedTime(null), null)
+  assert.equal(alarmClearedTime(undefined), null)
+
+  assert.equal(alarmRowId({ alarmId: 'ALM-2026-001', id: 123 }), 'ALM-2026-001', '业务 alarmId 优先')
+  assert.equal(alarmRowId({ alarmId: '  ', id: 123 }), '123', '业务 alarmId 为空时回退数字 id')
+  assert.equal(alarmRowId({ id: 456 }), '456')
+  assert.equal(alarmRowId({ alarmId: ' ALM-2 ' }), 'ALM-2')
+  assert.equal(alarmRowId({}), '')
+  assert.equal(alarmRowId(null), '')
+  assert.equal(alarmRowId(undefined), '')
+})
+
+test('报警 targets 复用消息目标 helpers：展示、分隔、tooltip 与投递状态聚合', () => {
+  const alarm = {
+    id: '1001',
+    alarmId: 'ALM-2026-001',
+    targets: [
+      {
+        targetId: 'T1', clientPlatformId: 1, uniqueCode: 'TEST_UNIQUE_001', clientPlatformCode: 'SIM-NAT-01',
+        deliveryStatus: 'ACKED', ackCode: 1
+      }
+    ]
+  }
+  assert.equal(messageTargetList(alarm).length, 1)
+  assert.equal(messageTargetText(alarm.targets[0]), 'TEST_UNIQUE_001 (SIM-NAT-01)')
+  assert.equal(messageTargetsText(alarm), 'TEST_UNIQUE_001 (SIM-NAT-01)')
+  assert.equal(messageTargetsText({ targets: [] }), '未转发')
+  assert.equal(messageTargetsText({}), '未转发')
+
+  const multiAlarm = {
+    targets: [
+      alarm.targets[0],
+      { clientPlatformId: 2, uniqueCode: 'UNIQ2', clientPlatformCode: 'CP2', deliveryStatus: 'FAILED', errorMessage: '连接超时' }
+    ]
+  }
+  assert.equal(messageTargetsText(multiAlarm), 'TEST_UNIQUE_001 (SIM-NAT-01)；UNIQ2 (CP2)')
+  const tooltip = messageTargetTooltip(multiAlarm)
+  assert.ok(tooltip.includes('已确认'))
+  assert.ok(tooltip.includes('0x01'))
+  assert.ok(tooltip.includes('连接超时'))
+  assert.ok(tooltip.includes('；'))
+
+  assert.equal(messageDeliveryStatus({ targets: [{ deliveryStatus: 'ACKED' }, { deliveryStatus: 'ACKED' }] }), 'ACKED')
+  assert.equal(messageDeliveryStatus({ targets: [{ deliveryStatus: 'ACKED' }, { deliveryStatus: 'FAILED' }] }), 'FAILED')
+  assert.equal(messageDeliveryStatus({ deliveryStatus: 'SENT', targets: [{ deliveryStatus: 'FAILED' }] }), 'SENT',
+    '报警行 deliveryStatus 优先于 targets 聚合')
+  assert.equal(messageDeliveryStatus({ targets: [] }), null)
+})
+
+test('报警页面静态检查：ID/时间/目标/详情/处理与导出对齐后端契约', () => {
+  const source = read('src/views/iov/rsms/alarm/index.vue')
+  assert.ok(source.includes('alarmRowId(scope.row)'), '列表报警ID应使用 alarmRowId')
+  assert.ok(source.includes('formatTime(alarmOccurredTime(scope.row))'), '列表发生时间应兼容 occurredTime')
+  assert.ok(source.includes('formatTime(alarmClearedTime(scope.row))'), '列表解除时间应兼容 clearedTime')
+  assert.ok(source.includes('messageTargetList(scope.row)'), '列表目标平台应复用 messageTargetList')
+  assert.ok(source.includes('messageTargetText(target)'), '列表目标平台应复用 messageTargetText')
+  assert.ok(source.includes('messageTargetTooltip(scope.row)'), '列表目标平台应展示 tooltip')
+  assert.ok(source.includes('messageDeliveryStatus(scope.row) || scope.row.deliveryStatus'), '列表转发状态应复用 messageDeliveryStatus')
+  assert.ok(source.includes("$t('rsms.alarm.notForwarded')"), '无投递时应显示未转发 i18n 文案')
+
+  assert.ok(source.includes('safeText(detail.alarmId || detail.id || currentId)'), '详情报警ID应优先展示业务 alarmId')
+  assert.ok(source.includes('formatTime(alarmOccurredTime(detail))'), '详情发生时间应兼容 occurredTime')
+  assert.ok(source.includes('formatTime(alarmClearedTime(detail))'), '详情解除时间应兼容 clearedTime')
+  assert.ok(source.includes('messageTargetList(detail)'), '详情目标平台应复用 messageTargetList')
+  assert.ok(source.includes('messageDeliveryStatus(detail) || detail.deliveryStatus'), '详情转发状态应复用 messageDeliveryStatus')
+  assert.ok(source.includes('detail.ackStatus || detail.deliveryStatus'), '详情确认状态应对齐 ackStatus')
+  assert.ok(source.includes('formatTime(detail.ackTime)'), '详情确认时间应对齐 ackTime')
+  assert.ok(source.includes('detail.deliveries'), '详情应答信息应兼容 deliveries 投递记录')
+  assert.ok(source.includes('detail.beforeData || detail.preData'), '详情前数据应对齐 beforeData')
+  assert.ok(source.includes('detail.handleRecords || detail.handlingRecords || detail.handlings'), '处理记录应兼容 handlingRecords')
+  assert.ok(source.includes('loadAlarmDetail(currentId)'), '详情错误重试应使用 currentId')
+  assert.ok(source.includes('this.loadAlarmDetail(this.currentId)'), '详情打开时提交应刷新当前报警详情')
+
+  assert.ok(source.includes('handleDetail(row)'), '应保留 handleDetail')
+  assert.ok(source.includes('handleOpenHandle(row)'), '应保留 handleOpenHandle')
+  assert.ok(source.includes('this.loadAlarmDetail(alarmRowId(row))'), 'handleDetail 应传 alarmRowId')
+  assert.ok(source.includes('this.handleForm.id = alarmRowId(row)'), 'handleOpenHandle 应使用 alarmRowId')
+  assert.ok(source.includes('handleAlarm(this.handleForm.id, payload)'), '处理提交应使用 handleForm.id')
+  assert.ok(source.includes("const returnedId = updated.alarmId || updated.id || this.currentId || this.handleForm.id"), '提交后 currentId 应优先更新为返回 alarmId')
+  assert.ok(source.includes('this.currentId = returnedId'))
+
+  const exportStart = source.indexOf('handleExport() {')
+  const exportEnd = source.indexOf('\n    }', exportStart)
+  const exportBlock = source.slice(exportStart, exportEnd)
+  ;["col.key === 'occurredTime'", "col.key === 'clearedTime'", "col.key === 'targets'",
+    "col.key === 'deliveryStatus'", "col.key === 'ackStatus'", "col.key === 'ackTime'",
+    "col.key === 'handledTime'", "col.key === 'alarmId'"].forEach(token => {
+    assert.ok(exportBlock.includes(token), '导出需要格式化 ' + token)
+  })
+  assert.ok(exportBlock.includes('alarmOccurredTime('), '导出发生时间应使用 alarmOccurredTime')
+  assert.ok(exportBlock.includes('alarmClearedTime('), '导出解除时间应使用 alarmClearedTime')
+  assert.ok(exportBlock.includes('messageTargetsText(row'), '导出目标平台应使用 messageTargetsText')
+  assert.ok(exportBlock.includes('messageDeliveryStatus(row'), '导出转发状态应使用 messageDeliveryStatus')
+  assert.ok(exportBlock.includes('deliveryStatusLabel(status)'), '导出转发状态应使用 deliveryStatusLabel')
+  assert.ok(exportBlock.includes("'未转发'"), '导出转发状态空值应回退未转发')
+  assert.ok(exportBlock.includes('deliveryStatusLabel'), '导出确认状态应使用 deliveryStatusLabel')
+  assert.ok(!exportBlock.includes('occurTime'), '导出不应残留旧 occurTime formatter')
+  assert.ok(!exportBlock.includes('clearTime'), '导出不应残留旧 clearTime formatter')
+})
+
 // ==================== 六类页面静态检查 ====================
 
 const PAGES = [
@@ -1503,9 +1622,12 @@ test('国标报警历史页面：全筛选、详情数据/关联报文/转发确
     'deliveryStatus', 'handled', 'getAlarm(', 'beforeData', 'afterData', 'relatedMessages',
     'forwardAck', 'handleRecords', 'buildAlarmHandlePayload', 'validateAlarmHandleForm',
     'handleAlarm(', 'exportAlarms', 'ALARM_EXPORT_COLUMNS', 'toCsv',
-    'targetDisplay', 'targetLabel'].forEach(s => {
+    'alarmRowId', 'alarmOccurredTime', 'alarmClearedTime',
+    'messageTargetList', 'messageTargetText', 'messageTargetTooltip', 'messageDeliveryStatus'].forEach(s => {
     assert.ok(source.includes(s), '报警页面缺少 ' + s)
   })
+  assert.equal(source.includes('targetDisplay'), false, '报警页面不应再使用旧 targetDisplay')
+  assert.equal(source.includes('targetLabel'), false, '报警页面不应再使用旧 targetLabel')
   assert.ok(source.includes('applyTimeRange'))
   assert.ok(source.includes('occurRange') && source.includes('clearRange'))
   assert.ok(source.includes('不改变原始报警事实'))

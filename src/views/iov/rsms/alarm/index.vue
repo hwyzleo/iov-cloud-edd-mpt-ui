@@ -75,7 +75,9 @@
     </el-alert>
 
     <el-table v-loading="loading" :data="list" :empty-text="$t('rsms.common.noData')" border>
-      <el-table-column label="报警ID" prop="id" width="140" show-overflow-tooltip />
+      <el-table-column label="报警ID" width="160" show-overflow-tooltip>
+        <template slot-scope="scope">{{ alarmRowId(scope.row) }}</template>
+      </el-table-column>
       <el-table-column :label="$t('rsms.alarm.vin')" prop="vin" width="170" show-overflow-tooltip />
       <el-table-column :label="$t('rsms.alarm.level')" width="110" align="center">
         <template slot-scope="scope">
@@ -88,17 +90,37 @@
         </template>
       </el-table-column>
       <el-table-column :label="$t('rsms.alarm.occurTime')" width="160" align="center">
-        <template slot-scope="scope">{{ formatTime(scope.row.occurTime) }}</template>
+        <template slot-scope="scope">{{ formatTime(alarmOccurredTime(scope.row)) }}</template>
       </el-table-column>
       <el-table-column :label="$t('rsms.alarm.clearTime')" width="160" align="center">
-        <template slot-scope="scope">{{ formatTime(scope.row.clearTime) }}</template>
+        <template slot-scope="scope">{{ formatTime(alarmClearedTime(scope.row)) }}</template>
       </el-table-column>
-      <el-table-column :label="$t('rsms.alarm.target')" min-width="170" show-overflow-tooltip>
-        <template slot-scope="scope">{{ targetLabel(scope.row) }}</template>
+      <el-table-column :label="$t('rsms.alarm.target')" min-width="240">
+        <template slot-scope="scope">
+          <el-tooltip v-if="messageTargetList(scope.row).length" :content="messageTargetTooltip(scope.row)" placement="top">
+            <div class="target-cell">
+              <span v-for="(target, index) in messageTargetList(scope.row)" :key="index" class="target-item">
+                <span>{{ messageTargetText(target) }}</span>
+                <el-tag
+                  :type="deliveryStatusTagType(target.deliveryStatus || target.status)"
+                  size="mini"
+                  class="target-status-tag"
+                >{{ deliveryStatusLabel(target.deliveryStatus || target.status) }}</el-tag>
+                <span v-if="index < messageTargetList(scope.row).length - 1">；</span>
+              </span>
+            </div>
+          </el-tooltip>
+          <span v-else>{{ $t('rsms.alarm.notForwarded') }}</span>
+        </template>
       </el-table-column>
       <el-table-column :label="$t('rsms.alarm.deliveryStatus')" width="110" align="center">
         <template slot-scope="scope">
-          <el-tag :type="deliveryStatusTagType(scope.row.deliveryStatus)" size="mini">{{ deliveryStatusLabel(scope.row.deliveryStatus) }}</el-tag>
+          <el-tag
+            v-if="messageDeliveryStatus(scope.row) || scope.row.deliveryStatus"
+            :type="deliveryStatusTagType(messageDeliveryStatus(scope.row) || scope.row.deliveryStatus)"
+            size="mini"
+          >{{ deliveryStatusLabel(messageDeliveryStatus(scope.row) || scope.row.deliveryStatus) }}</el-tag>
+          <span v-else>{{ $t('rsms.alarm.notForwarded') }}</span>
         </template>
       </el-table-column>
       <el-table-column :label="$t('rsms.alarm.handled')" width="100" align="center">
@@ -143,13 +165,13 @@
         <template v-else>
           <div class="section-title">{{ $t('rsms.alarm.triggerInfo') }}</div>
           <el-descriptions :column="1" border size="small">
-            <el-descriptions-item label="报警ID">{{ safeText(detail.id || currentId) }}</el-descriptions-item>
+            <el-descriptions-item label="报警ID">{{ safeText(detail.alarmId || detail.id || currentId) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.alarm.vin')">{{ safeText(detail.vin) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.alarm.level')">{{ alarmLevelLabel(detail.level) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.alarm.alarmType')">{{ alarmTypeLabel(detail.alarmType) }}</el-descriptions-item>
-            <el-descriptions-item :label="$t('rsms.alarm.occurTime')">{{ formatTime(detail.occurTime) }}</el-descriptions-item>
-            <el-descriptions-item :label="$t('rsms.alarm.clearTime')">{{ formatTime(detail.clearTime) }}</el-descriptions-item>
-            <el-descriptions-item :label="$t('rsms.alarm.deliveryStatus')">{{ deliveryStatusLabel(detail.deliveryStatus) }}</el-descriptions-item>
+            <el-descriptions-item :label="$t('rsms.alarm.occurTime')">{{ formatTime(alarmOccurredTime(detail)) }}</el-descriptions-item>
+            <el-descriptions-item :label="$t('rsms.alarm.clearTime')">{{ formatTime(alarmClearedTime(detail)) }}</el-descriptions-item>
+            <el-descriptions-item :label="$t('rsms.alarm.deliveryStatus')">{{ deliveryStatusLabel(messageDeliveryStatus(detail) || detail.deliveryStatus) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.alarm.handled')">{{ handledLabel(detail.handled) }}</el-descriptions-item>
           </el-descriptions>
 
@@ -171,10 +193,33 @@
 
           <div class="section-title">{{ $t('rsms.alarm.forwardAck') }}</div>
           <el-descriptions :column="1" border size="small">
-            <el-descriptions-item :label="$t('rsms.alarm.target')">{{ targetLabel(detail) }}</el-descriptions-item>
-            <el-descriptions-item label="转发状态">{{ deliveryStatusLabel(detail.forwardStatus || detail.deliveryStatus) }}</el-descriptions-item>
-            <el-descriptions-item label="确认时间">{{ formatTime(detail.ackTime || detail.confirmTime) }}</el-descriptions-item>
-            <el-descriptions-item label="应答信息">{{ safeText(detail.ackMessage || detail.forwardAck) }}</el-descriptions-item>
+            <el-descriptions-item :label="$t('rsms.alarm.target')">
+              <el-tooltip v-if="messageTargetList(detail).length" :content="messageTargetTooltip(detail)" placement="top">
+                <div class="target-cell">
+                  <span v-for="(target, index) in messageTargetList(detail)" :key="index" class="target-item">
+                    <span>{{ messageTargetText(target) }}</span>
+                    <el-tag
+                      :type="deliveryStatusTagType(target.deliveryStatus || target.status)"
+                      size="mini"
+                      class="target-status-tag"
+                    >{{ deliveryStatusLabel(target.deliveryStatus || target.status) }}</el-tag>
+                    <span v-if="index < messageTargetList(detail).length - 1">；</span>
+                  </span>
+                </div>
+              </el-tooltip>
+              <span v-else>{{ $t('rsms.alarm.notForwarded') }}</span>
+            </el-descriptions-item>
+            <el-descriptions-item label="转发状态">
+              <el-tag
+                v-if="messageDeliveryStatus(detail) || detail.deliveryStatus"
+                :type="deliveryStatusTagType(messageDeliveryStatus(detail) || detail.deliveryStatus)"
+                size="mini"
+              >{{ deliveryStatusLabel(messageDeliveryStatus(detail) || detail.deliveryStatus) }}</el-tag>
+              <span v-else>{{ $t('rsms.alarm.notForwarded') }}</span>
+            </el-descriptions-item>
+            <el-descriptions-item label="确认状态">{{ deliveryStatusLabel(detail.ackStatus || detail.deliveryStatus) }}</el-descriptions-item>
+            <el-descriptions-item label="确认时间">{{ formatTime(detail.ackTime) }}</el-descriptions-item>
+            <el-descriptions-item label="应答信息">{{ ackInfoText(detail) }}</el-descriptions-item>
           </el-descriptions>
 
           <div class="section-title">{{ $t('rsms.alarm.handleRecords') }}</div>
@@ -246,7 +291,14 @@ import {
   deliveryStatusTagType,
   handledLabel,
   messageTypeLabel,
-  targetDisplay,
+  alarmOccurredTime,
+  alarmClearedTime,
+  alarmRowId,
+  messageTargetList,
+  messageTargetText,
+  messageTargetsText,
+  messageTargetTooltip,
+  messageDeliveryStatus,
   toCsv,
   csvFileName,
   normalizeBoolean,
@@ -254,6 +306,28 @@ import {
   prettyJson,
   safeText
 } from '@/utils/iov/rsms'
+
+function parseAlarmTimeMs(value) {
+  if (value === null || value === undefined || value === '') return NaN
+  if (typeof value === 'number') return value
+  const text = String(value).trim()
+  if (!text) return NaN
+  const ms = Date.parse(text.indexOf('T') >= 0 ? text : text.replace(' ', 'T'))
+  return isNaN(ms) ? Date.parse(text) : ms
+}
+
+function formatAlarmAckCode(value) {
+  if (value === null || value === undefined || value === '') return ''
+  const text = String(value).trim()
+  if (!text) return ''
+  const num = Number(text)
+  if (!isNaN(num)) {
+    const code = Math.abs(Math.trunc(num))
+    const hex = '0x' + code.toString(16).toUpperCase().padStart(2, '0')
+    return code === 1 ? '成功 (' + hex + ')' : '应答码 ' + hex
+  }
+  return text
+}
 
 function defaultHandleForm() {
   return {
@@ -334,10 +408,44 @@ export default {
     deliveryStatusTagType,
     handledLabel,
     messageTypeLabel,
+    alarmOccurredTime,
+    alarmClearedTime,
+    alarmRowId,
+    messageTargetList,
+    messageTargetText,
+    messageTargetTooltip,
+    messageDeliveryStatus,
     prettyJson,
     safeText,
-    targetLabel(row) {
-      return targetDisplay(row)
+    ackInfoText(row) {
+      const detail = row || {}
+      const explicit = detail.ackMessage || detail.forwardAck
+      if (explicit) return safeText(explicit)
+      const deliveries = Array.isArray(detail.deliveries)
+        ? detail.deliveries.filter(item => item && typeof item === 'object')
+        : []
+      if (!deliveries.length) return '--'
+      let latest = null
+      let latestTime = NaN
+      deliveries.forEach(item => {
+        const hasAckCode = item.ackCode !== null && item.ackCode !== undefined && item.ackCode !== ''
+        const errorMessage = item.errorMessage !== null && item.errorMessage !== undefined && String(item.errorMessage).trim() !== ''
+        if (!hasAckCode && !errorMessage) return
+        const candidateTime = parseAlarmTimeMs(item.ackTime || item.sentTime)
+        if (!latest || (!isNaN(candidateTime) && (isNaN(latestTime) || candidateTime >= latestTime))) {
+          latest = item
+          latestTime = candidateTime
+        }
+      })
+      if (!latest) return '--'
+      const parts = []
+      const ackCode = formatAlarmAckCode(latest.ackCode)
+      if (ackCode) parts.push(ackCode)
+      const errorMessage = latest.errorMessage === null || latest.errorMessage === undefined
+        ? ''
+        : String(latest.errorMessage).trim()
+      if (errorMessage) parts.push(errorMessage)
+      return parts.length ? parts.join('；') : '--'
     },
     isHandled(value) {
       return normalizeBoolean(value, false)
@@ -408,11 +516,11 @@ export default {
     handleDetail(row) {
       this.detailOpen = true
       this.detail = {}
-      this.loadAlarmDetail(row.id)
+      this.loadAlarmDetail(alarmRowId(row))
     },
     handleOpenHandle(row) {
       this.handleForm = defaultHandleForm()
-      this.handleForm.id = row.id
+      this.handleForm.id = alarmRowId(row)
       this.handleForm.vin = row.vin || ''
       this.handleForm.handled = row.handled === undefined || row.handled === null ? true : normalizeBoolean(row.handled, true)
       this.handleForm.note = ''
@@ -434,9 +542,15 @@ export default {
         this.$modal.confirm(this.$t('rsms.alarm.handleTitle') + ' - ' + this.handleForm.vin).then(() => {
           this.handleSubmitLoading = true
           return handleAlarm(this.handleForm.id, payload)
-        }).then(() => {
+        }).then(response => {
+          const updated = unwrapApiData(response) || {}
           this.$modal.msgSuccess(this.$t('rsms.alarm.handleSuccess'))
           this.handleOpen = false
+          if (this.detailOpen) {
+            this.loadAlarmDetail(this.currentId)
+          }
+          const returnedId = updated.alarmId || updated.id || this.currentId || this.handleForm.id
+          if (returnedId) this.currentId = returnedId
           this.getList()
         }).catch(() => {}).finally(() => {
           this.handleSubmitLoading = false
@@ -452,9 +566,40 @@ export default {
           return
         }
         const columns = ALARM_EXPORT_COLUMNS.map(col => {
+          if (col.key === 'alarmId') {
+            return Object.assign({}, col, {
+              formatter: (value, row) => alarmRowId(row || { alarmId: value })
+            })
+          }
           if (col.key === 'level') return Object.assign({}, col, { formatter: alarmLevelLabel })
           if (col.key === 'alarmType') return Object.assign({}, col, { formatter: alarmTypeLabel })
-          if (col.key === 'deliveryStatus') return Object.assign({}, col, { formatter: deliveryStatusLabel })
+          if (col.key === 'occurredTime') {
+            return Object.assign({}, col, {
+              formatter: (value, row) => this.formatTime(alarmOccurredTime(row || { occurredTime: value }))
+            })
+          }
+          if (col.key === 'clearedTime') {
+            return Object.assign({}, col, {
+              formatter: (value, row) => this.formatTime(alarmClearedTime(row || { clearedTime: value }))
+            })
+          }
+          if (col.key === 'targets') {
+            return Object.assign({}, col, {
+              formatter: (value, row) => messageTargetsText(row || { targets: value })
+            })
+          }
+          if (col.key === 'deliveryStatus') {
+            return Object.assign({}, col, {
+              formatter: (value, row) => {
+                const status = messageDeliveryStatus(row || { deliveryStatus: value })
+                return status ? deliveryStatusLabel(status) : '未转发'
+              }
+            })
+          }
+          if (col.key === 'ackStatus') return Object.assign({}, col, { formatter: deliveryStatusLabel })
+          if (col.key === 'ackTime' || col.key === 'handledTime') {
+            return Object.assign({}, col, { formatter: value => this.formatTime(value) })
+          }
           if (col.key === 'handled') return Object.assign({}, col, { formatter: handledLabel })
           return col
         })
@@ -481,6 +626,12 @@ export default {
   font-weight: 600;
   color: #0f172a;
   margin: 16px 0 8px;
+}
+.target-cell {
+  line-height: 22px;
+}
+.target-status-tag {
+  margin-left: 4px;
 }
 .json-block {
   margin: 0;
