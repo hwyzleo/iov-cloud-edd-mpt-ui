@@ -536,6 +536,7 @@ export default {
       samplingTime: '采样时间',
       targetId: '目标平台',
       deliveryStatus: '发送状态',
+      notForwarded: '未转发',
       errorCode: '错误码',
       keyword: '关键词',
       detailTitle: '消息详情',

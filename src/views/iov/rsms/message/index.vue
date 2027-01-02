@@ -97,12 +97,32 @@
       <el-table-column :label="$t('rsms.message.samplingTime')" width="160" align="center">
         <template slot-scope="scope">{{ formatTime(scope.row.samplingTime) }}</template>
       </el-table-column>
-      <el-table-column :label="$t('rsms.message.targetId')" min-width="170" show-overflow-tooltip>
-        <template slot-scope="scope">{{ targetLabel(scope.row) }}</template>
+      <el-table-column :label="$t('rsms.message.targetId')" min-width="240">
+        <template slot-scope="scope">
+          <el-tooltip v-if="messageTargetList(scope.row).length" :content="messageTargetTooltip(scope.row)" placement="top">
+            <div class="target-cell">
+              <span v-for="(target, index) in messageTargetList(scope.row)" :key="index" class="target-item">
+                <span>{{ messageTargetText(target) }}</span>
+                <el-tag
+                  :type="deliveryStatusTagType(target.deliveryStatus || target.status)"
+                  size="mini"
+                  class="target-status-tag"
+                >{{ deliveryStatusLabel(target.deliveryStatus || target.status) }}</el-tag>
+                <span v-if="index < messageTargetList(scope.row).length - 1">；</span>
+              </span>
+            </div>
+          </el-tooltip>
+          <span v-else>{{ $t('rsms.message.notForwarded') }}</span>
+        </template>
       </el-table-column>
       <el-table-column :label="$t('rsms.message.deliveryStatus')" width="110" align="center">
         <template slot-scope="scope">
-          <el-tag :type="deliveryStatusTagType(scope.row.deliveryStatus)" size="mini">{{ deliveryStatusLabel(scope.row.deliveryStatus) }}</el-tag>
+          <el-tag
+            v-if="messageDeliveryStatus(scope.row)"
+            :type="deliveryStatusTagType(messageDeliveryStatus(scope.row))"
+            size="mini"
+          >{{ deliveryStatusLabel(messageDeliveryStatus(scope.row)) }}</el-tag>
+          <span v-else>{{ $t('rsms.message.notForwarded') }}</span>
         </template>
       </el-table-column>
       <el-table-column :label="$t('rsms.message.errorCode')" width="120" align="center">
@@ -150,7 +170,7 @@
             <el-descriptions-item :label="$t('rsms.message.protocolVersion')">{{ protocolVersionLabel(detail.protocolVersion) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.message.samplingTime')">{{ formatTime(detail.samplingTime) }}</el-descriptions-item>
             <el-descriptions-item label="接收时间">{{ formatTime(detail.receiveTime) }}</el-descriptions-item>
-            <el-descriptions-item :label="$t('rsms.message.deliveryStatus')">{{ deliveryStatusLabel(detail.deliveryStatus) }}</el-descriptions-item>
+            <el-descriptions-item :label="$t('rsms.message.deliveryStatus')">{{ deliveryStatusLabel(messageDeliveryStatus(detail)) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.message.errorCode')">{{ safeText(detail.errorCode) }}</el-descriptions-item>
           </el-descriptions>
 
@@ -398,6 +418,12 @@ import {
   resendItemResultLabel,
   resendItemResultTagType,
   targetDisplay,
+  messageTargetList,
+  messageTargetText,
+  messageTargetsText,
+  messageTargetTooltip,
+  messageDeliveryStatus,
+  messageTargetsStatusText,
   toCsv,
   csvFileName,
   safeText
@@ -549,6 +575,12 @@ export default {
     resendItemResultTagType,
     validationStatusLabel,
     validationStatusTagType,
+    messageTargetList,
+    messageTargetText,
+    messageTargetsText,
+    messageTargetTooltip,
+    messageDeliveryStatus,
+    messageTargetsStatusText,
     safeText,
     targetLabel(row) {
       return targetDisplay(row)
@@ -727,8 +759,16 @@ export default {
           if (col.key === 'protocolVersion') {
             return Object.assign({}, col, { formatter: protocolVersionLabel })
           }
+          if (col.key === 'targets') {
+            return Object.assign({}, col, { formatter: (value, row) => messageTargetsText(row || {}) })
+          }
           if (col.key === 'deliveryStatus') {
-            return Object.assign({}, col, { formatter: deliveryStatusLabel })
+            return Object.assign({}, col, {
+              formatter: (value, row) => {
+                const status = messageDeliveryStatus(row || { deliveryStatus: value })
+                return status ? deliveryStatusLabel(status) : '未转发'
+              }
+            })
           }
           return col
         })
@@ -763,6 +803,12 @@ export default {
   font-size: 12px;
   max-height: 160px;
   overflow: auto;
+}
+.target-cell {
+  line-height: 22px;
+}
+.target-status-tag {
+  margin-left: 4px;
 }
 .resend-result {
   margin-top: 8px;

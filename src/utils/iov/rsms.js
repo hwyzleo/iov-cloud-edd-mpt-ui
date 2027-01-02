@@ -735,6 +735,184 @@ export function vehicleClientPlatformsText(row, resolver) {
 export const platformTargetDisplay = targetDisplay
 export const targetLabel = targetDisplay
 
+function hasDisplayValue(value) {
+  if (value === null || value === undefined) return false
+  if (typeof value === 'string') return value.trim() !== ''
+  return true
+}
+
+function messageDeliveryRecordTime(record) {
+  if (!record || typeof record !== 'object') return NaN
+  const values = [record.sentTime, record.ackTime, record.sendTime, record.confirmTime]
+  let latest = NaN
+  values.forEach(value => {
+    if (value === null || value === undefined || value === '') return
+    let ms = NaN
+    if (typeof value === 'number') {
+      ms = value
+    } else {
+      const text = String(value).trim()
+      if (!text) return
+      ms = Date.parse(text.indexOf('T') >= 0 ? text : text.replace(' ', 'T'))
+      if (isNaN(ms)) ms = Date.parse(text)
+    }
+    if (!isNaN(ms) && (isNaN(latest) || ms > latest)) latest = ms
+  })
+  return latest
+}
+
+function isLaterDelivery(candidate, current) {
+  const candidateTime = messageDeliveryRecordTime(candidate)
+  const currentTime = messageDeliveryRecordTime(current)
+  if (!isNaN(candidateTime) && !isNaN(currentTime)) return candidateTime >= currentTime
+  if (!isNaN(candidateTime)) return true
+  if (!isNaN(currentTime)) return false
+  return true
+}
+
+function messageDeliveryTargetKey(record, index) {
+  const clientPlatformId = trimText(record.clientPlatformId)
+  if (clientPlatformId) return 'client:' + clientPlatformId
+  const targetId = trimText(record.targetId)
+  if (targetId) return 'target:' + targetId
+  const code = trimText(record.uniqueCode) || trimText(record.clientPlatformCode)
+  if (code) return 'code:' + code
+  return 'record:' + index
+}
+
+function normalizeMessageTarget(target) {
+  const normalized = Object.assign({}, target)
+  normalized.deliveryStatus = target.deliveryStatus || target.status
+  return normalized
+}
+
+/**
+ * 归一化国标消息行的目标平台列表（纯函数，不修改入参）。
+ * 优先 row.targets，其次按目标去重合并 row.deliveries / row.deliveryRecords，
+ * 最后用行本身的单目标字段兜底。
+ */
+export function messageTargetList(row) {
+  if (!row || typeof row !== 'object') return []
+  if (Array.isArray(row.targets)) {
+    const targets = row.targets
+      .filter(item => item && typeof item === 'object' && !Array.isArray(item))
+      .map(normalizeMessageTarget)
+    if (targets.length > 0) return targets
+  }
+  let deliverySource = []
+  if (Array.isArray(row.deliveries) && row.deliveries.length > 0) {
+    deliverySource = row.deliveries
+  } else if (Array.isArray(row.deliveryRecords) && row.deliveryRecords.length > 0) {
+    deliverySource = row.deliveryRecords
+  }
+  const deliveries = deliverySource.filter(item => item && typeof item === 'object' && !Array.isArray(item))
+  if (deliveries.length > 0) {
+    const groups = []
+    const indexByKey = {}
+    deliveries.forEach((delivery, index) => {
+      const record = normalizeMessageTarget(delivery)
+      const key = messageDeliveryTargetKey(record, index)
+      if (indexByKey[key] === undefined) {
+        indexByKey[key] = groups.length
+        groups.push({ key: key, records: [record] })
+      } else {
+        groups[indexByKey[key]].records.push(record)
+      }
+    })
+    return groups.map(group => {
+      let latest = group.records[0]
+      for (let i = 1; i < group.records.length; i += 1) {
+        if (isLaterDelivery(group.records[i], latest)) latest = group.records[i]
+      }
+      const merged = Object.assign({}, latest)
+      group.records.forEach(record => {
+        Object.keys(record).forEach(key => {
+          if (key === 'deliveryStatus') return
+          if (!hasDisplayValue(merged[key]) && hasDisplayValue(record[key])) {
+            merged[key] = record[key]
+          }
+        })
+      })
+      merged.deliveryStatus = latest.deliveryStatus || latest.status || merged.deliveryStatus
+      return merged
+    })
+  }
+  const hasRowTarget = hasDisplayValue(row.clientPlatformId) || hasDisplayValue(row.uniqueCode) ||
+    hasDisplayValue(row.clientPlatformCode) || hasDisplayValue(row.targetId)
+  if (hasRowTarget) {
+    return [{
+      targetId: row.targetId,
+      clientPlatformId: row.clientPlatformId,
+      clientPlatformCode: row.clientPlatformCode,
+      uniqueCode: row.uniqueCode,
+      serverPlatformCode: row.serverPlatformCode,
+      serverPlatformName: row.serverPlatformName,
+      targetName: row.targetName,
+      deliveryStatus: row.deliveryStatus || row.status
+    }]
+  }
+  return []
+}
+
+export function messageTargetText(target) {
+  return targetDisplay(target)
+}
+
+export function messageTargetsText(row, emptyText) {
+  const fallback = emptyText === undefined ? '未转发' : emptyText
+  const targets = messageTargetList(row)
+  if (targets.length === 0) return fallback
+  return targets.map(messageTargetText).join('；')
+}
+
+function formatMessageAckCode(value) {
+  if (value === null || value === undefined || value === '') return ''
+  if (typeof value === 'number' && !isNaN(value)) {
+    const code = Math.abs(Math.trunc(value))
+    return '0x' + code.toString(16).toUpperCase().padStart(2, '0')
+  }
+  const text = String(value).trim()
+  if (!text) return ''
+  return normalizeHexCode(text)
+}
+
+export function messageTargetTooltip(row) {
+  const targets = messageTargetList(row)
+  if (targets.length === 0) return ''
+  return targets.map(target => {
+    const status = target.deliveryStatus || target.status
+    const parts = [messageTargetText(target) + ' ' + deliveryStatusLabel(status)]
+    const ackCode = formatMessageAckCode(target.ackCode)
+    if (ackCode) parts.push('应答码 ' + ackCode)
+    const errorMessage = trimText(target.errorMessage)
+    if (errorMessage) parts.push('错误：' + errorMessage)
+    return parts.join(' ')
+  }).join('；')
+}
+
+export function messageDeliveryStatus(row) {
+  if (!row || typeof row !== 'object') return null
+  if (hasDisplayValue(row.deliveryStatus)) return trimText(row.deliveryStatus)
+  const targets = messageTargetList(row)
+  if (targets.length === 0) return null
+  const statuses = targets.map(target => trimText(target.deliveryStatus || target.status).toUpperCase())
+  if (statuses.every(status => status === 'ACKED')) return 'ACKED'
+  const priority = ['FAILED', 'REJECTED', 'SENT', 'SENDING', 'PENDING']
+  for (let i = 0; i < priority.length; i += 1) {
+    if (statuses.indexOf(priority[i]) >= 0) return priority[i]
+  }
+  return 'UNKNOWN'
+}
+
+export function messageTargetsStatusText(row) {
+  const targets = messageTargetList(row)
+  if (targets.length === 0) return '未转发'
+  return targets.map(target => {
+    const status = target.deliveryStatus || target.status
+    return messageTargetText(target) + '：' + deliveryStatusLabel(status)
+  }).join('；')
+}
+
 /**
  * 归一化协议版本：与后端 ProtocolVersion.fromCode 一致，
  * 兼容 2025.x / 2016.x 后缀（.0/.2/.3/.4）及枚举名 V2025/V2016。
@@ -1750,10 +1928,7 @@ export const MESSAGE_EXPORT_COLUMNS = [
   { key: 'protocolVersion', label: '协议版本' },
   { key: 'samplingTime', label: '采样时间' },
   { key: 'receiveTime', label: '接收时间' },
-  { key: 'targetId', label: '目标客户端平台ID' },
-  { key: 'clientPlatformCode', label: '客户端平台编码' },
-  { key: 'uniqueCode', label: '企业唯一识别码' },
-  { key: 'serverPlatformCode', label: '服务端平台编码' },
+  { key: 'targets', label: '目标平台' },
   { key: 'deliveryStatus', label: '发送状态' },
   { key: 'errorCode', label: '错误码' },
   { key: 'errorMessage', label: '错误信息' }

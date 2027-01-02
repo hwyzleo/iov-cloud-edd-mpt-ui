@@ -536,6 +536,7 @@ export default {
       samplingTime: 'Sampling Time',
       targetId: 'Target Platform',
       deliveryStatus: 'Delivery Status',
+      notForwarded: 'Not forwarded',
       errorCode: 'Error Code',
       keyword: 'Keyword',
       detailTitle: 'Message Detail',

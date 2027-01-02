@@ -145,6 +145,12 @@ const {
   loginResultLabel,
   loginResultTagType,
   targetDisplay,
+  messageTargetList,
+  messageTargetText,
+  messageTargetsText,
+  messageTargetTooltip,
+  messageDeliveryStatus,
+  messageTargetsStatusText,
   vehicleRowNeedsTargetDetail,
   vehicleRowTargets,
   mergeVehicleTargetSummary,
@@ -1027,10 +1033,15 @@ test('导出 CSV helper：BOM、表头、转义与必要列完整', () => {
   })
   assert.equal(vehicleKeys.includes('anomalyReason'), false, '车辆导出异常原因列应使用后端字段 abnormalReason')
   const messageKeys = MESSAGE_EXPORT_COLUMNS.map(c => c.key)
-  ;['id', 'vin', 'messageType', 'protocolVersion', 'samplingTime', 'deliveryStatus', 'errorCode',
-    'targetId', 'clientPlatformCode', 'uniqueCode', 'serverPlatformCode'].forEach(k => {
+  ;['id', 'vin', 'messageType', 'protocolVersion', 'samplingTime', 'receiveTime',
+    'targets', 'deliveryStatus', 'errorCode', 'errorMessage'].forEach(k => {
     assert.ok(messageKeys.includes(k), '消息导出缺少列 ' + k)
   })
+  ;['targetId', 'clientPlatformCode', 'uniqueCode', 'serverPlatformCode'].forEach(k => {
+    assert.equal(messageKeys.includes(k), false, '消息导出不应保留旧目标字段列 ' + k)
+  })
+  assert.equal(MESSAGE_EXPORT_COLUMNS.find(c => c.key === 'targets').label, '目标平台')
+  assert.equal(MESSAGE_EXPORT_COLUMNS.find(c => c.key === 'deliveryStatus').label, '发送状态')
   const alarmKeys = ALARM_EXPORT_COLUMNS.map(c => c.key)
   ;['id', 'vin', 'level', 'alarmType', 'occurTime', 'clearTime', 'deliveryStatus', 'handled',
     'targetId', 'clientPlatformCode', 'uniqueCode', 'serverPlatformCode'].forEach(k => {
@@ -1131,6 +1142,152 @@ test('枚举文案与标签色：消息/发送/报警/字段来源/平台类型/
   assert.equal(conn.diagnostic, '超时')
   assert.equal(conn.testedAt, '2026-12-31T10:00:00')
   assert.equal(connectivityResult({ success: true, message: 'ok', diagnostic: 'TCP 可达' }).diagnostic, 'TCP 可达')
+})
+
+// ==================== 消息目标平台 / 投递状态 helper ====================
+
+test('messageTargetList：targets 优先、过滤非法项并归一 deliveryStatus', () => {
+  const list = messageTargetList({
+    targets: [
+      null,
+      'bad',
+      { clientPlatformId: 1, uniqueCode: 'U1', clientPlatformCode: 'CP1', serverPlatformCode: 'SP1', deliveryStatus: 'ACKED', status: 'SENT' },
+      { clientPlatformId: 2, targetId: 20, clientPlatformCode: 'CP2', status: 'FAILED' }
+    ]
+  })
+  assert.equal(list.length, 2)
+  assert.equal(list[0].deliveryStatus, 'ACKED')
+  assert.equal(list[0].uniqueCode, 'U1')
+  assert.equal(list[1].deliveryStatus, 'FAILED')
+  assert.equal(list[1].clientPlatformId, 2)
+})
+
+test('messageTargetList：无 targets 时从 deliveries 按目标去重合并并取最新状态', () => {
+  const row = {
+    deliveries: [
+      {
+        deliveryId: 1, targetId: 10, clientPlatformId: 5, clientPlatformCode: 'CP5', uniqueCode: 'UNIQ5',
+        serverPlatformCode: 'SRV5', status: 'SENT', sentTime: '2026-12-01 10:00:00'
+      },
+      {
+        deliveryId: 2, targetId: 20, clientPlatformId: 6, clientPlatformCode: 'CP6', uniqueCode: 'UNIQ6',
+        status: 'FAILED', sentTime: '2026-12-01 10:01:00', errorMessage: 'timeout'
+      },
+      {
+        deliveryId: 3, targetId: 10, clientPlatformId: 5, status: 'ACKED', sentTime: '2026-12-01 10:02:00', ackCode: 1
+      }
+    ]
+  }
+  const list = messageTargetList(row)
+  assert.equal(list.length, 2, '同一目标多次投递只出现一项')
+  const first = list.find(t => t.clientPlatformId === 5)
+  assert.ok(first)
+  assert.equal(first.deliveryStatus, 'ACKED', '取最新一条投递状态')
+  assert.equal(first.uniqueCode, 'UNIQ5', '应合并历史投递中的目标显示字段')
+  assert.equal(first.clientPlatformCode, 'CP5')
+  assert.equal(first.ackCode, 1)
+  const second = list.find(t => t.clientPlatformId === 6)
+  assert.equal(second.deliveryStatus, 'FAILED')
+})
+
+test('messageTargetList：deliveryRecords 兜底、行字段兜底、空值与非法项安全', () => {
+  const records = messageTargetList({
+    deliveryRecords: [
+      { targetId: 9, status: 'SENT', sentTime: '2026-12-01 09:00:00' },
+      { targetId: 9, status: 'ACKED', sentTime: '2026-12-01 09:05:00' }
+    ]
+  })
+  assert.equal(records.length, 1)
+  assert.equal(records[0].deliveryStatus, 'ACKED')
+  assert.equal(records[0].targetId, 9)
+
+  const fallback = messageTargetList({
+    clientPlatformId: 7, uniqueCode: 'U7', clientPlatformCode: 'CP7', targetId: 70,
+    deliveryStatus: 'SENT'
+  })
+  assert.equal(fallback.length, 1)
+  assert.equal(fallback[0].clientPlatformId, 7)
+  assert.equal(fallback[0].uniqueCode, 'U7')
+  assert.equal(fallback[0].deliveryStatus, 'SENT')
+
+  assert.deepEqual(messageTargetList({ targets: [] }), [])
+  assert.deepEqual(messageTargetList({ targets: [null, 1, 'x'] }), [])
+  assert.deepEqual(messageTargetList({ deliveries: [null] }), [])
+  assert.deepEqual(messageTargetList({}), [])
+  assert.deepEqual(messageTargetList(null), [])
+  assert.deepEqual(messageTargetList(undefined), [])
+})
+
+test('messageTargetsText / messageTargetText：单目标、多目标中文分号与空值回退', () => {
+  const target = {
+    clientPlatformId: 1, uniqueCode: 'TEST_UNIQUE_001', clientPlatformCode: 'SIM-NAT-01',
+    deliveryStatus: 'ACKED'
+  }
+  assert.equal(messageTargetText(target), 'TEST_UNIQUE_001 (SIM-NAT-01)')
+  assert.equal(messageTargetsText({ targets: [target] }), 'TEST_UNIQUE_001 (SIM-NAT-01)')
+  const multi = messageTargetsText({
+    targets: [
+      target,
+      { clientPlatformId: 2, uniqueCode: 'UNIQ2', clientPlatformCode: 'CP2', deliveryStatus: 'SENT' }
+    ]
+  })
+  assert.equal(multi, 'TEST_UNIQUE_001 (SIM-NAT-01)；UNIQ2 (CP2)')
+  assert.equal(messageTargetsText({ targets: [] }), '未转发')
+  assert.equal(messageTargetsText({}), '未转发')
+  assert.equal(messageTargetsText({}, '--'), '--')
+})
+
+test('messageTargetTooltip：包含目标文本、状态中文、ackCode 0x 格式与错误摘要', () => {
+  const tip = messageTargetTooltip({
+    targets: [
+      {
+        clientPlatformId: 1, uniqueCode: 'U1', clientPlatformCode: 'CP1',
+        deliveryStatus: 'ACKED', ackCode: 1
+      },
+      {
+        clientPlatformId: 2, uniqueCode: 'U2', clientPlatformCode: 'CP2',
+        deliveryStatus: 'FAILED', errorMessage: '连接超时'
+      }
+    ]
+  })
+  assert.ok(tip.includes('U1 (CP1)'))
+  assert.ok(tip.includes('已确认'))
+  assert.ok(tip.includes('0x01'))
+  assert.ok(tip.includes('U2 (CP2)'))
+  assert.ok(tip.includes('发送失败'))
+  assert.ok(tip.includes('连接超时'))
+  assert.ok(tip.includes('；'))
+  const sentTip = messageTargetTooltip({
+    targets: [{ clientPlatformId: 3, uniqueCode: 'U3', status: 'SENT' }]
+  })
+  assert.ok(sentTip.includes('已发送'))
+  assert.doesNotThrow(() => messageTargetTooltip({}))
+  assert.equal(messageTargetTooltip({}), '')
+})
+
+test('messageDeliveryStatus：聚合优先级、无目标 null 与 row.deliveryStatus 优先', () => {
+  assert.equal(messageDeliveryStatus({ targets: [{ deliveryStatus: 'ACKED' }, { status: 'ACKED' }] }), 'ACKED')
+  assert.equal(messageDeliveryStatus({ targets: [{ deliveryStatus: 'ACKED' }, { deliveryStatus: 'SENT' }] }), 'SENT')
+  assert.equal(messageDeliveryStatus({ targets: [{ deliveryStatus: 'ACKED' }, { deliveryStatus: 'FAILED' }] }), 'FAILED')
+  assert.equal(messageDeliveryStatus({ targets: [{ deliveryStatus: 'REJECTED' }, { deliveryStatus: 'SENT' }] }), 'REJECTED')
+  assert.equal(messageDeliveryStatus({ targets: [{ deliveryStatus: 'SENDING' }, { deliveryStatus: 'PENDING' }] }), 'SENDING')
+  assert.equal(messageDeliveryStatus({ targets: [{ deliveryStatus: 'PENDING' }, { deliveryStatus: 'ACKED' }] }), 'PENDING')
+  assert.equal(messageDeliveryStatus({ targets: [{ deliveryStatus: 'SOMETHING' }, { deliveryStatus: 'ACKED' }] }), 'UNKNOWN')
+  assert.equal(messageDeliveryStatus({ targets: [] }), null)
+  assert.equal(messageDeliveryStatus({}), null)
+  assert.equal(messageDeliveryStatus(null), null)
+  assert.equal(messageDeliveryStatus({ deliveryStatus: 'SENT', targets: [{ deliveryStatus: 'ACKED' }] }), 'SENT',
+    'row.deliveryStatus 应优先')
+})
+
+test('messageTargetsStatusText：目标展示与投递状态拼接及空值回退', () => {
+  assert.equal(messageTargetsStatusText({
+    targets: [
+      { clientPlatformId: 1, uniqueCode: 'U1', clientPlatformCode: 'CP1', deliveryStatus: 'ACKED' },
+      { clientPlatformId: 2, uniqueCode: 'U2', clientPlatformCode: 'CP2', status: 'SENT' }
+    ]
+  }), 'U1 (CP1)：已确认；U2 (CP2)：已发送')
+  assert.equal(messageTargetsStatusText({}), '未转发')
 })
 
 // ==================== 六类页面静态检查 ====================
@@ -1319,12 +1476,25 @@ test('国标消息历史页面：全筛选、原始报文/解析字段 raw-deriv
     'buildResendPayload', 'validateResendForm', 'addResendTask', 'listResendTasks', 'getResendTask',
     'resendForm', 'resendResultItems', 'resendDetailItems', 'resendItemResultLabel',
     'targetDisplay', 'targetLabel',
+    'messageTargetList', 'messageTargetText', 'messageTargetsText', 'messageTargetTooltip',
+    'messageDeliveryStatus', 'messageTargetsStatusText', 'notForwarded',
     'exportMessages', 'MESSAGE_EXPORT_COLUMNS', 'toCsv'].forEach(s => {
     assert.ok(source.includes(s), '消息页面缺少 ' + s)
   })
   assert.ok(source.includes('type="datetimerange"'))
   assert.ok(source.includes('applyTimeRange'))
   assert.ok(source.includes('samplingTimeStart') && source.includes('samplingTimeEnd'))
+  assert.ok(source.includes("messageTargetTooltip(scope.row)"), '目标平台列应通过 tooltip 展示完整摘要')
+  assert.ok(source.includes("$t('rsms.message.notForwarded')"), '无投递时应显示未转发 i18n 文案')
+  assert.ok(source.includes('messageDeliveryStatus(scope.row)'), '发送状态列应消费 messageDeliveryStatus')
+  const exportStart = source.indexOf('handleExport() {')
+  const exportEnd = source.indexOf('\n    }', exportStart)
+  const exportBlock = source.slice(exportStart, exportEnd)
+  assert.ok(exportBlock.includes("col.key === 'targets'"), '导出 target 列应单独格式化')
+  assert.ok(exportBlock.includes('messageTargetsText(row'), 'targets 导出应调用 messageTargetsText')
+  assert.ok(exportBlock.includes('messageDeliveryStatus(row'), 'deliveryStatus 导出应调用 messageDeliveryStatus')
+  assert.ok(exportBlock.includes('deliveryStatusLabel(status)'), 'deliveryStatus 导出应使用 deliveryStatusLabel')
+  assert.ok(exportBlock.includes("'未转发'"), 'deliveryStatus 空值导出应回退未转发')
 })
 
 test('国标报警历史页面：全筛选、详情数据/关联报文/转发确认/处理记录、目标展示、标记处理与导出', () => {
