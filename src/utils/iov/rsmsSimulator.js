@@ -59,7 +59,7 @@ export const SIMULATOR_MESSAGE_TYPE_OPTIONS = [
   { value: '0x04', label: '车辆登出 0x04' },
   { value: '0x05', label: '平台登入 0x05' },
   { value: '0x06', label: '平台登出 0x06' },
-  { value: '0x07', label: '心跳 0x07' },
+  { value: '0x07', label: '平台心跳 0x07' },
   { value: '0x08', label: '终端校时 0x08' },
   { value: '0x09', label: '激活 0x09' },
   { value: '0x0A', label: '激活应答 0x0A' },
@@ -82,7 +82,7 @@ export const SIMULATOR_CORE_STAT_FIELDS = [
 
 export const SIMULATOR_FRAME_EXPORT_COLUMNS = [
   { key: 'id', label: '帧ID' },
-  { key: 'vin', label: 'VIN' },
+  { key: 'vin', label: '唯一识别码 / VIN' },
   { key: 'messageType', label: '消息类型', formatter: value => simulatorMessageTypeLabel(value) },
   { key: 'protocolVersion', label: '协议版本', formatter: value => simulatorProtocolVersionLabel(value) },
   { key: 'validationStatus', label: '校验状态', formatter: value => simulatorValidationStatusLabel(value) },
@@ -609,6 +609,68 @@ function normalizeHexCode(text) {
   return trimmed
 }
 
+const SIMULATOR_IDENTIFIER_MESSAGE_ALIASES = {
+  VEHICLE_LOGIN: 1,
+  REALTIME: 2,
+  RESEND: 3,
+  VEHICLE_LOGOUT: 4,
+  PLATFORM_LOGIN: 5,
+  PLATFORM_LOGOUT: 6,
+  HEARTBEAT: 7
+}
+
+const SIMULATOR_IDENTIFIER_KIND_BY_CODE = {
+  1: 'vehicle',
+  2: 'vehicle',
+  3: 'vehicle',
+  4: 'vehicle',
+  5: 'platform',
+  6: 'platform',
+  7: 'platform'
+}
+
+const SIMULATOR_IDENTIFIER_LABEL_KEYS = {
+  vehicle: 'rsms.simulator.frame.identifierVehicle',
+  platform: 'rsms.simulator.frame.identifierPlatform',
+  generic: 'rsms.simulator.frame.identifierGeneric'
+}
+
+function parseSimulatorMessageTypeCode(value) {
+  if (value === null || value === undefined || value === '') return null
+  if (typeof value === 'number') {
+    return isFinite(value) && Math.floor(value) === value && value >= 0 ? value : null
+  }
+  if (typeof value === 'boolean' || typeof value === 'object') return null
+  const text = String(value).trim()
+  if (!text) return null
+  const upper = text.toUpperCase()
+  if (hasOwn(SIMULATOR_IDENTIFIER_MESSAGE_ALIASES, upper)) {
+    return SIMULATOR_IDENTIFIER_MESSAGE_ALIASES[upper]
+  }
+  if (/^0X[0-9A-F]+$/.test(upper)) return parseInt(upper.slice(2), 16)
+  if (/^\d+$/.test(text)) return parseInt(text, 10)
+  if (/^[0-9A-F]+$/i.test(text) && /[A-F]/i.test(text)) return parseInt(text, 16)
+  return null
+}
+
+/**
+ * 判断帧关联标识属于车辆级（VIN）还是平台级（企业唯一识别码）。
+ * GB/T 32960.3-2025 表2：车辆数据使用 VIN，其他/平台级数据使用企业唯一识别码。
+ * 消息类型 0x01~0x04 为车辆级，0x05~0x07 为平台级，其他/未知为 generic。
+ */
+export function simulatorIdentifierKind(messageType) {
+  const code = parseSimulatorMessageTypeCode(messageType)
+  return (code !== null && SIMULATOR_IDENTIFIER_KIND_BY_CODE[code]) || 'generic'
+}
+
+export function simulatorIdentifierRole(messageType) {
+  return simulatorIdentifierKind(messageType)
+}
+
+export function simulatorIdentifierLabelKey(messageType) {
+  return SIMULATOR_IDENTIFIER_LABEL_KEYS[simulatorIdentifierKind(messageType)]
+}
+
 export function simulatorMessageTypeLabel(value) {
   if (value === null || value === undefined || value === '') return '-'
   const text = String(value)
@@ -620,7 +682,7 @@ export function simulatorMessageTypeLabel(value) {
     '0x04': '车辆登出 0x04',
     '0x05': '平台登入 0x05',
     '0x06': '平台登出 0x06',
-    '0x07': '心跳 0x07',
+    '0x07': '平台心跳 0x07',
     '0x08': '终端校时 0x08',
     '0x09': '激活 0x09',
     '0x0A': '激活应答 0x0A',
@@ -637,7 +699,7 @@ export function simulatorMessageTypeLabel(value) {
     VEHICLE_LOGOUT: '车辆登出 0x04',
     PLATFORM_LOGIN: '平台登入 0x05',
     PLATFORM_LOGOUT: '平台登出 0x06',
-    HEARTBEAT: '心跳 0x07',
+    HEARTBEAT: '平台心跳 0x07',
     CLOCK_SYNC: '终端校时 0x08',
     ACTIVATION: '激活 0x09',
     ACTIVATION_ACK: '激活应答 0x0A',

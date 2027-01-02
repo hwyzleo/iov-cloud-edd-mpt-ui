@@ -29,6 +29,7 @@ const helper = loadEsModule(helperPath)
 const {
   SIMULATOR_POLICY_OPTIONS,
   SIMULATOR_VALIDATION_STATUS_OPTIONS,
+  SIMULATOR_MESSAGE_TYPE_OPTIONS,
   SIMULATOR_FRAME_EXPORT_COLUMNS,
   SIMULATOR_CORE_STAT_FIELDS,
   unwrapSimulatorResponse,
@@ -52,6 +53,9 @@ const {
   simulatorValidationStatusTagType,
   simulatorInvalidFrameActionLabel,
   simulatorMessageTypeLabel,
+  simulatorIdentifierKind,
+  simulatorIdentifierRole,
+  simulatorIdentifierLabelKey,
   simulatorProtocolVersionLabel,
   simulatorResponseSentLabel,
   simulatorAckCodeLabel,
@@ -326,12 +330,51 @@ test('策略/校验状态/消息类型标签与未知值容错', () => {
   assert.equal(simulatorInvalidFrameActionLabel('IGNORE'), '忽略非法帧')
   assert.equal(simulatorInvalidFrameActionLabel('DISCONNECT'), '断开连接')
   assert.equal(simulatorMessageTypeLabel('0x02'), '实时信息上报 0x02')
-  assert.equal(simulatorMessageTypeLabel('HEARTBEAT'), '心跳 0x07')
+  assert.equal(simulatorMessageTypeLabel('HEARTBEAT'), '平台心跳 0x07')
+  assert.equal(simulatorMessageTypeLabel('0x07'), '平台心跳 0x07')
+  assert.equal(simulatorMessageTypeLabel(7), '平台心跳 0x07')
   assert.equal(simulatorProtocolVersionLabel('2016'), 'GB/T 32960-2016')
   assert.equal(simulatorProtocolVersionLabel('2025'), 'GB/T 32960-2025')
   assert.equal(simulatorResponseSentLabel(true), '已发送')
   assert.equal(simulatorResponseSentLabel(false), '未发送')
   assert.equal(simulatorResponseSentLabel(null), '-')
+})
+
+// ==================== helper：标识语义（VIN / 企业唯一识别码） ====================
+
+test('标识角色与 i18n key：车辆级 0x01~0x04、平台级 0x05~0x07、其他/未知为 generic', () => {
+  const vehicleCases = ['0x01', '0x02', '0x03', '0x04', '1', '2', '3', '4', '01', '04', 1, 4,
+    'VEHICLE_LOGIN', 'vehicle_login', 'REALTIME', 'realtime', 'RESEND', 'VEHICLE_LOGOUT']
+  vehicleCases.forEach(value => {
+    assert.equal(simulatorIdentifierKind(value), 'vehicle', '车辆级: ' + value)
+    assert.equal(simulatorIdentifierRole(value), 'vehicle', '角色别名: ' + value)
+    assert.equal(simulatorIdentifierLabelKey(value), 'rsms.simulator.frame.identifierVehicle', '车辆级 key: ' + value)
+  })
+  const platformCases = ['0x05', '0x06', '0x07', '5', '6', '7', '05', '07', 5, 7,
+    'PLATFORM_LOGIN', 'platform_login', 'PLATFORM_LOGOUT', 'HEARTBEAT', 'heartbeat']
+  platformCases.forEach(value => {
+    assert.equal(simulatorIdentifierKind(value), 'platform', '平台级: ' + value)
+    assert.equal(simulatorIdentifierRole(value), 'platform', '平台角色别名: ' + value)
+    assert.equal(simulatorIdentifierLabelKey(value), 'rsms.simulator.frame.identifierPlatform', '平台级 key: ' + value)
+  })
+  ;['0x08', '0x09', '0x0A', '0x0B', '0x80', 8, '8', 'CLOCK_SYNC', 'UNKNOWN', '', null, undefined, {}, true].forEach(value => {
+    assert.equal(simulatorIdentifierKind(value), 'generic', '其他/未知: ' + String(value))
+    assert.equal(simulatorIdentifierRole(value), 'generic', '其他/未知角色: ' + String(value))
+    assert.equal(simulatorIdentifierLabelKey(value), 'rsms.simulator.frame.identifierGeneric', '其他/未知 key: ' + String(value))
+  })
+})
+
+test('标识相关导出列与消息类型选项：表头不歧义、0x07 明确为平台心跳', () => {
+  const vinColumn = SIMULATOR_FRAME_EXPORT_COLUMNS.find(col => col.key === 'vin')
+  assert.ok(vinColumn, '导出列仍使用后端字段 key=vin')
+  assert.equal(vinColumn.label, '唯一识别码 / VIN')
+  const heartbeatOption = SIMULATOR_MESSAGE_TYPE_OPTIONS.find(item => item.value === '0x07')
+  assert.ok(heartbeatOption)
+  assert.equal(heartbeatOption.label, '平台心跳 0x07')
+  const platformLogin = SIMULATOR_MESSAGE_TYPE_OPTIONS.find(item => item.value === '0x05')
+  assert.equal(platformLogin.label, '平台登入 0x05')
+  const platformLogout = SIMULATOR_MESSAGE_TYPE_OPTIONS.find(item => item.value === '0x06')
+  assert.equal(platformLogout.label, '平台登出 0x06')
 })
 
 // ==================== helper：过滤参数/统计/详情/导出 ====================
@@ -494,7 +537,7 @@ test('CSV 导出：BOM、列映射、逗号/引号/换行转义与文件名', ()
   ])
   assert.equal(csv.charCodeAt(0), 0xFEFF)
   const lines = csv.slice(1).split('\r\n')
-  assert.ok(lines[0].startsWith('帧ID,VIN,消息类型,协议版本,校验状态,应答策略'))
+  assert.ok(lines[0].startsWith('帧ID,唯一识别码 / VIN,消息类型,协议版本,校验状态,应答策略'))
   assert.ok(lines[1].includes('F1,VIN1,实时信息上报 0x02,GB/T 32960-2025,校验通过,正常应答,成功 (0x01),已发送,10.0.0.1,2026-01-01 00:00:00,S1,"含""引号""'))
   assert.ok(csv.includes('"含""引号""\n换行"'))
   assert.match(simulatorCsvFileName(), /^rsms_simulator_frames_\d{14}\.csv$/)
@@ -737,7 +780,15 @@ test('模拟平台 i18n：zh/en 对称且页面使用的所有文案 key 均存�
     'rsms.simulator.validation.rateLimitMaxInvalid',
     'rsms.simulator.validation.rateLimitWindowInvalid',
     'rsms.simulator.validation.invalidFrameActionRequired',
-    'rsms.simulator.validation.invalidFrameActionInvalid'
+    'rsms.simulator.validation.invalidFrameActionInvalid',
+    'rsms.simulator.frame.identifier',
+    'rsms.simulator.frame.identifierPlaceholder',
+    'rsms.simulator.frame.identifierHint',
+    'rsms.simulator.frame.identifierVehicle',
+    'rsms.simulator.frame.identifierPlatform',
+    'rsms.simulator.frame.identifierGeneric',
+    'rsms.simulator.checkResult.identifier',
+    'rsms.simulator.checkResult.identifierPlaceholder'
   ]
   expectedDynamic.forEach(key => {
     assert.ok(zhKeys.includes(key), 'zh 缺少 ' + key)
@@ -790,4 +841,59 @@ test('模拟平台页面：应答码友好展示与 latestByVin 独立小表格�
   assert.ok(pageSource.includes('word-break: break-all'))
   assert.ok(pageSource.includes('sim-extra-desc'))
   assert.equal(pageSource.includes('formatSimulatorStatValue(stats.latestByVin)'), false)
+})
+
+
+test('模拟平台标识语义：页面使用不歧义列名/占位/提示与动态详情标签，API 字段仍为 vin', () => {
+  // 帧留痕查询与列表
+  assert.ok(pageSource.includes("$t('rsms.simulator.frame.identifier')"))
+  assert.ok(pageSource.includes("$t('rsms.simulator.frame.identifierPlaceholder')"))
+  assert.ok(pageSource.includes("$t('rsms.simulator.frame.identifierHint')"))
+  assert.equal(pageSource.includes("$t('rsms.simulator.frame.vin')"), false, '帧查询/列表不得再只写 VIN label')
+  assert.equal(pageSource.includes("$t('rsms.simulator.frame.vinPlaceholder')"), false, '帧查询 placeholder 不得只写 VIN')
+  assert.equal(pageSource.includes('请输入 VIN'), false)
+  // 帧列表第一列表头 tooltip 与 prop=vin
+  assert.ok(pageSource.includes('<el-table-column prop="vin"'))
+  assert.ok(pageSource.includes('slot="header"'))
+  assert.ok(pageSource.includes('el-tooltip'))
+  // 详情动态标签基于 messageType
+  assert.ok(pageSource.includes('simulatorIdentifierLabelKey'))
+  assert.ok(pageSource.includes('detail.messageType'))
+  assert.ok(pageSource.includes('$t(detailIdentifierLabelKey)'))
+  assert.ok(pageSource.includes('safeText(detailDisplay.vin)'))
+  // 校验结果 tab 同步不歧义
+  assert.ok(pageSource.includes("$t('rsms.simulator.checkResult.identifier')"))
+  assert.ok(pageSource.includes("$t('rsms.simulator.checkResult.identifierPlaceholder')"))
+  assert.equal(pageSource.includes("$t('rsms.simulator.checkResult.vin')"), false, '校验结果不得再只写 VIN label')
+  assert.equal(pageSource.includes("$t('rsms.simulator.checkResult.vinPlaceholder')"), false, '校验结果 placeholder 不得只写 VIN')
+  // API/过滤字段不变
+  assert.ok(pageSource.includes('v-model="frameQuery.vin"'))
+  assert.ok(pageSource.includes('v-model="checkQuery.vin"'))
+  assert.ok(pageSource.includes('prop="vin"'))
+  assert.ok(pageSource.includes('buildSimulatorCheckResultQuery(this.checkQuery)'))
+  // i18n 文案不歧义
+  const stubRequire = () => ({ __esModule: true, default: {} })
+  const zhModule = loadEsModule(path.resolve(ROOT, 'src/lang/zh.js'), stubRequire)
+  const enModule = loadEsModule(path.resolve(ROOT, 'src/lang/en.js'), stubRequire)
+  const zh = (zhModule.default || zhModule).rsms.simulator
+  const en = (enModule.default || enModule).rsms.simulator
+  assert.equal(zh.frame.identifier, '唯一识别码')
+  assert.equal(zh.frame.identifierPlaceholder, '请输入唯一识别码 / VIN')
+  assert.ok(zh.frame.identifierHint.includes('车辆数据为 VIN'))
+  assert.ok(zh.frame.identifierHint.includes('平台级报文'))
+  assert.equal(zh.frame.identifierVehicle, 'VIN')
+  assert.equal(zh.frame.identifierPlatform, '企业唯一识别码')
+  assert.equal(zh.frame.identifierGeneric, '唯一识别码 / VIN')
+  assert.equal(zh.checkResult.identifier, '唯一识别码')
+  assert.equal(zh.checkResult.identifierPlaceholder, '请输入唯一识别码 / VIN')
+  assert.equal(zh.stats.latestVin, '唯一识别码 / VIN')
+  assert.equal(en.frame.identifier, 'Unique Identifier')
+  assert.equal(en.frame.identifierPlaceholder, 'Please enter unique identifier / VIN')
+  assert.ok(en.frame.identifierHint.length > 0)
+  assert.equal(en.frame.identifierVehicle, 'VIN')
+  assert.equal(en.frame.identifierPlatform, 'Enterprise Unique Code')
+  assert.equal(en.frame.identifierGeneric, 'Unique Identifier / VIN')
+  assert.equal(en.checkResult.identifier, 'Unique Identifier')
+  assert.equal(en.stats.latestVin, 'Unique Identifier / VIN')
+  assert.ok(pageSource.includes("$t('rsms.simulator.stats.latestVin')"))
 })

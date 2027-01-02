@@ -662,7 +662,7 @@ export default {
         extra: '其他统计',
         latestTitle: '最新车辆状态',
         latestEmpty: '暂无最新车辆状态',
-        latestVin: 'VIN',
+        latestVin: '唯一识别码 / VIN',
         latestSamplingTime: '最新采样时间',
         latestReceivedAt: '最近接收时间',
         latestMessageType: '消息类型',
@@ -676,8 +676,12 @@ export default {
         checkResults: '校验结果'
       },
       frame: {
-        vin: 'VIN',
-        vinPlaceholder: '请输入 VIN',
+        identifier: '唯一识别码',
+        identifierPlaceholder: '请输入唯一识别码 / VIN',
+        identifierHint: '车辆数据为 VIN，平台级报文（平台登入/登出/心跳等）为企业唯一识别码',
+        identifierVehicle: 'VIN',
+        identifierPlatform: '企业唯一识别码',
+        identifierGeneric: '唯一识别码 / VIN',
         messageType: '消息类型',
         protocolVersion: '协议版本',
         validationStatus: '校验状态',
@@ -716,8 +720,8 @@ export default {
         empty: '暂无会话数据'
       },
       checkResult: {
-        vin: 'VIN',
-        vinPlaceholder: '请输入 VIN',
+        identifier: '唯一识别码',
+        identifierPlaceholder: '请输入唯一识别码 / VIN',
         validationStatus: '校验状态',
         messageType: '消息类型',
         id: '记录ID',

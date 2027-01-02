@@ -662,7 +662,7 @@ export default {
         extra: 'Other Stats',
         latestTitle: 'Latest Vehicle Status',
         latestEmpty: 'No latest vehicle status',
-        latestVin: 'VIN',
+        latestVin: 'Unique Identifier / VIN',
         latestSamplingTime: 'Last Sampling Time',
         latestReceivedAt: 'Last Received Time',
         latestMessageType: 'Message Type',
@@ -676,8 +676,12 @@ export default {
         checkResults: 'Check Results'
       },
       frame: {
-        vin: 'VIN',
-        vinPlaceholder: 'Please enter VIN',
+        identifier: 'Unique Identifier',
+        identifierPlaceholder: 'Please enter unique identifier / VIN',
+        identifierHint: 'Vehicle data uses VIN; platform-level messages (platform login/logout/heartbeat, etc.) use the enterprise unique code',
+        identifierVehicle: 'VIN',
+        identifierPlatform: 'Enterprise Unique Code',
+        identifierGeneric: 'Unique Identifier / VIN',
         messageType: 'Message Type',
         protocolVersion: 'Protocol Version',
         validationStatus: 'Validation Status',
@@ -716,8 +720,8 @@ export default {
         empty: 'No session data'
       },
       checkResult: {
-        vin: 'VIN',
-        vinPlaceholder: 'Please enter VIN',
+        identifier: 'Unique Identifier',
+        identifierPlaceholder: 'Please enter unique identifier / VIN',
         validationStatus: 'Validation Status',
         messageType: 'Message Type',
         id: 'Record ID',

@@ -132,12 +132,18 @@
       <el-tabs v-model="activeTab" @tab-click="handleTabClick">
         <el-tab-pane :label="$t('rsms.simulator.tabs.frames')" name="frames">
           <el-form ref="frameForm" :model="frameQuery" size="small" :inline="true">
-            <el-form-item :label="$t('rsms.simulator.frame.vin')" prop="vin">
+            <el-form-item prop="vin">
+              <template slot="label">
+                <span>{{ $t('rsms.simulator.frame.identifier') }}</span>
+                <el-tooltip :content="$t('rsms.simulator.frame.identifierHint')" placement="top">
+                  <i class="el-icon-question sim-label-tip" />
+                </el-tooltip>
+              </template>
               <el-input
                 v-model="frameQuery.vin"
-                :placeholder="$t('rsms.simulator.frame.vinPlaceholder')"
+                :placeholder="$t('rsms.simulator.frame.identifierPlaceholder')"
                 clearable
-                style="width: 170px"
+                style="width: 220px"
                 @keyup.enter.native="handleQuery"
               />
             </el-form-item>
@@ -203,7 +209,14 @@
           </el-alert>
 
           <el-table v-loading="framesLoading" :data="frameList" :empty-text="framesEmptyText" border>
-            <el-table-column :label="$t('rsms.simulator.frame.vin')" prop="vin" min-width="170" fixed="left" show-overflow-tooltip />
+            <el-table-column prop="vin" min-width="190" fixed="left" show-overflow-tooltip>
+              <template slot="header">
+                <span>{{ $t('rsms.simulator.frame.identifier') }}</span>
+                <el-tooltip :content="$t('rsms.simulator.frame.identifierHint')" placement="top">
+                  <i class="el-icon-question sim-label-tip" />
+                </el-tooltip>
+              </template>
+            </el-table-column>
             <el-table-column :label="$t('rsms.simulator.frame.messageType')" min-width="150" align="center">
               <template slot-scope="scope">{{ messageTypeLabel(scope.row.messageType) }}</template>
             </el-table-column>
@@ -309,12 +322,12 @@
 
         <el-tab-pane :label="$t('rsms.simulator.tabs.checkResults')" name="checkResults">
           <el-form :model="checkQuery" size="small" :inline="true">
-            <el-form-item :label="$t('rsms.simulator.checkResult.vin')" prop="vin">
+            <el-form-item :label="$t('rsms.simulator.checkResult.identifier')" prop="vin">
               <el-input
                 v-model="checkQuery.vin"
-                :placeholder="$t('rsms.simulator.checkResult.vinPlaceholder')"
+                :placeholder="$t('rsms.simulator.checkResult.identifierPlaceholder')"
                 clearable
-                style="width: 170px"
+                style="width: 220px"
                 @keyup.enter.native="handleCheckQuery"
               />
             </el-form-item>
@@ -345,7 +358,7 @@
               </template>
             </el-table-column>
             <el-table-column :label="$t('rsms.simulator.checkResult.id')" prop="id" min-width="150" show-overflow-tooltip />
-            <el-table-column :label="$t('rsms.simulator.checkResult.vin')" prop="vin" min-width="170" show-overflow-tooltip />
+            <el-table-column :label="$t('rsms.simulator.checkResult.identifier')" prop="vin" min-width="190" show-overflow-tooltip />
             <el-table-column :label="$t('rsms.simulator.frame.protocolVersion')" width="150" align="center">
               <template slot-scope="scope">{{ protocolVersionLabel(scope.row.protocolVersion) }}</template>
             </el-table-column>
@@ -400,7 +413,10 @@
             <el-descriptions-item :label="$t('rsms.simulator.frame.sessionId')">{{ safeText(detailDisplay.sessionId) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.simulator.frame.sourceIp')">{{ safeText(detailDisplay.sourceIp) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.simulator.frame.protocolVersion')">{{ detailDisplay.protocolVersion }}</el-descriptions-item>
-            <el-descriptions-item :label="$t('rsms.simulator.frame.vin')">{{ safeText(detailDisplay.vin) }}</el-descriptions-item>
+            <el-descriptions-item :label="$t(detailIdentifierLabelKey)">
+              <div>{{ safeText(detailDisplay.vin) }}</div>
+              <div class="sim-detail-hint">{{ $t('rsms.simulator.frame.identifierHint') }}</div>
+            </el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.simulator.frame.messageType')">{{ detailDisplay.messageType }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.simulator.frame.commandFlag')">{{ safeText(detailDisplay.commandFlag) }}</el-descriptions-item>
             <el-descriptions-item :label="$t('rsms.simulator.frame.ackFlag')">{{ safeText(detailDisplay.ackFlag) }}</el-descriptions-item>
@@ -547,7 +563,8 @@ import {
   simulatorResponseSentTagType,
   simulatorLoggedInTagType,
   simulatorProtocolVersionLabel,
-  simulatorMessageTypeLabel
+  simulatorMessageTypeLabel,
+  simulatorIdentifierLabelKey
 } from '@/utils/iov/rsmsSimulator'
 
 const VALIDATION_ALIASES = {
@@ -690,6 +707,9 @@ export default {
     latestByVinList() {
       if (!this.stats || !this.stats.online) return []
       return buildSimulatorLatestByVinList(this.stats && this.stats.stats)
+    },
+    detailIdentifierLabelKey() {
+      return simulatorIdentifierLabelKey(this.detail && this.detail.messageType)
     },
     framesEmptyText() {
       return this.framesOffline ? this.$t('rsms.simulator.offlineNoData') : this.$t('rsms.simulator.frame.empty')
@@ -1159,6 +1179,17 @@ export default {
   margin-top: 4px;
   color: #64748B;
   font-size: 12px;
+}
+.sim-label-tip {
+  margin-left: 4px;
+  color: #909399;
+  cursor: pointer;
+}
+.sim-detail-hint {
+  margin-top: 4px;
+  color: #909399;
+  font-size: 12px;
+  line-height: 18px;
 }
 .drawer-body {
   padding: 8px 0 24px;
