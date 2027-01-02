@@ -460,6 +460,15 @@ export function exportReports(query) {
   })
 }
 
+// 从已有数据生成检测报告（权限 iov:rsms:report:add，body 直接透传）
+export function generateReport(data) {
+  return request({
+    url: base() + '/reports/generate',
+    method: 'post',
+    data: data
+  })
+}
+
 // ==================== 运维总览 /ops ====================
 
 // 运维总览：平台连接状态、上报积压、失败率、车辆离线数、证书到期数、补报任务统计

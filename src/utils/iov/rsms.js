@@ -1913,6 +1913,101 @@ export function validateReportForm(form) {
   return ''
 }
 
+// ==================== 从已有数据生成检测报告 ====================
+
+/**
+ * 将 Date 格式化为本地时间 yyyy-MM-dd HH:mm:ss（零填充）。
+ */
+export function formatLocalDateTime(value) {
+  const date = value instanceof Date ? value : new Date(value)
+  if (isNaN(date.getTime())) return ''
+  const pad = n => (n < 10 ? '0' + n : '' + n)
+  return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
+    ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds())
+}
+
+/**
+ * 默认生成报告时间范围：近 7 天（本地时间 yyyy-MM-dd HH:mm:ss，[from, to]）。
+ */
+export function defaultGenerateReportTimeRange(now) {
+  const base = now instanceof Date ? new Date(now.getTime()) : (now ? new Date(now) : new Date())
+  const toDate = isNaN(base.getTime()) ? new Date() : base
+  const fromDate = new Date(toDate.getTime())
+  fromDate.setDate(fromDate.getDate() - 7)
+  return [formatLocalDateTime(fromDate), formatLocalDateTime(toDate)]
+}
+
+/**
+ * 生成报告弹窗默认表单。
+ */
+export function defaultGenerateReportForm(now) {
+  return {
+    vin: '',
+    modelCode: '',
+    timeRange: defaultGenerateReportTimeRange(now),
+    includeSimulator: true,
+    protocolVersion: ''
+  }
+}
+
+function resolveGenerateReportTimeRange(range) {
+  if (!Array.isArray(range) || range.length !== 2) return null
+  if (!trimText(range[0]) || !trimText(range[1])) return null
+  const from = toInstantIso(range[0])
+  const to = toInstantIso(range[1])
+  if (!from || !to) return null
+  const fromMs = new Date(from).getTime()
+  const toMs = new Date(to).getTime()
+  if (String(from).indexOf('T') < 0 || String(to).indexOf('T') < 0) return null
+  if (isNaN(fromMs) || isNaN(toMs)) return null
+  return { from: from, to: to, fromMs: fromMs, toMs: toMs }
+}
+
+/**
+ * 生成报告表单 -> 请求 payload：
+ * - vin trim + 大写，空则省略；
+ * - modelCode / protocolVersion trim，空则省略；
+ * - timeRange 必须为 [from, to]，转 ISO-8601 UTC 后作为 { from, to } 提交；
+ * - includeSimulator 默认 true；
+ * - 只输出上述字段，不输出 reportType/result 等。
+ */
+export function buildGenerateReportPayload(form) {
+  const source = form || {}
+  const range = source.timeRange
+  if (!Array.isArray(range) || range.length !== 2 || !trimText(range[0]) || !trimText(range[1])) {
+    throw new Error('请选择时间范围')
+  }
+  const resolved = resolveGenerateReportTimeRange(range)
+  if (!resolved) throw new Error('时间范围不合法（开始时间不能晚于结束时间）')
+  if (resolved.fromMs > resolved.toMs) throw new Error('时间范围不合法（开始时间不能晚于结束时间）')
+  const payload = {}
+  const vin = trimText(source.vin).toUpperCase()
+  if (vin) payload.vin = vin
+  const modelCode = trimText(source.modelCode)
+  if (modelCode) payload.modelCode = modelCode
+  payload.timeRange = { from: resolved.from, to: resolved.to }
+  payload.includeSimulator = normalizeBoolean(source.includeSimulator, true)
+  const protocolVersion = trimText(source.protocolVersion)
+  if (protocolVersion) payload.protocolVersion = protocolVersion
+  return payload
+}
+
+/**
+ * 生成报告表单校验：时间范围必填且合法、from<=to；VIN/车型/协议均可空。
+ * 返回错误文案或空字符串。
+ */
+export function validateGenerateReportForm(form) {
+  const source = form || {}
+  const range = source.timeRange
+  if (!Array.isArray(range) || range.length !== 2 || !trimText(range[0]) || !trimText(range[1])) {
+    return '请选择时间范围'
+  }
+  const resolved = resolveGenerateReportTimeRange(range)
+  if (!resolved) return '时间范围不合法（开始时间不能晚于结束时间）'
+  if (resolved.fromMs > resolved.toMs) return '时间范围不合法（开始时间不能晚于结束时间）'
+  return ''
+}
+
 // ==================== 导出 CSV ====================
 
 export const VEHICLE_EXPORT_COLUMNS = [

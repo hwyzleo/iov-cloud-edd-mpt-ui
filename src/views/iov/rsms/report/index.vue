@@ -45,6 +45,16 @@
       </el-col>
       <el-col :span="1.5">
         <el-button
+          type="success"
+          plain
+          icon="el-icon-magic-stick"
+          size="mini"
+          @click="handleOpenGenerate"
+          v-hasPermi="['iov:rsms:report:add']"
+        >{{ $t('rsms.report.generateReport') }}</el-button>
+      </el-col>
+      <el-col :span="1.5">
+        <el-button
           type="warning"
           plain
           icon="el-icon-download"
@@ -182,6 +192,84 @@
       </div>
     </detail-drawer>
 
+    <!-- 从已有数据生成检测报告弹窗 -->
+    <el-dialog
+      :title="$t('rsms.report.generateTitle')"
+      :visible.sync="generateOpen"
+      width="640px"
+      append-to-body
+      :close-on-click-modal="false"
+      @close="cancelGenerate"
+    >
+      <el-alert
+        :title="$t('rsms.report.generateTip')"
+        type="info"
+        show-icon
+        :closable="false"
+        class="rsms-error"
+      />
+      <el-form ref="generateForm" :model="generateForm" label-width="160px" size="small">
+        <el-form-item :label="$t('rsms.vehicle.vin')" prop="vin">
+          <el-input
+            v-model="generateForm.vin"
+            :placeholder="$t('rsms.report.generateVinPlaceholder')"
+            maxlength="17"
+            clearable
+          />
+        </el-form-item>
+        <el-form-item :label="$t('rsms.report.modelCode')" prop="modelCode">
+          <el-select
+            v-model="generateForm.modelCode"
+            clearable
+            filterable
+            :loading="modelOptionsLoading"
+            :placeholder="$t('rsms.report.generateModelPlaceholder')"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="item in generateModelOptions"
+              :key="item.code"
+              :label="item.label"
+              :value="item.code"
+            />
+          </el-select>
+          <div v-if="modelOptionsError" class="form-tip form-tip-error">
+            {{ modelOptionsError }}
+            <el-button type="text" size="mini" :loading="modelOptionsLoading" @click="loadModelOptions">{{ $t('rsms.common.retry') }}</el-button>
+          </div>
+        </el-form-item>
+        <el-form-item :label="$t('rsms.report.generateTimeRange')" prop="timeRange">
+          <el-date-picker
+            v-model="generateForm.timeRange"
+            type="datetimerange"
+            value-format="yyyy-MM-dd HH:mm:ss"
+            :default-time="['00:00:00', '23:59:59']"
+            :start-placeholder="$t('rsms.common.startTime')"
+            :end-placeholder="$t('rsms.common.endTime')"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item :label="$t('rsms.report.generateIncludeSimulator')" prop="includeSimulator">
+          <el-switch v-model="generateForm.includeSimulator" />
+          <div class="form-tip">{{ $t('rsms.report.generateSimulatorTip') }}</div>
+        </el-form-item>
+        <el-form-item :label="$t('rsms.report.generateProtocolVersion')" prop="protocolVersion">
+          <el-select
+            v-model="generateForm.protocolVersion"
+            clearable
+            :placeholder="$t('rsms.common.selectPlaceholder')"
+            style="width: 100%"
+          >
+            <el-option v-for="item in protocolVersionOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <div slot="footer" class="dialog-footer">
+        <el-button size="small" @click="cancelGenerate">{{ $t('rsms.common.cancel') }}</el-button>
+        <el-button type="primary" size="small" :loading="generateLoading" @click="submitGenerate">{{ $t('rsms.report.generateReport') }}</el-button>
+      </div>
+    </el-dialog>
+
     <!-- 新增/编辑弹窗 -->
     <el-dialog :title="formTitle" :visible.sync="open" width="720px" append-to-body :close-on-click-modal="false" @close="cancel">
       <el-form ref="form" :model="form" :rules="rules" label-width="120px" size="small">
@@ -301,8 +389,10 @@ import {
   addReport,
   updateReport,
   deleteReport,
-  exportReports
+  exportReports,
+  generateReport
 } from '@/api/iov/rsms'
+import { listModel } from '@/api/mdm/model'
 import {
   PROTOCOL_VERSION_OPTIONS,
   REPORT_TYPE_OPTIONS,
@@ -310,8 +400,15 @@ import {
   REPORT_EXPORT_COLUMNS,
   normalizePageResponse,
   normalizeListResponse,
+  normalizeModelOptions,
+  ensureModelOption,
+  formatModelOptionLabel,
   unwrapApiData,
   cleanQueryParams,
+  defaultGenerateReportForm,
+  defaultGenerateReportTimeRange,
+  buildGenerateReportPayload,
+  validateGenerateReportForm,
   buildReportPayload,
   validateReportForm,
   protocolVersionLabel,
@@ -377,6 +474,13 @@ export default {
       detailError: '',
       detail: {},
       currentId: '',
+      generateOpen: false,
+      generateLoading: false,
+      generateForm: defaultGenerateReportForm(),
+      modelOptions: [],
+      modelOptionsLoading: false,
+      modelOptionsError: '',
+      protocolVersionOptions: PROTOCOL_VERSION_OPTIONS,
       open: false,
       formTitle: '',
       form: defaultForm(),
@@ -393,6 +497,11 @@ export default {
     detailItems() {
       const detail = this.detail || {}
       return detail.items || detail.reportItems || []
+    },
+    generateModelOptions() {
+      return ensureModelOption(this.modelOptions, this.generateForm.modelCode).map(item => Object.assign({}, item, {
+        label: item.label || formatModelOptionLabel(item)
+      }))
     }
   },
   created() {
@@ -469,6 +578,67 @@ export default {
       this.detailOpen = true
       this.detail = {}
       this.loadReportDetail(row.id)
+    },
+    loadModelOptions() {
+      this.modelOptionsLoading = true
+      this.modelOptionsError = ''
+      listModel({ page: 1, size: 1000, includeInactive: false }).then(response => {
+        this.modelOptions = normalizeModelOptions(response)
+      }).catch(err => {
+        this.modelOptions = []
+        this.modelOptionsError = (err && err.message) || this.$t('rsms.report.modelOptionsLoadFailed')
+      }).finally(() => {
+        this.modelOptionsLoading = false
+      })
+    },
+    handleOpenGenerate() {
+      this.generateForm = defaultGenerateReportForm()
+      this.generateForm.timeRange = defaultGenerateReportTimeRange()
+      this.generateOpen = true
+      this.loadModelOptions()
+      this.$nextTick(() => {
+        if (this.$refs.generateForm) this.$refs.generateForm.clearValidate()
+      })
+    },
+    cancelGenerate() {
+      this.generateOpen = false
+      this.generateForm = defaultGenerateReportForm()
+    },
+    submitGenerate() {
+      const error = validateGenerateReportForm(this.generateForm)
+      if (error) {
+        this.$modal.msgError(error)
+        return
+      }
+      let payload
+      try {
+        payload = buildGenerateReportPayload(this.generateForm)
+      } catch (e) {
+        this.$modal.msgError(e.message)
+        return
+      }
+      this.generateLoading = true
+      generateReport(payload).then(response => {
+        const data = unwrapApiData(response) || {}
+        const reportId = data.reportId
+        const result = data.result
+        const summary = data.summary || {}
+        this.generateOpen = false
+        this.$modal.msgSuccess(this.$t('rsms.report.generateSuccess') + (result ? '（' + reportResultLabel(result) + '）' : ''))
+        if (summary.simulatorAvailable === false && summary.simulatorMessage) {
+          this.$modal.msgWarning(summary.simulatorMessage)
+        }
+        this.getList()
+        if (reportId) {
+          this.detailOpen = true
+          this.detail = {}
+          this.loadReportDetail(reportId)
+        }
+      }).catch(err => {
+        this.$modal.msgError((err && err.message) || this.$t('rsms.report.generateFailed'))
+      }).finally(() => {
+        this.generateLoading = false
+      })
     },
     fillForm(data) {
       this.form.standardVersion = data.standardVersion || '2025'

@@ -627,7 +627,21 @@ export default {
       errorDataCount: 'Error Data',
       totalVehicleCount: 'Total Vehicles',
       errorVehicleCount: 'Error Vehicles',
-      description: 'Description'
+      description: 'Description',
+      generateReport: 'Generate Report',
+      generateTitle: 'Generate Report from Existing Data',
+      generateTip: 'Read-only aggregation from existing data into an internal test report; original business data is not modified',
+      generateVinPlaceholder: 'Optional VIN filter',
+      generateModelPlaceholder: 'Optional model code',
+      generateTimeRange: 'Time Range (sampling/receive time)',
+      generateIncludeSimulator: 'Include simulator self-validation',
+      generateSimulatorTip: 'Simulator offline or missing data will not block generation; evidence will be marked "Simulator data unavailable"',
+      generateProtocolVersion: 'Protocol Version (optional)',
+      generateSuccess: 'Report generated',
+      generateFailed: 'Failed to generate report',
+      generateTimeRequired: 'Please select time range',
+      generateTimeInvalid: 'Invalid time range (start time cannot be later than end time)',
+      modelOptionsLoadFailed: 'Failed to load model options, please retry'
     },
     simulator: {
       title: 'Simulator Platform',

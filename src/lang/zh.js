@@ -627,7 +627,21 @@ export default {
       errorDataCount: '错误数据数',
       totalVehicleCount: '车辆总数',
       errorVehicleCount: '错误车辆数',
-      description: '说明'
+      description: '说明',
+      generateReport: '生成报告',
+      generateTitle: '从已有数据生成检测报告',
+      generateTip: '按已有数据只读聚合生成内部测试报告，不修改原始业务数据',
+      generateVinPlaceholder: '可选，按 VIN 过滤',
+      generateModelPlaceholder: '可选，选择车型编码',
+      generateTimeRange: '时间范围（采样/接收时间）',
+      generateIncludeSimulator: '包含模拟平台自验证',
+      generateSimulatorTip: '模拟器离线或未获取数据时不阻塞生成，证据将标注「模拟器数据未获取」',
+      generateProtocolVersion: '协议版本（可选）',
+      generateSuccess: '检测报告已生成',
+      generateFailed: '生成报告失败',
+      generateTimeRequired: '请选择时间范围',
+      generateTimeInvalid: '时间范围不合法（开始时间不能晚于结束时间）',
+      modelOptionsLoadFailed: '车型选项加载失败，请重试'
     },
     simulator: {
       title: '模拟平台',

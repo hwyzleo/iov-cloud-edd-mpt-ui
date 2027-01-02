@@ -112,6 +112,11 @@ const {
   buildReportPayload,
   buildReportItemPayload,
   validateReportForm,
+  formatLocalDateTime,
+  defaultGenerateReportTimeRange,
+  defaultGenerateReportForm,
+  buildGenerateReportPayload,
+  validateGenerateReportForm,
   toCsv,
   csvFileName,
   VEHICLE_EXPORT_COLUMNS,
@@ -202,6 +207,7 @@ test('API 模块：统一前缀 /iov-rsms/api/mpt/rsms/v1 且所有端点路径�
     "'/reports'",
     "'/reports/' + id",
     "'/reports/export'",
+    "'/reports/generate'",
     "'/ops/overview'"
   ]
   paths.forEach(p => {
@@ -224,7 +230,7 @@ test('API 模块：HTTP 方法、参数与请求体严格符合共享契约', ()
     'addResendTask', 'listResendTasks', 'getResendTask',
     'listAlarms', 'getAlarm', 'handleAlarm', 'exportAlarms',
     'listReports', 'getReport', 'addReport', 'updateReport', 'deleteReport', 'exportReports',
-    'getOpsOverview'
+    'generateReport', 'getOpsOverview'
   ]
   expectedFunctions.forEach(name => {
     assert.match(apiSource, new RegExp('export function ' + name + '\\('))
@@ -272,7 +278,8 @@ test('API 模块：HTTP 方法、参数与请求体严格符合共享契约', ()
     ['handleAlarm', "method: 'post'", /data: data/],
     ['addReport', "method: 'post'", /data: data/],
     ['updateReport', "method: 'put'", /data: data/],
-    ['deleteReport', "method: 'delete'", null]
+    ['deleteReport', "method: 'delete'", null],
+    ['generateReport', "method: 'post'", /data: data/]
   ]
   checks.forEach(([name, method, dataPattern]) => {
     const start = apiSource.indexOf('export function ' + name + '(')
@@ -288,6 +295,11 @@ test('API 模块：HTTP 方法、参数与请求体严格符合共享契约', ()
   assert.ok(apiSource.includes("'/client-platforms/' + id + '/login-history'"))
   assert.ok(apiSource.includes("'/client-platforms/' + id + '/session'"))
   assert.ok(apiSource.includes("'/vehicles/' + vin + '/latest-state'"))
+  const generateStart = apiSource.indexOf('export function generateReport(')
+  const generateEnd = apiSource.indexOf('\n}', generateStart)
+  const generateFn = apiSource.slice(generateStart, generateEnd)
+  assert.ok(generateFn.includes("url: base() + '/reports/generate'"), 'generateReport 必须指向 /reports/generate')
+  assert.match(generateFn, /data: data/, 'generateReport 必须直接透传 data')
 })
 
 // ==================== 响应/分页兼容 ====================
@@ -1013,6 +1025,96 @@ test('检测报告 payload 与校验：INTERNAL/PLATFORM_JOINT/THIRD_PARTY 明�
   assert.equal(reportTypeLabel('INTERNAL').includes('认证'), false)
 })
 
+test('生成报告默认时间范围：近 7 天、本地格式 yyyy-MM-dd HH:mm:ss、首尾有序', () => {
+  const fixed = new Date(2027, 0, 2, 12, 0, 0)
+  assert.equal(formatLocalDateTime(fixed), '2027-01-02 12:00:00')
+  assert.equal(formatLocalDateTime(new Date(2027, 0, 2, 3, 4, 5)), '2027-01-02 03:04:05')
+  assert.equal(formatLocalDateTime('invalid-date'), '')
+  const range = defaultGenerateReportTimeRange(fixed)
+  assert.deepEqual(range, ['2026-12-26 12:00:00', '2027-01-02 12:00:00'])
+  assert.match(range[0], /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
+  assert.match(range[1], /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
+  assert.ok(new Date(range[0].replace(' ', 'T')).getTime() < new Date(range[1].replace(' ', 'T')).getTime(), 'from 应早于 to')
+  const diffDays = Math.round((new Date(range[1].replace(' ', 'T')) - new Date(range[0].replace(' ', 'T'))) / 86400000)
+  assert.equal(diffDays, 7)
+  const form = defaultGenerateReportForm(fixed)
+  assert.deepEqual(form, {
+    vin: '',
+    modelCode: '',
+    timeRange: ['2026-12-26 12:00:00', '2027-01-02 12:00:00'],
+    includeSimulator: true,
+    protocolVersion: ''
+  })
+})
+
+test('生成报告 payload：VIN 大写/字段 trim/时间转 UTC ISO/可选字段省略/非法抛错', () => {
+  const range = ['2027-01-01 00:00:00', '2027-01-02 23:59:59']
+  const payload = buildGenerateReportPayload({
+    vin: ' lsvab1234567890ab ',
+    modelCode: ' M001 ',
+    protocolVersion: ' 2025 ',
+    timeRange: range,
+    reportType: 'INTERNAL',
+    result: 'PASS'
+  })
+  assert.equal(payload.vin, 'LSVAB1234567890AB')
+  assert.equal(payload.modelCode, 'M001')
+  assert.equal(payload.protocolVersion, '2025')
+  assert.equal(payload.includeSimulator, true, 'includeSimulator 默认 true')
+  assert.deepEqual(payload.timeRange, {
+    from: toInstantIso(range[0]),
+    to: toInstantIso(range[1])
+  })
+  assert.match(payload.timeRange.from, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+  assert.match(payload.timeRange.to, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+  assert.equal(payload.reportType, undefined, '不应输出 reportType')
+  assert.equal(payload.result, undefined, '不应输出 result')
+  assert.deepEqual(Object.keys(payload).sort(), ['includeSimulator', 'modelCode', 'protocolVersion', 'timeRange', 'vin'])
+
+  const minimal = buildGenerateReportPayload({ timeRange: range })
+  assert.deepEqual(Object.keys(minimal).sort(), ['includeSimulator', 'timeRange'])
+  assert.equal(minimal.includeSimulator, true)
+
+  const emptyOptional = buildGenerateReportPayload({
+    vin: '   ',
+    modelCode: '  ',
+    protocolVersion: '',
+    timeRange: range,
+    includeSimulator: false
+  })
+  assert.equal(emptyOptional.vin, undefined)
+  assert.equal(emptyOptional.modelCode, undefined)
+  assert.equal(emptyOptional.protocolVersion, undefined)
+  assert.equal(emptyOptional.includeSimulator, false, 'includeSimulator=false 应透传')
+
+  assert.equal(buildGenerateReportPayload({ timeRange: range, includeSimulator: 'false' }).includeSimulator, false)
+
+  ;[undefined, null, {}, [], ['2027-01-01 00:00:00'], ['', '2027-01-02 00:00:00'],
+    ['2027-01-02 00:00:00', '2027-01-01 00:00:00'], ['not-a-date', '2027-01-02 00:00:00']].forEach(bad => {
+    assert.throws(() => buildGenerateReportPayload({ timeRange: bad }), /时间范围/, '非法 timeRange 应抛错: ' + JSON.stringify(bad))
+  })
+})
+
+test('生成报告校验：时间范围必填/合法/顺序，VIN 与车型可空', () => {
+  assert.match(validateGenerateReportForm({}), /请选择时间范围/)
+  assert.match(validateGenerateReportForm({ timeRange: [] }), /时间范围/)
+  assert.match(validateGenerateReportForm({ timeRange: ['2027-01-01 00:00:00'] }), /时间范围/)
+  assert.match(validateGenerateReportForm({ timeRange: ['', '2027-01-01 00:00:00'] }), /时间范围/)
+  assert.match(validateGenerateReportForm({ timeRange: ['not-a-date', '2027-01-01 00:00:00'] }), /时间范围不合法/)
+  assert.match(validateGenerateReportForm({
+    timeRange: ['2027-01-02 00:00:00', '2027-01-01 00:00:00']
+  }), /时间范围不合法/)
+  assert.equal(validateGenerateReportForm({
+    timeRange: ['2027-01-01 00:00:00', '2027-01-02 00:00:00']
+  }), '')
+  assert.equal(validateGenerateReportForm({
+    vin: '',
+    modelCode: '',
+    protocolVersion: '',
+    timeRange: ['2027-01-01 00:00:00', '2027-01-02 00:00:00']
+  }), '', 'VIN/modelCode/协议可空')
+})
+
 // ==================== 导出 / 枚举 / 运维总览 ====================
 
 test('导出 CSV helper：BOM、表头、转义与必要列完整', () => {
@@ -1650,6 +1752,26 @@ test('国标检测报告页面：筛选、表单字段、报告类型区分、it
   assert.ok(source.includes('THIRD_PARTY'))
 })
 
+test('国标检测报告页面：从已有数据生成弹窗、车型下拉、时间范围与详情联动', () => {
+  const source = read('src/views/iov/rsms/report/index.vue')
+  ;['generateReport(', 'handleOpenGenerate', 'submitGenerate', 'generateOpen', 'generateForm',
+    'defaultGenerateReportForm', 'defaultGenerateReportTimeRange', 'buildGenerateReportPayload',
+    'validateGenerateReportForm', 'listModel', 'normalizeModelOptions', 'ensureModelOption',
+    'formatModelOptionLabel', 'PROTOCOL_VERSION_OPTIONS', 'includeSimulator', 'timeRange',
+    'loadReportDetail', 'v-hasPermi="[\'iov:rsms:report:add\']"', "$t('rsms.report.generateReport')",
+    'generateModelOptions', 'loadModelOptions', 'modelOptionsError'].forEach(s => {
+    assert.ok(source.includes(s), '报告生成入口缺少 ' + s)
+  })
+  assert.ok(source.includes('generateOpen') && source.includes('append-to-body'), '生成弹窗应独立且 append-to-body')
+  assert.ok(source.includes(':close-on-click-modal="false"'), '生成弹窗不应点击遮罩关闭')
+  assert.ok(source.includes('listModel({ page: 1, size: 1000, includeInactive: false })'), '车型下拉应按约定参数加载')
+  assert.ok(source.includes('value-format="yyyy-MM-dd HH:mm:ss"'), '时间范围值格式应为 yyyy-MM-dd HH:mm:ss')
+  assert.ok(source.includes('datetimerange'), '时间范围应为 datetimerange')
+  assert.ok(source.includes('simulatorAvailable') && source.includes('simulatorMessage'), '模拟器离线提示应可展示')
+  assert.equal(source.includes('iov:rsms:report:generate'), false, '不应新增权限码')
+  assert.equal(source.includes('iov:rsms:report:list'), true, '页面 list 权限声明应保留')
+})
+
 // ==================== 后端枚举全量对齐 ====================
 
 test('枚举 OPTIONS 值与后端完全一致、无重复 value/label', () => {
@@ -2018,7 +2140,13 @@ test('i18n：rsms 命名空间在中英文语言包对称存在且无空缺', ()
     'rsms.clientPlatform.uniqueCode', 'rsms.clientPlatform.encryptType', 'rsms.clientPlatform.encryptKey',
     'rsms.clientPlatform.accounts', 'rsms.clientPlatform.loginHistory', 'rsms.clientPlatform.sessionTitle',
     'rsms.clientPlatform.cmdType', 'rsms.vehicle.clientPlatformIds', 'rsms.vehicle.latestState',
-    'rsms.alarm.target', 'rsms.report.items', 'rsms.report.itemCategory'].forEach(key => {
+    'rsms.alarm.target', 'rsms.report.items', 'rsms.report.itemCategory',
+    'rsms.report.generateReport', 'rsms.report.generateTitle', 'rsms.report.generateVinPlaceholder',
+    'rsms.report.generateTimeRange', 'rsms.report.generateIncludeSimulator',
+    'rsms.report.generateSimulatorTip', 'rsms.report.generateProtocolVersion',
+    'rsms.report.generateSuccess', 'rsms.report.generateFailed',
+    'rsms.report.generateTimeRequired', 'rsms.report.generateTimeInvalid',
+    'rsms.report.generateTip', 'rsms.report.modelOptionsLoadFailed'].forEach(key => {
     assert.ok(zhKeys.includes(key), 'zh 缺少 ' + key)
     assert.ok(enKeys.includes(key), 'en 缺少 ' + key)
   })
